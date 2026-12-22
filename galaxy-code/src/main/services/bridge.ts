@@ -16,6 +16,8 @@ interface BridgeContext {
 export interface BridgeHandle {
   /** MCP endpoint for the CLI to connect to. The path carries the access token. */
   url: string
+  /** The catalog actually registered for this connection, used by capability observation. */
+  readonly toolCatalog: readonly Pick<ToolDef, 'name' | 'kind'>[]
   /** Swaps in the environment of the current run, e.g. a fresh abort signal. */
   update(env: ToolEnv): void
   /** Called as each bridge tool starts, so an engine can drop its agent's own item for the same call. */
@@ -95,6 +97,7 @@ class Bridge {
     this.contexts.set(token, context)
     return {
       url: `http://127.0.0.1:${this.port}/mcp/${token}`,
+      toolCatalog: context.tools.map(({ name, kind }) => ({ name, kind })),
       update: (next) => {
         context.env = next
       },

@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { basename, dirname } from 'node:path'
 import { AcpAgents, type AcpAgentSpec } from '@shared/acp-registry'
 import { ACCOUNT_LABELS, type AccountId, type AgentMode, type AcpConfigChoice, type AcpConfigOption, type FileDiff, type TaskEntry, type ToolItem, type ToolKind, type ToolMeta } from '@shared/types'
@@ -12,6 +13,9 @@ import { ALL_TOOLS, type ToolDef, type ToolEnv } from '../tools'
 import { makeDiff } from '../tools/diff'
 import { displayPath, errorMessage, isImagePath, oneLine, resolvePath, truncateEnd, which } from '../util'
 import { RpcError, RpcProcess } from './jsonrpc'
+import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
+import { opaqueFingerprint, readAcpLaunchPermissions } from '../omniharness/runtime/capabilityModel'
+import type { AcpLaunchPermissions } from '@shared/omniharness'
 
 type Json = Record<string, unknown>
 
@@ -244,6 +248,13 @@ interface Connection {
   options: AcpConfigOption[]
   legacy: Set<string>
   capabilities: Json
+  capabilityConnectionId: string
+  clientCapabilities: { fs: { readTextFile: boolean; writeTextFile: boolean }; terminal: boolean }
+  launchPermissions: AcpLaunchPermissions
+  reportedAgentVersion: unknown
+  externalMcpCount: number
+  externalMcpFingerprint?: string
+  bridgeTransport: 'http' | 'stdio' | null
   /** True while a resumed session replays its history at us. */
   replaying: boolean
   idleTimer: NodeJS.Timeout | null
@@ -308,6 +319,7 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
   const label = ACCOUNT_LABELS[account]
   const launch = await acpLaunch(account, mode)
   const handle = await bridge.register(ACP_TOOLS, env)
+  const clientCapabilities = { fs: { readTextFile: true, writeTextFile: true }, terminal: false }
   const rpc = new RpcProcess({
     command: launch.command,
     args: launch.args,
@@ -320,7 +332,7 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
       'initialize',
       {
         protocolVersion: 1,
-        clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: false },
+        clientCapabilities,
         clientInfo: { name: 'galaxy-code', title: 'Galaxy Code', version: '2.0.0' }
       },
       30000
@@ -335,6 +347,12 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
       options: [],
       legacy: new Set(),
       capabilities: (init.agentCapabilities ?? {}) as Json,
+      capabilityConnectionId: randomUUID(),
+      clientCapabilities,
+      launchPermissions: readAcpLaunchPermissions(launch.env.OPENCODE_CONFIG_CONTENT),
+      reportedAgentVersion: (init.agentInfo as Json | undefined)?.version,
+      externalMcpCount: 0,
+      bridgeTransport: null,
       replaying: false,
       idleTimer: null
     }
@@ -450,6 +468,22 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
   const connection = await connect(account, session, env, turn.permissionMode)
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
   const { rpc } = connection
+  const observeCapabilities = (): void => {
+    if (account !== 'opencode' || !connection.sessionId) return
+    observeRuntimeCapabilities('opencode-acp', {
+      session, turn, cwd, tools: connection.handle.toolCatalog,
+      externalMcpCount: connection.externalMcpCount, externalMcpFingerprint: connection.externalMcpFingerprint,
+      protocolCapabilities: connection.capabilities, reportedAgentVersion: connection.reportedAgentVersion,
+      reportedOptionsFingerprint: opaqueFingerprint(connection.options.map((option) => [option.id, option.currentValue])
+        .sort(([a], [b]) => a.localeCompare(b))),
+      acp: {
+        connected: rpc.alive, sessionEstablished: !!connection.sessionId, launchPermissionMode: connection.mode,
+        launchPermissions: connection.launchPermissions,
+        ...connection.clientCapabilities.fs, terminal: connection.clientCapabilities.terminal,
+        bridgeTransport: connection.bridgeTransport, connectionId: connection.capabilityConnectionId
+      }
+    })
+  }
 
   const writer = new TurnWriter(session)
   const items = new Map<string, string>()
@@ -582,6 +616,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
         connection.options = next.options
         connection.legacy = next.legacy
         session.patchChat({ acpOptions: connection.options })
+        observeCapabilities()
         break
       }
       case 'current_mode_update': {
@@ -589,6 +624,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
         if (option) {
           option.currentValue = String(update.currentModeId ?? option.currentValue)
           session.patchChat({ acpOptions: connection.options })
+          observeCapabilities()
         }
         break
       }
@@ -672,6 +708,9 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
 
   if (!connection.sessionId) {
     const servers = mcpServerList(connection.handle.url, connection.capabilities)
+    connection.externalMcpCount = servers.length - 1
+    connection.externalMcpFingerprint = opaqueFingerprint(servers.slice(1).map((server) => [server.name, server.type ?? 'stdio']))
+    connection.bridgeTransport = servers[0].type === 'http' ? 'http' : 'stdio'
     const saved = session.doc.engine.acpAccount === account ? session.doc.engine.acpSessionId : undefined
     const open = async (): Promise<Json & { sessionId?: string }> => {
       if (saved && connection.capabilities.loadSession) {
@@ -721,6 +760,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
   const modeNote = turn.mode && !modeSwitch ? MODE_NOTES[turn.mode] : ''
   session.patchChat({ acpOptions: connection.options })
   store.touchDoc(session.id)
+  observeCapabilities()
 
   const prompt: Json[] = []
   const others: string[] = []
@@ -759,6 +799,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
   } finally {
     turn.signal.removeEventListener('abort', onAbort)
     writer.end()
+    observeCapabilities()
     rpc.onNotification = () => {}
     if (connections.get(session.id) === connection) {
       connection.idleTimer = setTimeout(() => disposeAcp(session.id), IDLE_MS)
