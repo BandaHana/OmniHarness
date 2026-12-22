@@ -1,0 +1,1150 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sidebar: var(--bg-sidebar);
+  --color-elev: var(--bg-elev);
+  --color-inset: var(--bg-inset);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-subtle: var(--fg-subtle);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--green);
+  --color-danger: var(--red);
+  --color-warn: var(--amber);
+  --color-link: var(--blue);
+  --color-ultra: var(--purple);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+  --shadow-pop: var(--shadow-popover);
+  --shadow-composer: var(--shadow-input);
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1a1a1a;
+  --bg-sidebar: #131313;
+  --bg-elev: #232323;
+  --bg-inset: #151515;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --fg: #e7e7e5;
+  --fg-muted: #9b9b97;
+  --fg-subtle: #6a6a67;
+  --accent: #ededeb;
+  --on-accent: #141414;
+  --green: #4cc38a;
+  --red: #f2766b;
+  --amber: #e2a336;
+  --orange: #f0883e;
+  --blue: #78aef5;
+  --comment: #5b9cf0;
+  --purple: #a78bfa;
+  --slider: #4a86f7;
+  --diff-add: rgba(76, 195, 120, 0.2);
+  --diff-add-gutter: rgba(76, 195, 120, 0.6);
+  --diff-del: rgba(235, 90, 90, 0.24);
+  --diff-del-gutter: rgba(235, 100, 105, 0.65);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-input: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --input-ring: rgba(255, 255, 255, 0.09);
+  --hl-keyword: #c792ea;
+  --hl-string: #9ece8a;
+  --hl-number: #e0a56b;
+  --hl-comment: #6f6f6b;
+  --hl-function: #79b8ff;
+  --hl-type: #5cc8c0;
+  --hl-attr: #e2b86b;
+  --hl-tag: #f2766b;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f9f9f9;
+  --bg-sidebar: #ebebeb;
+  --bg-elev: #ffffff;
+  --bg-inset: #ededed;
+  --bg-hover: rgba(23, 22, 18, 0.055);
+  --bg-active: rgba(23, 22, 18, 0.09);
+  --border: rgba(23, 22, 18, 0.1);
+  --border-strong: rgba(23, 22, 18, 0.2);
+  --fg: #22211d;
+  --fg-muted: #6c6b66;
+  --fg-subtle: #9b9b96;
+  --accent: #22211d;
+  --on-accent: #fbfbf9;
+  --green: #1f8a52;
+  --red: #c9382c;
+  --amber: #a86a06;
+  --orange: #c4560f;
+  --blue: #1f65c1;
+  --comment: #4a8fe3;
+  --purple: #7c4ddb;
+  --slider: #3b7cf5;
+  /* Grok Build's diff colors: #eaf6ec / #92c3a3 added, #fad6d6 / #dc8186 removed, over white. */
+  --diff-add: rgba(40, 170, 70, 0.1);
+  --diff-add-gutter: rgba(60, 150, 95, 0.55);
+  --diff-del: rgba(235, 70, 70, 0.22);
+  --diff-del-gutter: rgba(200, 40, 50, 0.6);
+  --shadow-popover: 0 0 0 1px rgba(23, 22, 18, 0.1), 0 12px 32px rgba(23, 22, 18, 0.14), 0 2px 6px rgba(23, 22, 18, 0.06);
+  --shadow-input: 0 0 0 1px rgba(23, 22, 18, 0.11), 0 6px 20px rgba(23, 22, 18, 0.07);
+  --input-ring: rgba(23, 22, 18, 0.11);
+  --hl-keyword: #8b3fc7;
+  --hl-string: #2f7d3b;
+  --hl-number: #b0590f;
+  --hl-comment: #9c9b93;
+  --hl-function: #1f65c1;
+  --hl-type: #107a74;
+  --hl-attr: #8a6100;
+  --hl-tag: #c9382c;
+}
+
+.chat-surface,
+.settings-surface {
+  --bg: #1a1a1a;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:root[data-theme='light'] :is(.chat-surface, .settings-surface) {
+  --bg: #f9f9f9;
+}
+
+/* Dark keeps cards and inputs a step off the surface; light lets them blend in. */
+.chat-surface {
+  --bg-elev: #232323;
+  --bg-inset: #151515;
+}
+
+:root[data-theme='light'] .chat-surface {
+  --bg-elev: var(--bg);
+  --bg-inset: var(--bg);
+}
+
+/* Element defaults live in the base layer so utilities can override them. */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg-sidebar);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+    cursor: default;
+  }
+
+  button {
+    cursor: default;
+    font: inherit;
+    color: inherit;
+  }
+
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+    user-select: text;
+  }
+
+  ::highlight(comment-mark) {
+    background-color: color-mix(in srgb, var(--blue) 42%, transparent);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--blue) 32%, transparent);
+  }
+
+  .selectable,
+  .selectable * {
+    user-select: text;
+    cursor: auto;
+  }
+
+  .drag {
+    -webkit-app-region: drag;
+  }
+
+  .no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  *:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
+    outline-offset: 1px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+}
+
+/* Scrollbars */
+/* The chat column slides aside for the overview card. Only the column moves, so the scroll bar stays at the edge. */
+.chat-column {
+  position: relative;
+  left: calc(var(--chat-shift, 0px) * -1);
+  transition: left 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.animated-pane {
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.animated-pane-content {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pane-resizing,
+.pane-resizing .animated-pane-content {
+  transition: none;
+}
+@keyframes tab-enter {
+  from { opacity: 0; transform: translateY(4px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tab-enter { animation: tab-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .animated-pane, .animated-pane-content, .chat-column { transition: none; }
+  .tab-enter { animation: none; }
+}
+.panel-tab-strip {
+  scrollbar-width: none;
+}
+.panel-tab-strip::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*:hover > ::-webkit-scrollbar-thumb,
+*:hover::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* The model picker draws its own scroll thumb over the rows, so the native bar takes no room. */
+.picker-scroll { scrollbar-width: none; }
+.picker-scroll::-webkit-scrollbar { width: 0; height: 0; }
+
+/* Activity text: a soft highlight sweeping across the label while work is in flight. */
+@keyframes sweep {
+  from {
+    background-position: 180% 0;
+  }
+  to {
+    background-position: -180% 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(105deg, var(--fg-muted) 35%, var(--fg) 46%, var(--fg) 50%, var(--fg-muted) 61%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: sweep 2.2s ease-in-out infinite;
+}
+
+/* Panels grow from their anchor and remain mounted for a short closing transition. */
+@keyframes menu-enter {
+  from { opacity: 0; transform: translateY(var(--menu-shift)) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes menu-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(var(--menu-shift)) scale(0.97); }
+}
+
+.popover-panel {
+  --menu-shift: -6px;
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popover-panel[data-side='top'] { --menu-shift: 6px; }
+.popover-panel[data-state='open'] { animation: menu-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.popover-panel[data-state='closed'] {
+  pointer-events: none;
+  animation: menu-exit 140ms ease-in both;
+}
+
+@keyframes picker-view {
+  from { opacity: 0; transform: translateX(var(--view-shift, 8px)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.picker-view { animation: picker-view 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.picker-view-back { --view-shift: -8px; }
+.picker-chevron { transition: rotate 180ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes activity-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.activity-reveal { animation: activity-reveal 180ms ease-out both; }
+
+@keyframes status-roll {
+  from { opacity: 0; transform: translateY(70%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.status-roll { display: inline-block; animation: status-roll 260ms cubic-bezier(0.2, 0, 0, 1) both; }
+
+/* A word that scrolls up when it changes: the old one leaves through the top, the new one rises from below.
+   It moves by margin, not transform or opacity, so a parent's text-clipped shimmer still covers it as one sweep. */
+.roll-slot { display: inline-grid; grid-template-rows: 1lh; height: 1lh; overflow: hidden; vertical-align: top; }
+.roll-slot > * { grid-area: 1 / 1; align-self: start; white-space: pre; }
+@keyframes roll-in {
+  from { margin-top: 1lh; }
+  to { margin-top: 0; }
+}
+@keyframes roll-out {
+  from { margin-top: 0; }
+  to { margin-top: -1lh; }
+}
+.blur-fade { animation: blur-fade 320ms ease-out both; }
+@keyframes blur-fade {
+  from { opacity: 0; filter: blur(4px); }
+  to { opacity: 1; filter: blur(0); }
+}
+.sweep-in { animation: sweep-in 260ms ease-out both; }
+@keyframes sweep-in {
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.roll-in { animation: roll-in 280ms cubic-bezier(0.2, 0, 0, 1) both; }
+.roll-out { animation: roll-out 280ms cubic-bezier(0.2, 0, 0, 1) both; pointer-events: none; }
+
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 320ms cubic-bezier(0.2, 0, 0, 1), opacity 240ms ease-out;
+}
+.fold[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+/* Normal-density command and edit cards: a white card whose output preview fades into it. */
+:root { --tool-card: #232323; }
+:root[data-theme='light'] { --tool-card: #ffffff; }
+.tool-card {
+  --bg: var(--tool-card);
+  background: var(--tool-card);
+}
+
+/* Activity rows are plain text: the verb in the muted color, what it acted on fainter. */
+.explore-group {
+  padding-block: 4px;
+}
+
+/* Tool output sits on the chat surface's color, so it follows the theme. */
+.activity-output-surface {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Blur only the scroll viewport edges; keep the activity itself sharp and clickable. */
+.explore-viewport::before,
+.explore-viewport::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 10px;
+  height: 14px;
+  z-index: 1;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+/* No blur when the content fits: only a viewport that really scrolls gets the edges. */
+.explore-viewport:not([data-overflow])::before,
+.explore-viewport:not([data-overflow])::after {
+  display: none;
+}
+.explore-viewport::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+.explore-viewport::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--bg), transparent);
+  -webkit-mask-image: linear-gradient(to top, black, transparent);
+  mask-image: linear-gradient(to top, black, transparent);
+}
+
+/* Build plan preview: same fade as the explore viewport, on the message card's color. */
+.plan-preview::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  background: linear-gradient(to top, var(--bg-elev), transparent);
+  -webkit-mask-image: linear-gradient(to top, black, transparent);
+  mask-image: linear-gradient(to top, black, transparent);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pop-in {
+  animation: pop-in 0.12s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.14s ease-out;
+}
+
+@keyframes caret {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Ultra: the one place the interface is allowed to glow. */
+@keyframes aurora {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.aurora-text {
+  background: linear-gradient(90deg, #8b5cf6, #c084fc, #818cf8, #e879f9, #a78bfa, #8b5cf6);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: aurora 3.2s linear infinite;
+}
+
+.aurora-fill {
+  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
+  background-size: 200% 100%;
+  animation: aurora 3.2s linear infinite;
+}
+
+.aurora-glow {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--purple) 55%, transparent),
+    0 0 14px color-mix(in srgb, var(--purple) 45%, transparent);
+}
+
+@keyframes aurora-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.aurora-ring {
+  position: relative;
+}
+.aurora-ring::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
+  background-size: 200% 100%;
+  animation:
+    aurora 3.2s linear infinite,
+    aurora-pulse 2.4s ease-in-out infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer,
+  .aurora-text,
+  .aurora-fill,
+  .aurora-ring::before,
+  .spin {
+    animation-duration: 0s;
+    animation-iteration-count: 1;
+  }
+  .shimmer {
+    background: none;
+    color: var(--fg-muted);
+    -webkit-text-fill-color: currentColor;
+  }
+  .popover-panel,
+  .popover-panel[data-state],
+  .picker-view,
+  .picker-chevron,
+  .activity-reveal,
+  .status-roll,
+  .roll-in,
+  .roll-out,
+  .blur-fade,
+  .sweep-in,
+  .fold,
+  .pop-in,
+  .fade-in {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Markdown */
+.md {
+  font-size: 13.5px;
+  line-height: 1.62;
+  word-break: break-word;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md p {
+  margin: 0.6em 0;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1.25em 0 0.45em;
+}
+.md h1 {
+  font-size: 1.3em;
+}
+.md h2 {
+  font-size: 1.15em;
+}
+.md h3 {
+  font-size: 1.04em;
+}
+.md h4 {
+  font-size: 1em;
+}
+.md ul,
+.md ol {
+  margin: 0.5em 0;
+  padding-left: 1.4em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li {
+  margin: 0.2em 0;
+}
+.md li > p {
+  margin: 0.25em 0;
+}
+.md li::marker {
+  color: var(--fg-subtle);
+}
+.md a {
+  color: var(--blue);
+  text-decoration: none;
+  cursor: pointer;
+}
+.md a:hover {
+  text-decoration: underline;
+}
+.md strong {
+  font-weight: 600;
+}
+.md blockquote {
+  margin: 0.7em 0;
+  padding-left: 0.9em;
+  border-left: 2px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+.md hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+.md :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.12em 0.36em;
+  border-radius: 5px;
+  background: var(--bg-active);
+}
+.md table {
+  border-collapse: collapse;
+  margin: 0.8em 0;
+  font-size: 0.95em;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: 0.38em 0.7em;
+  text-align: left;
+}
+.md th {
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+.md img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+.md input[type='checkbox'] {
+  margin-right: 0.4em;
+}
+
+/* Syntax highlighting */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-built_in,
+.hljs-meta .hljs-keyword {
+  color: var(--hl-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta .hljs-string {
+  color: var(--hl-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--hl-number);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--hl-function);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-variable.language_ {
+  color: var(--hl-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-params,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--hl-attr);
+}
+.hljs-tag,
+.hljs-name,
+.hljs-deletion {
+  color: var(--hl-tag);
+}
+
+@keyframes composer-swap-in {
+  from { opacity: 0; transform: translateY(5px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.chat-turn + .chat-turn { padding-top: 20px; }
+
+
+.composer-swap {
+  animation: composer-swap-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+.composer-bubble {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.composer-wrap-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.composer-wrap-probe {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.composer-compact {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 7px;
+  border-radius: 9999px;
+}
+.composer-compact .composer-toolbar,
+.composer-compact .composer-options,
+.composer-compact .composer-actions { display: contents; }
+.composer-compact .composer-options > :first-child {
+  order: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--bg-active);
+}
+.composer-compact .composer-input { order: 2; flex: 1; min-width: 0; }
+/* The mode chip and an ACP agent's options sit just before the model name. */
+.composer-compact .composer-extra { order: 1; flex-shrink: 0; }
+/* The placeholder is not measured by the wrap probe, so it must never take a second line. */
+.composer-compact .composer-input textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer-compact .composer-input textarea,
+.composer-compact .composer-mention-mirror {
+  min-height: 24px;
+  padding: 1.5px 8px;
+}
+/* Sized to the model name and effort, so neither is cut off; very long names still truncate. */
+.composer-compact .composer-model { order: 3; width: auto; max-width: 260px; flex-shrink: 0; justify-content: flex-end; }
+.composer-compact .composer-model > button { max-width: 100%; }
+.composer-compact .composer-actions > button { order: 4; margin-left: 0; }
+.composer-compact .composer-actions > button:last-child { margin-left: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-swap { animation: none; transition: none; }
+}
+
+/* Effort slider: fill and thumb glide between stops. */
+.slider-thumb {
+  transition: left 0.16s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.slider-fill {
+  transition: width 0.16s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slider-thumb,
+  .slider-fill { transition: none; }
+}
+
+/* File editor (Monaco) */
+.galaxy-jump-mark::after {
+  content: 'Tab';
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  line-height: 14px;
+  vertical-align: 1px;
+}
+.galaxy-target-line {
+  background: color-mix(in srgb, var(--amber) 15%, transparent);
+}
+.galaxy-edit-selection {
+  background: color-mix(in srgb, var(--blue) 25%, transparent);
+}
+.galaxy-diff-add {
+  background: var(--diff-add);
+}
+.galaxy-diff-add-gutter {
+  border-left: 3px solid var(--green);
+}
+.galaxy-suggest-old {
+  background: var(--diff-del);
+}
+/* Next edit suggestions, as Copilot draws them: removed text struck in red, new text in green, in place or in a box beside. */
+.galaxy-suggest-del {
+  background: color-mix(in srgb, var(--red) 22%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--red) 70%, transparent);
+}
+.galaxy-suggest-ins {
+  background: color-mix(in srgb, var(--green) 22%, transparent);
+  color: var(--fg);
+}
+.galaxy-suggest-tab {
+  margin-left: 10px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  color: var(--fg-muted, #888);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+.galaxy-suggest-new {
+  background: var(--diff-add);
+  white-space: pre;
+}
+.galaxy-suggest-side {
+  margin-left: 28px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--green) 10%, var(--bg));
+  white-space: pre;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+.galaxy-suggest-side > .galaxy-suggest-hint {
+  display: inline-block;
+  margin: 2px 0 4px;
+}
+.galaxy-suggest-hint {
+  margin-left: 12px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  opacity: 0.7;
+}
+.galaxy-diff-del {
+  background: var(--diff-del);
+  border-left: 3px solid var(--red);
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  padding-left: 4px;
+}
+
+/* One continuous native backdrop under the entire window. Content cards keep
+   their own backgrounds; the sidebar and surrounding gutters share one tint. */
+.app-shell {
+  background: var(--bg-sidebar);
+}
+
+:root[data-sidebar-material] body {
+  background: transparent;
+}
+
+:root[data-sidebar-material] .app-shell:not([data-new-ui]) {
+  background: rgba(17, 17, 17, 0.32);
+}
+
+:root[data-sidebar-material][data-theme='light'] .app-shell:not([data-new-ui]) {
+  background: rgba(242, 241, 237, 0.32);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-sidebar-material] .app-shell:not([data-new-ui]) {
+    background: var(--bg-sidebar);
+  }
+}
+
+.app-shell[data-new-ui] {
+  background: var(--bg);
+}
+
+/* New UI: grays one step lighter. */
+:root[data-theme='light'] .app-shell[data-new-ui] {
+  --bg-hover: rgba(38, 37, 30, 0.035);
+  --bg-active: rgba(38, 37, 30, 0.06);
+  --border: rgba(38, 37, 30, 0.07);
+  --border-strong: rgba(38, 37, 30, 0.14);
+  --fg-muted: #85847c;
+  --fg-subtle: #b0afa8;
+}
+
+.app-shell[data-new-ui] .sidebar-surface {
+  background: var(--bg-sidebar);
+  box-shadow: inset -1px 0 var(--border);
+  color: var(--fg);
+}
+
+
+.app-shell[data-new-ui] .settings-surface {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Settings has no line between its section list and the page. */
+.app-shell[data-new-ui] .settings-nav.sidebar-surface {
+  box-shadow: none;
+}
+
+/* The live Markdown editor renders with the chat's Markdown styles. */
+.live-md {
+  min-height: 100%;
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.live-md th,
+.live-md td { position: relative; min-width: 48px; }
+.live-md .selectedCell { background: var(--bg-hover); }
+.live-strong { font-weight: 600; }
+.live-emphasis { font-style: italic; }
+.live-strike_through { text-decoration: line-through; }
+.live-inlineCode { font-family: var(--font-mono, monospace); font-size: 0.92em; }
+.live-html { display: inline-block; max-width: 100%; vertical-align: top; }
+.live-html-tag { font-family: var(--font-mono, monospace); font-size: 0.85em; }
+.live-md li[data-item-type='task'] { position: relative; list-style: none; padding-left: 22px; margin-left: -18px; }
+.live-md li[data-item-type='task']::before {
+  content: '';
+  position: absolute;
+  top: 0.3em;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.live-md li[data-item-type='task'][data-checked='true']::before {
+  content: '✓';
+  color: var(--bg);
+  background: var(--fg);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+}
+.live-md pre {
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--color-inset);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre;
+}
+.live-md pre[data-language]::before {
+  content: attr(data-language);
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-subtle);
+  font-size: 11px;
+  user-select: none;
+}
+.live-md pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* Message bubbles keep a thin border and never a shadow. */
+.bubble-ring {
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* The chat input and its suggestion chips: the focused shadow is the previous unfocused one; unfocused is half of it. */
+.input-shadow {
+  box-shadow: 0 0 0 1px var(--input-ring), 0 1px 12px rgba(0, 0, 0, 0.07);
+}
+
+.input-shadow:focus-within {
+  box-shadow: 0 0 0 1px var(--input-ring), 0 1px 12px rgba(0, 0, 0, 0.14);
+}
+
+/* Turns a restore took out, shown below the message box until something new is sent: user messages go grey and cannot be restored again. */
+.undone-turns .bubble-ring, .undone-turns .user-bubble { opacity: 0.5; }
+
+/* A sent message: a filled grey pill with no border or shadow. */
+:root { --user-bubble: #2c2c2b; }
+:root[data-theme='light'] { --user-bubble: #ececec; }
+.user-bubble { background: var(--user-bubble); }
+.undone-turns [aria-label="Restore checkpoint"] { display: none; }
+
+/* Settings rows sit in flat tinted cards, no border. */
+.settings-card {
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+}
+
+/* A chosen accent color replaces the theme's accent and link blue. */
+:root[data-accent] {
+  --accent: var(--accent-dark);
+  --blue: var(--accent-dark);
+}
+:root[data-accent][data-theme='light'] {
+  --accent: var(--accent-light);
+  --blue: var(--accent-light);
+}
+
+/* Tab's jump to the next edit in another file. */
+.galaxy-jump-file {
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--fg-muted, #888);
+  font-size: 11px;
+}
+
+/* Next edit suggestions, after VS Code's inline edit views (inlineEdits/view.css and theme.ts). */
+.galaxy-nes-layer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.galaxy-nes-ghost {
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+}
+.galaxy-nes-ghost-lines {
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  white-space: pre;
+}
+.galaxy-nes-line-old {
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+}
+.galaxy-nes-char-old {
+  background: color-mix(in srgb, var(--red) 28%, transparent);
+}
+.galaxy-nes-deleted {
+  text-decoration: line-through;
+}
+.galaxy-nes-word-old {
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--red) 70%, transparent);
+  border-radius: 3px;
+}
+.galaxy-nes-word-new,
+.galaxy-nes-lines-new,
+.galaxy-nes-side {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 3px;
+  white-space: pre;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--green) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--green) 75%, transparent);
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+}
+.galaxy-nes-side {
+  padding-right: 12px;
+}
+.galaxy-nes-char-new {
+  background: color-mix(in srgb, var(--green) 30%, transparent);
+}
+.galaxy-nes-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--red) 55%, transparent);
+  border-right: none;
+  border-radius: 3px 0 0 3px;
+}
+.galaxy-nes-frame.galaxy-nes-frame-closed {
+  border-right: 1px solid color-mix(in srgb, var(--red) 55%, transparent);
+  border-radius: 3px;
+}
+
+/* Plan: Build is an orange split button, as in the plan card and the plan tab. */
+.plan-build {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+/* A chosen accent is a strong color, so its text is white. */
+:root[data-accent] .plan-build {
+  color: #fff;
+}
+
+/* The message box and its chips stay white in both themes, so the text inside them uses the light palette. */
+:root[data-theme='dark'] .light-surface {
+  --fg: #22211d;
+  --fg-muted: #6c6b66;
+  --fg-subtle: #9b9b96;
+  --accent: #22211d;
+  --on-accent: #fbfbf9;
+  --bg-hover: rgba(23, 22, 18, 0.055);
+  --bg-active: rgba(23, 22, 18, 0.09);
+  --border: rgba(23, 22, 18, 0.1);
+  --border-strong: rgba(23, 22, 18, 0.2);
+  --input-ring: rgba(23, 22, 18, 0.11);
+  --bg-elev: #ffffff;
+  --bg-inset: #ededed;
+  color: var(--fg);
+}
