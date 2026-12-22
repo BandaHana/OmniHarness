@@ -1,0 +1,122 @@
+# OmniHarness 开发路线图
+
+更新日期 2026-12-22 | 课程截止 2027-01-12
+
+以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 的产品目标和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 的正式架构评审稿为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。当前阶段为架构定型，后续代码实施在架构确认后启动。日期是工作排序与截止前的建议安排，实际取决于验收进度。
+
+## 1. 已完成与当前状态
+
+| 工作 | 状态 | 证据 |
+|---|---|---|
+| Galaxy Code 原始工程下载、依赖安装、构建和 macOS 启动 | 已完成 | 47344ad，原版 21/21 测试通过、typecheck/build、隔离 Electron IPC 验证 |
+| 原版 Native 作业与模拟 ACP 安全探针 | 已完成第一轮 | 原版四项探针通过，包含已复现的直接 ACP 写入控制缺口及方案路径缺口 |
+| 真实 OpenCode 1.18.18 ACP initialize/session/new | 已完成握手 | 真实 Agent 声明的能力与会话创建已检查，真实任务执行尚待验证 |
+| 候选开源组件审查 | 已完成第一轮 | 许可证、源码、部分构建和测试见组件审查 |
+| 文件操作和权限静态分析 | 已完成 | FILE_OPERATION_ARCHITECTURE、RUNTIME_PERMISSION_COMPARISON、APPROVAL_FLOW_ANALYSIS |
+| 产品方向确认 | 已确定 | Native + OpenCode ACP、Restricted Runtime、宿主与外部能力分级、应用本地单机 |
+| 正式架构与实现排期 | 本轮交付，待架构评审 | OMNIHARNESS_ARCHITECTURE.md、TECHNICAL_DECISIONS.md、ROADMAP.md |
+
+原版测试结果不计作 OmniHarness 新能力通过。真实模型执行、权限配置、工具拒绝、终止与恢复仍需实测。以前审查脚本中刻意验证旧缺口存在的断言，在正式修复后应调整为目标阻断行为。
+
+## 2. 开发依赖顺序
+
+```mermaid
+flowchart TD
+  A[Architecture review and confirmation] --> B[Local engineering baseline]
+  B --> C[Capability Registry / Restricted ACP policy]
+  C --> D[Governance record store / Proposal versions]
+  D --> E[Approval + task admission at Main]
+  C --> F[Controlled tool authorization / Bridge / worktree]
+  E --> G[Version-bound ExecutionContext]
+  F --> G
+  G --> H[EventCollector / workspace observations]
+  H --> I[Minimal PlanReview and execution monitor integration]
+  I --> J[Two-runtime real execution / end-to-end P0]
+  J --> K[Project memory / cross-runtime handoff / recovery]
+  K --> L[Demo verification / packaging checks / buffer]
+```
+
+能力和边界的核验先于宣布支持。方案版本与写入入口的边界联动后才允许新的 governed task 进入完整执行。实际方案执行入口由 Main 统一检查，UI 延后至最小闭环即可。
+
+## 3. 第一批代码实现（架构确认之后）
+
+建议按下列可独立验证的小模块依次运行既有测试。此轮不实施。
+
+| 批次 | 目标 | 拟接入源码 | 测试及验收 |
+|---|---|---|---|
+| B0 基线 | 确立 OmniHarness 独立本地开发历史及测试目录，保留可追踪 upstream | 根仓库与现有 galaxy-code/ 克隆 | 上游基线可重复编译，项目目录/用户内容不丢失。现有 Renderer/IDE 功能 smoke test 通过 |
+| B1 能力表 | RuntimeCapability、CapabilityRegistry、两个轻量 adapter、能力快照 | main/agent/manager.ts、engines/native.ts、engines/acp.ts、shared/acp-registry.ts | 按路径区分四类能力，报告与实测分离，未知能力不标记已验证，配置变化可触发治理重新检查 |
+| B2 Restricted ACP 宿主边界 | 禁用直接写入，限制直接读取与 Bridge 白名单，绑定活跃任务/phase，失败不回退 Local | engines/acp.ts、services/bridge.ts、services/git.ts、manager.ts | 临时目录中禁止写入前后字节一致，直接写接口拒绝，不合法路径及不在列表内的工具拒绝，实际 Worktree 建立失败时保持 Restricted |
+| B3 Proposal 与 Repository | 不可变 content/hash、parentVersion、状态历史、原子更新与错误处理 | main/omniharness/collaboration、persistence（拟建），现有 util/store | v1/v2 历史都存在，重复更新不覆写旧正文，稳定 hash，陈旧页面或并发修订不能批准错误版本，损坏记录阻断运行 |
+| B4 批准及 ExecutionTask | 方案级批准、操作级批准记录、主进程启动校验、连接的执行代次与撤销 | manager.ts send/runTurn/stop/resume、session.ts、approval.ts、tools/index.ts | 任意未批准版本、hash 错误、旧审批及其他项目/Runtime 授权均不能启动。修订、取消后旧队列、回调、Bridge 受控请求无法继续 |
+| B5 宿主工具治理 | 在实际受控写入前校验路径、操作范围、风险与 grant，复用原 gate 和 approval UI | tools/index.ts、tools/fs.ts、tools/patch.ts、approval.ts、workspace helpers | Edit、Delete、Notebook 或已启用的其他可控写入路径逐项测试，拒绝后文件内容/文件列表不变，允许后实际生成正确结果，取消、部分失败有证据 |
+| B6 观测 | AgentActivity / HostExecutionEvent / WorkspaceChangeEvent，Worktree 观测和补偿 | session.ts、native.ts、acp.ts、checkpoints.ts、review.ts、governance/EventCollector | 模拟原生事件及真实宿主操作不混淆，新增/修改/删除与范围偏离准确记录，外部变动记录为事后观察，重启恢复有未知状态 |
+| B7 最小 UI 与真实两 Runtime | 现有 PlanReview/Build 绑定版本，版本历史、Approved 标识、Restricted 说明、Timeline/Diff 任务信息 | PlanReview.tsx、lib/plan.ts、ApprovalPrompt.tsx、renderer/store、shared/api.ts、preload/index.ts、ipc.ts | Native 和 OpenCode 各完成真实独立任务。Agent 权限测试通过，用户看到限制，取消和执行轨迹如实记录 |
+
+每项完成后执行其定向测试及必要的原版回归。涉及生产源码改动时遵循 galaxy-code/AGENTS.md 的 npm test、npm run typecheck、npm run build，使用隔离临时工程及假凭证/模拟对端验证授权拒绝，再在已配置真实 Runtime 的演示工程做实际会话检查。缺少真实认证或功能不兼容时将能力标记为待验证并优先完成其他路径，在达到两 Runtime 实际能执行的验收之前保持 P0 未完成。
+
+B2 先以受控测试上下文验证端点、配置和工作树限制，B4、B5 将其接入实际 ExecutionContext 后再验证正常产品入口。尚未完整治理的路径仅在开发测试中使用，不能据模块单测宣布整个产品具有强制权限能力。
+
+## 4. 里程碑与建议排期
+
+| 日期 | 阶段/批次 | 主要产出和完成条件 |
+|---|---|---|
+| 12-22 | 架构评审 | 本轮三份文件，明确四类能力、受限策略、版本与可信证据模型，待确认 |
+| 12-23 至 12-24 | B0–B2 | Galaxy 基线、两 adapter、能力注册表、Restricted ACP 最小边界。宿主直接写入关闭、Worktree 绑定及隔离失败行为验证 |
+| 12-25 至 12-28 | B3–B4 | 本地版本/审批/任务存储及执行前门禁。v1 修订到 v2 后只有批准的当前版本可以进入受控执行 |
+| 12-29 至 01-02 | B5–B6 | 宿主操作治理、事件与实际文件观察。初始两种 Runtime 最小任务的验证准备就绪 |
+| 01-03 至 01-05 | B7 · P0 主闭环 | 最小 PlanReview 改造，真实 Native + OpenCode ACP 任务执行及用户可见结果 |
+| 01-06 至 01-09 | P1 最小差异化 | 复用现有交接与 history，结构化 handoff、项目记忆、恢复，按任务类型补 Preview |
+| 01-10 至 01-12 | 验收、演示与缓冲 | Dashboard 完整用户旅程、回归、文档与第三方许可声明，如需打包，单独测试安装能力 |
+
+进度紧张时压缩 P1 额外预览与外部历史导入等内容，保留完整的意图确认、版本审批、真实执行与可见变化闭环以及最低限度的上下文交接。P2 延后。任何未实现/未测试能力在演示和报告中如实说明。
+
+## 5. P0 验收矩阵
+
+### 5.1 业务与权限
+
+| 编号 | 场景 | 可检查结果 |
+|---|---|---|
+| P0-1 | 原版主应用 | 可在 macOS 启动，文件树、文件读写、编辑、Terminal 与 Git 基本流程可用 |
+| P0-2 | 用户复杂 Dashboard 请求 | Native 分析并保存完整 IntentProposal v1，展示目标、改动、风险和预览，尚未获准时无项目实施写入（在受控规划范围内） |
+| P0-3 | 用户纠正理解 | v2 包含全新完整方案及误解说明，v1 内容及批准历史可读取 |
+| P0-4 | 试图启动旧版/未批版/错 hash | Main 拒绝，实际受控项目文件内容和授权记录符合预期 |
+| P0-5 | 用户批准 v2 | Task 与 proposalId/version/hash/ApprovalRecord/Runtime/Workspace 一致，批准后才允许执行 |
+| P0-6 | 受控内外路径和高风险操作 | 合规 Edit 成功，不允许的请求被拒绝或等待单次批准，拒绝后独立检查文件内容 |
+| P0-7 | Restricted ACP | direct write 声明关闭且实际请求拒绝，Bridge 白名单及辖区验证通过，Worktree 独立、无自动 Local 回退 |
+| P0-8 | 两种真实 Runtime | 在隔离项目完成真实 Native 与 OpenCode 任务，明确显示各自能力及局限。真实外部模型行为记录实测 |
+| P0-9 | 实际变化与偏离 | 活动、自身执行、工作区实际变化三类证据可区分，越界宿主操作前限制，发现其他变化后报告/暂停后续动作 |
+| P0-10 | 取消、修订、重启 | 无效代次不得开启新受控操作，不自动续跑被拒方案。外部终止未知时保留 Interrupted 状态和工作区 |
+
+所有“已拒绝不改文件”断言限定到具体受控路径和独立测试项目，外部自主操作必须以实际观测说明，不由一次权限请求推断全链路安全。
+
+### 5.2 技术验证证据
+
+每次测试记录版本、Runtime 版本、profile/能力快照、workspace 基准、输入、预期、实际结果和文件变化/退出码。可从 ExecutionTask 跳转到相关事件与证据。通过的定向代码测试、模拟 Agent 测试、真实 Runtime 测试是不同粒度证据。
+
+现有第一轮测试 [audit/README.md](audit/README.md) 提供源码探针与 GUI 验证基础。后续以真正业务入口覆盖旧版本、hash、操作权限、物理路径、桥接、外部事件及失败恢复等测试。
+
+## 6. P1 和演示范围
+
+最小完整演示继续沿用 PROJECT_BRIEF 第 10 节的 Dashboard 情景：
+
+1. 用户描述目标、Agent 理解、生成 v1，用户纠正后生成 v2。
+2. 方案获得批准，实际运行、重要文件变动及执行结果可见。
+3. 在另一 Runtime 继续剩余任务，保持正确项目与已审阅内容，明确其新能力范围。旧会话授权不随交接继承。
+4. 通过真实项目上下文、已批准方案、文件证据与待办完成下一步，展示持久化任务和必要的项目记忆。
+5. 关闭重启后查看历史与恢复状态，确认已知结果及待验证事项。
+
+P1 参考 Cross-Agent Memory 的知识生命周期，以及 TaskHandoff 的最小可移植记录。Adaptive Preview 先使用现有 PlanReview 和文件 Diff，再根据任务类型逐步引入 Overture 的图结构与差异逻辑。chat-across 和 Swain 的外部日志/历史能力在主流程确有需求时接入。详见 [COMPONENT_AUDIT.md](COMPONENT_AUDIT.md)。
+
+P2 包括 ETA、高级记忆去重和冲突识别、跨 Runtime 分析与额外可观测服务。截止日前优先保证用户目标确认到实际修改的完整、可复现闭环。
+
+## 7. 开发纪律
+
+- 属性及数据契约以当前正式架构、代码实际控制流和验证结果为准。
+- 小模块独立验证和更新文档，保持原有 IDE 与 Agent 能力可运行。
+- 预设范围的限制首先落实到主进程，再由现有 UI 展示。
+- 留存上游 LICENSE、NOTICE、SDK 单独许可信息及来源，新增依赖固定版本。
+- Git 历史与源码分支安排见技术决策记录。未经用户批准不进行 GitHub 推送或正式发布。
+- 阶段结束汇报已修改文件、测试通过项与待验证限制。
+
+本轮完成架构交付后暂停，等待正式架构确认再开始 B0–B2。
