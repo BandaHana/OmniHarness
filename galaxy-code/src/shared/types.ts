@@ -364,6 +364,20 @@ export interface WorktreeInfo {
   path: string
   branch: string
   baseBranch: string | null
+  restricted?: RestrictedWorktreeBinding
+}
+
+export interface RestrictedWorktreeBinding {
+  workspaceId: string
+  /** Until ExecutionTask exists, the owning chat is the task identity. */
+  taskId: string
+  projectId: string
+  runtimeId: 'opencode-acp'
+  repoRoot: string
+  baseCommit: string
+  createdAt: string
+  rootDevice: string
+  rootInode: string
 }
 
 /** Where a chat's worktree branch stands against the branch it started from. */

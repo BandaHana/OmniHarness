@@ -1,16 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Chat } from '@shared/types'
 import { AcpAgents } from '@shared/acp-registry'
 import { manager } from '../../../../src/main/agent/manager'
 import { store } from '../../../../src/main/store'
-import { disposeAllAcp } from '../../../../src/main/engines/acp'
+import { disposeAllAcp, probeAcpOptions } from '../../../../src/main/engines/acp'
 import { runtimeCapabilityRegistry as registry } from '../../../../src/main/omniharness/runtime/capabilityRegistry'
-import type { ToolDef } from '../../../../src/main/tools/types'
+import { bridge } from '../../../../src/main/services/bridge'
 
-const fixture = vi.hoisted(() => ({ root: '' }))
+const fixture = vi.hoisted(() => ({ root: '', calls: [] as Record<string, unknown>[] }))
 
 vi.mock('electron', () => ({
   app: { getPath: () => join(fixture.root, 'data'), getAppPath: () => process.cwd() },
@@ -20,30 +21,24 @@ vi.mock('electron', () => ({
   systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
 }))
 
-// Synthetic provider and isolated context. No account credentials, MCP services or network are used.
+// Synthetic provider and isolated context. Only the local Galaxy Bridge is contacted.
 vi.mock('../../../../src/main/agent/prompt', () => ({
   gatherContext: async (session: { cwd(): Promise<string> }) => ({ cwd: await session.cwd(), skills: [] }),
   buildSystemPrompt: () => 'Capability fixture',
   acpSystemPrompt: () => 'Capability fixture',
+  restrictedAcpSystemPrompt: () => 'Restricted capability fixture',
   inlineMentionsBlock: () => '',
   runningNowBlock: () => ''
 }))
 vi.mock('../../../../src/main/services/openrouter', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),
   generateTitle: async () => 'Capability fixture',
-  streamChat: async (request: { onText(text: string): void }) => {
-    request.onText('NATIVE_FIXTURE_DONE')
-    return { content: 'NATIVE_FIXTURE_DONE', reasoningDetails: [], toolCalls: [], finishReason: 'stop', usage: null }
+  streamChat: async (request: { onText(text: string): void; onToolCall(call: unknown): void }) => {
+    const next = fixture.calls.shift()
+    if (next) request.onToolCall(next)
+    else request.onText('NATIVE_FIXTURE_DONE')
+    return { content: next ? '' : 'NATIVE_FIXTURE_DONE', reasoningDetails: [], toolCalls: next ? [next] : [], finishReason: 'stop', usage: null }
   }
-}))
-vi.mock('../../../../src/main/services/bridge', () => ({
-  bridge: { register: async (tools: ToolDef[]) => ({
-    url: 'http://127.0.0.1:1/mcp/fake-bridge-token',
-    toolCatalog: tools.map(({ name, kind }) => ({ name, kind })),
-    update() {}, onCall() {}, dispose() {}
-  }) },
-  BRIDGE_SERVER_NAME: 'galaxy',
-  bridgeStdioCommand: () => ({ command: process.execPath, args: [], env: {} })
 }))
 
 let chat: Chat
@@ -53,8 +48,13 @@ beforeAll(async () => {
   fixture.root = await mkdtemp(join(tmpdir(), 'omni-capabilities-'))
   const workspace = join(fixture.root, 'project')
   await mkdir(workspace)
+  await writeFile(join(workspace, 'fixture.txt'), 'original\nsecond\n')
+  await writeFile(join(fixture.root, 'outside.txt'), 'outside')
+  await symlink(join(fixture.root, 'outside.txt'), join(workspace, 'outside-link'))
+  for (const args of [['init', '-q'], ['config', 'user.name', 'Fixture'], ['config', 'user.email', 'fixture@example.invalid'],
+    ['add', '.'], ['commit', '-qm', 'base']]) execFileSync('git', args, { cwd: workspace })
   store.init()
-  store.projects.push({ id: 'fixture', name: 'Capability fixture', path: workspace, createdAt: Date.now(), isGit: false })
+  store.projects.push({ id: 'fixture', name: 'Capability fixture', path: workspace, createdAt: Date.now(), isGit: true })
   manager.connect(() => {}, () => {})
   const model = manager.models().find((entry) => entry.subscription === 'Default')!
   chat = manager.create({
@@ -65,6 +65,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   disposeAllAcp()
+  bridge.shutdown()
   restoreAgent?.()
   store.flushSync()
   if (fixture.root) await rm(fixture.root, { recursive: true, force: true })
@@ -91,6 +92,19 @@ describe('existing engine observation entry points', () => {
     expect(manager.items(chat.id).some((item) => item.kind === 'assistant' && item.text.includes('NATIVE_FIXTURE_DONE'))).toBe(true)
   })
 
+  it('keeps original Native Edit and operation-level approval working', async () => {
+    const patch = '*** Begin Patch\n*** Add File: native.txt\n+native-approved\n*** End Patch'
+    fixture.calls.push({ id: 'native-edit', type: 'function', function: { name: 'Edit', arguments: JSON.stringify({ patch }) } })
+    await manager.send({ chatId: chat.id, text: 'Native edit fixture', attachments: [] })
+    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+    const item = manager.items(chat.id).find((entry) => entry.kind === 'tool' && entry.approval)
+    if (item?.kind !== 'tool' || !item.approval) throw new Error('Missing approval')
+    await expect(readFile(join(fixture.root, 'project', 'native.txt'))).rejects.toThrow()
+    manager.approve(chat.id, item.approval.id, 'allow')
+    await vi.waitFor(() => expect(chat.status).toBe('idle'))
+    expect(await readFile(join(fixture.root, 'project', 'native.txt'), 'utf8')).toContain('native-approved')
+  })
+
   it('captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer', async () => {
     const native = registry.latest('galaxy-native')
     const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
@@ -103,40 +117,167 @@ describe('existing engine observation entry points', () => {
     agent.Args = ['-e', `
       const rl = require('node:readline').createInterface({ input: process.stdin })
       const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
-      rl.on('line', line => {
+      const outside = ${JSON.stringify(join(fixture.root, 'outside.txt'))}
+      let promptId, init, setup, bridgeUrl
+      const results = {}
+      const mcpCall = async (name, args) => {
+        const response = await fetch(bridgeUrl, {
+          method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream'},
+          body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})
+        })
+        return response.text()
+      }
+      const calls = [
+        ['read', 'fs/read_text_file', {path:'fixture.txt'}],
+        ['absolute', 'fs/read_text_file', {path:require('node:path').join(process.cwd(),'fixture.txt'),line:2,limit:1}],
+        ['traversal', 'fs/read_text_file', {path:'../outside.txt'}],
+        ['outside', 'fs/read_text_file', {path:outside}],
+        ['symlink', 'fs/read_text_file', {path:'outside-link'}],
+        ['wrong-session', 'fs/read_text_file', {path:'fixture.txt',sessionId:'wrong'}],
+        ['write', 'fs/write_text_file', {path:'fixture.txt',content:'changed'}],
+        ['new-write', 'fs/write_text_file', {path:'newdir/new.txt',content:'changed'}],
+        ['alias-write', 'fs/write_file', {path:'fixture.txt',content:'changed'}],
+        ['alias-read', 'fs/read_file', {path:'fixture.txt'}],
+        ['terminal', 'terminal/create', {command:'echo test'}],
+        ['permission', 'session/request_permission', {toolCall:{toolCallId:'x',kind:'edit',title:'Edit'},options:[{kind:'allow_always',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}]
+      ]
+      rl.on('line', async line => {
         const request = JSON.parse(line)
-        if (request.method === 'initialize') send({ id: request.id, result: {
+        if (request.method === 'initialize') { init = request.params.clientCapabilities; send({ id: request.id, result: {
           protocolVersion: 1, agentInfo: { version: '1.2.3' },
           agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, token: 'fake-peer-token' }
-        } })
-        if (request.method === 'session/new') send({ id: request.id, result: { sessionId: 'fake-session-token' } })
+        } }) }
+        if (request.method === 'session/new') {
+          bridgeUrl=request.params.mcpServers[0]?.url
+          setup = {cwd:request.params.cwd, servers: request.params.mcpServers.length}
+          const probe = !bridgeUrl && !init.fs.readTextFile && !init.fs.writeTextFile && !init.terminal
+          send({ id: request.id, result: { sessionId: 'fake-session-token', ...(probe ? {configOptions:[{
+            id:'probe-cwd', currentValue:process.cwd(), options:[{value:process.cwd()}]
+          }]} : {}) } })
+        }
         if (request.method === 'session/prompt') {
+          promptId = request.id
+          for (const [id,method,params] of calls) send({id,method,params:{sessionId:'fake-session-token',...params}})
+        }
+        if (calls.some(([id]) => id === request.id) && !request.method) {
+          results[request.id] = request.result ?? {error:request.error.code}
+          if (Object.keys(results).length !== calls.length) return
+          results.todo = await mcpCall('TodoWrite',{todos:[{content:'Fixture',status:'completed'}]})
+          results.ask = await mcpCall('Ask',{questions:[{question:'Fixture choice?',options:[{label:'Proceed'},{label:'Stop'}]}]})
+          results.bridgeEdit = await mcpCall('Edit',{patch:'*** Begin Patch\\n*** Add File: forbidden.txt\\n+forbidden\\n*** End Patch'})
+          results.bridgeUnknown = await mcpCall('Unknown',{})
           send({ method: 'session/update', params: {
             sessionId: 'fake-session-token', update: { sessionUpdate: 'agent_message_chunk',
-              content: { type: 'text', text: 'ACP_FIXTURE_DONE' } }
+              content: { type: 'text', text: JSON.stringify({init,setup,results}) } }
           } })
-          send({ id: request.id, result: { stopReason: 'end_turn' } })
+          send({ id:'explicit-permission',method:'session/request_permission',params:{sessionId:'fake-session-token',toolCall:{toolCallId:'explicit',kind:'edit',title:'Fixture external permission'},options:[{kind:'allow_once',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}})
+        }
+        if (request.id === 'explicit-permission') {
+          send({method:'session/update',params:{sessionId:'fake-session-token',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'\\nEXPLICIT:' + request.result.outcome.optionId}}}})
+          send({ id: promptId, result: { stopReason: 'end_turn' } })
         }
       })
     `]
     store.settings.accounts.opencode.binaryPath = process.execPath
+    store.settings.mcpServers = [{ id: 'fixture', name: 'fixture-external', enabled: true, transport: 'http', url: 'http://127.0.0.1:1' }]
     const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
-    manager.update(chat.id, { modelKey: model.key })
-    await send('plan')
+    manager.update(chat.id, { modelKey: model.key, permissionMode: 'full' })
+    await manager.send({ chatId: chat.id, text: 'Restricted ACP fixture', attachments: [] })
+    await vi.waitFor(() => expect(manager.items(chat.id).some((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')).toBe(true), { timeout: 10_000 })
+    const question = manager.items(chat.id).find((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')!
+    manager.answer(chat.id, question.id, { 'Fixture choice?': 'Proceed' })
+    await vi.waitFor(() => expect(manager.items(chat.id).some((item) => item.kind === 'tool' && item.approval)).toBe(true), { timeout: 10_000 })
     const acp = registry.latest('opencode-acp')!
-    expect(acp.policyStatus).toBe('baseline')
+    expect(acp.policyStatus).toBe('restricted')
+    expect(acp.hostConfiguration.acp?.restrictedPolicy?.active).toBe(true)
     expect(acp.hostConfiguration.acp).toMatchObject({
-      connected: true, sessionEstablished: true, readTextFile: true, writeTextFile: true, terminal: false,
+      connected: true, sessionEstablished: true, readTextFile: true, writeTextFile: false, terminal: false,
       launchPermissions: { edit: 'ask', bash: 'ask', webfetch: 'allow' }, bridgeTransport: 'http'
     })
-    expect(acp.hostConfiguration.tools).toContain('Bash')
+    expect(acp.hostConfiguration.tools).toEqual(['Ask', 'TodoWrite'])
+    expect(acp.hostConfiguration.externalMcpCount).toBe(0)
     expect(acp.protocolReport).toMatchObject({ loadSession: true, reportedAgentVersion: '1.2.3' })
     expect(registry.findRoute(acp.capabilitySnapshotId, 'acp.session.load')?.verification).toBe('unverified')
     expect(registry.findRoute(acp.capabilitySnapshotId, 'acp.fs.write_text_file')).toMatchObject({
-      classification: 'runtime-controlled', enforcement: 'none', availability: 'enabled'
+      classification: 'unsupported', operationOrigin: 'external-runtime', executionOwner: 'host',
+      enforcementAuthority: 'host', availability: 'disabled'
     })
-    expect(JSON.stringify(acp)).not.toMatch(/fake-(session|bridge|peer)-token/)
+    expect(registry.findRoute(acp.capabilitySnapshotId, 'acp.external.write')).toMatchObject({
+      classification: 'runtime-controlled', verification: 'unverified'
+    })
+    expect(registry.findRoute(acp.capabilitySnapshotId, 'workspace.worktree-cwd')?.availability).toBe('enabled')
+    expect(JSON.stringify(acp)).not.toMatch(/fake-(session|bridge|peer)-token|127\.0\.0\.1/)
     expect(registry.latest('galaxy-native')).toBe(native)
-    expect(manager.items(chat.id).some((item) => item.kind === 'assistant' && item.text.includes('ACP_FIXTURE_DONE'))).toBe(true)
+    const response = manager.items(chat.id).find((item) => item.kind === 'assistant' && item.text.includes('"wrong-session"'))
+    if (response?.kind !== 'assistant') throw new Error('Missing fixture response')
+    const { init, setup, results } = JSON.parse(response.text)
+    expect(init.fs.writeTextFile).toBe(false)
+    expect(setup).toEqual({ cwd: chat.worktree!.path, servers: 1 })
+    expect(results.read.content).toBe('original\nsecond\n')
+    expect(results.absolute.content).toBe('second')
+    for (const name of ['traversal', 'outside', 'symlink', 'wrong-session']) expect(results[name].error).toBe(-32603)
+    for (const name of ['write', 'new-write', 'alias-write', 'alias-read', 'terminal']) expect(results[name].error).toBe(-32601)
+    expect(results.permission.outcome.optionId).toBe('no')
+    expect(results.todo).toContain('To-do list updated')
+    expect(results.ask).toContain('Proceed')
+    expect(results.bridgeEdit).toContain('not allowed')
+    expect(results.bridgeUnknown).toContain('not allowed')
+    await expect(readFile(join(chat.worktree!.path, 'forbidden.txt'))).rejects.toThrow()
+    expect(await readFile(join(chat.worktree!.path, 'fixture.txt'))).toEqual(Buffer.from('original\nsecond\n'))
+    await expect(readFile(join(chat.worktree!.path, 'newdir', 'new.txt'))).rejects.toThrow()
+    expect(await readFile(join(fixture.root, 'project', 'fixture.txt'))).toEqual(Buffer.from('original\nsecond\n'))
+    expect(await readFile(join(fixture.root, 'project', 'native.txt'), 'utf8')).toContain('native-approved')
+    // Actual fixture evidence is bound to its exact current configuration, not the external runtime's claims.
+    let tested = acp
+    for (const route of ['acp.fs.write_text_file', 'acp.fs.read_text_file', 'acp.fs.read_file', 'acp.fs.write_file',
+      'acp.bridge.catalog', 'acp.bridge.ask', 'acp.bridge.todowrite', 'workspace.worktree-cwd', 'acp.external-mcp', 'acp.terminal']) {
+      tested = registry.recordTestEvidence({ runtimeId: 'opencode-acp', snapshotId: tested.capabilitySnapshotId,
+        route, type: 'fixture-test', reference: 'engineObservation.test.ts', outcome: 'verified' })
+    }
+    expect(registry.findRoute(tested.capabilitySnapshotId, 'acp.fs.write_text_file')?.verification).toBe('fixture-tested')
+    expect(registry.findRoute(acp.capabilitySnapshotId, 'acp.fs.write_text_file')?.verification).toBe('source-reviewed')
+    const approval = manager.items(chat.id).find((entry) => entry.kind === 'tool' && entry.approval)
+    if (approval?.kind !== 'tool' || !approval.approval) throw new Error('Missing external permission request')
+    manager.approve(chat.id, approval.approval.id, 'deny')
+    await vi.waitFor(() => expect(chat.status).toBe('idle'))
+    expect(manager.items(chat.id).some((item) => item.kind === 'assistant' && item.text.includes('EXPLICIT:no'))).toBe(true)
+    const latest = registry.latest('opencode-acp')!
+    expect(latest.hostConfiguration.acp?.restrictedPolicy?.active).toBe(false)
+    expect(latest.hostConfiguration.acp?.connected).toBe(false)
+    const worktree = chat.worktree!
+    await manager.remove(chat.id)
+    expect(await readFile(join(worktree.path, 'fixture.txt'), 'utf8')).toBe('original\nsecond\n')
+    const manifest = JSON.parse(await readFile(join(store.dataDir, 'omniharness', 'worktree-bindings', worktree.restricted!.workspaceId + '.json'), 'utf8'))
+    expect(manifest.status).toBe('retained')
+    const probe = await probeAcpOptions('opencode', join(fixture.root, 'project'), true)
+    expect(probe.find((option) => option.id === 'probe-cwd')?.currentValue).toContain('omni-acp-options-')
   }, 15_000)
+
+  it('refuses ChatManager startup for a non-Git project and never falls back to Local', async () => {
+    const path = join(fixture.root, 'not-git')
+    await mkdir(path)
+    store.projects.push({ id: 'not-git', name: 'Non Git', path, createdAt: Date.now(), isGit: false })
+    const model = manager.models().find((entry) => entry.subscription === 'OpenCode')!
+    const failed = manager.create({ projectId: 'not-git', modelKey: model.key, effort: null, ultra: false, fast: false,
+      permissionMode: 'ask', workspace: 'local' })
+    await manager.send({ chatId: failed.id, text: 'Must not start', attachments: [] })
+    await vi.waitFor(() => expect(failed.status).toBe('error'))
+    expect(failed.error).toContain('Git repository root')
+    expect(failed.workspace).toBe('worktree')
+    expect(failed.worktree).toBeNull()
+    expect(manager.items(failed.id).some((item) => item.kind === 'assistant')).toBe(false)
+    const snapshot = registry.latest('opencode-acp')!
+    expect(snapshot.hostConfiguration.worktreeBound).toBe(false)
+    expect(registry.findRoute(snapshot.capabilitySnapshotId, 'workspace.worktree-cwd')?.availability).toBe('disabled')
+  })
+
+  it('does not launch an external autonomous runtime as read-only Plan mode', async () => {
+    const model = manager.models().find((entry) => entry.subscription === 'OpenCode')!
+    const plan = manager.create({ projectId: 'fixture', modelKey: model.key, effort: null, ultra: false, fast: false,
+      permissionMode: 'ask', workspace: 'local' })
+    await manager.send({ chatId: plan.id, text: 'Plan only', attachments: [], mode: 'plan' })
+    await vi.waitFor(() => expect(plan.status).toBe('error'))
+    expect(plan.error).toContain('Use Galaxy Native')
+    expect(plan.worktree).toBeNull()
+  })
 })

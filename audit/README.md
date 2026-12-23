@@ -2,6 +2,8 @@
 
 这些脚本用于复现 2026-12-22 的第一轮架构审查。全都在临时测试项目运行。没有引入到 Galaxy Code 的生产代码。
 
+B2 更新（2026-12-23）。下方原版权限探针及其预期缺口保留为历史验证，适用于原版基线。当前受限 OpenCode 的验收由 `galaxy-code/tests/main/omniharness/runtime/` 执行，见 [B2_TEST_REPORT.md](../B2_TEST_REPORT.md)。桌面探针增加可选 `OMNI_GUI_TERMINAL=1` 测试真实 Terminal。
+
 ## 原版基线
 
 从 OmniHarness 根目录运行。

@@ -6,11 +6,14 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { runTool, type ToolDef, type ToolEnv } from '../tools'
 import { errorMessage } from '../util'
+import { assertRestrictedBridgeCall, restrictedBridgeTools, type RestrictedBridgePolicy } from '../omniharness/runtime/restrictedPolicy'
 
 interface BridgeContext {
   tools: ToolDef[]
   env: ToolEnv
   onCall?: (name: string, input: unknown) => void
+  restricted?: RestrictedBridgePolicy
+  disposed: boolean
 }
 
 export interface BridgeHandle {
@@ -90,21 +93,28 @@ class Bridge {
     await this.starting
   }
 
-  async register(tools: ToolDef[], env: ToolEnv): Promise<BridgeHandle> {
+  async register(tools: ToolDef[], env: ToolEnv, restricted?: RestrictedBridgePolicy): Promise<BridgeHandle> {
+    if (restricted) await assertRestrictedBridgeCall(restricted, env)
     await this.start()
     const token = randomBytes(24).toString('base64url')
-    const context: BridgeContext = { tools: env.session.agentId === 'main' ? tools : tools.filter((tool) => tool.kind !== 'ask'), env }
+    const selected = restricted ? restrictedBridgeTools(tools) : tools
+    const context: BridgeContext = {
+      tools: env.session.agentId === 'main' ? selected : selected.filter((tool) => tool.kind !== 'ask'),
+      env, restricted, disposed: false
+    }
     this.contexts.set(token, context)
     return {
       url: `http://127.0.0.1:${this.port}/mcp/${token}`,
       toolCatalog: context.tools.map(({ name, kind }) => ({ name, kind })),
       update: (next) => {
+        if (restricted) throw new Error('Restricted ACP Bridge connections cannot be rebound.')
         context.env = next
       },
       onCall: (listener) => {
         context.onCall = listener
       },
       dispose: () => {
+        context.disposed = true
         this.contexts.delete(token)
       }
     }
@@ -113,16 +123,25 @@ class Bridge {
   private buildServer(context: BridgeContext): Server {
     const server = new Server({ name: 'galaxy-code', version: '2.0.0' }, { capabilities: { tools: {} } })
 
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: context.tools.map((tool) => ({
+    server.setRequestHandler(ListToolsRequestSchema, async () => {
+      if (context.disposed) throw new Error('Bridge connection disposed.')
+      if (context.restricted) await assertRestrictedBridgeCall(context.restricted, context.env)
+      return { tools: context.tools.map((tool) => ({
         name: tool.name,
         description: tool.description,
         inputSchema: tool.parameters as { type: 'object'; properties?: Record<string, unknown> }
-      }))
-    }))
+      })) }
+    })
 
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       try {
+        if (context.disposed) throw new Error('Bridge connection disposed.')
+        if (context.restricted) {
+          await assertRestrictedBridgeCall(context.restricted, context.env, request.params.name)
+          if (context.disposed || !context.tools.some((tool) => tool.name === request.params.name)) {
+            throw new Error('Restricted ACP Bridge tool is unavailable.')
+          }
+        }
         context.onCall?.(request.params.name, request.params.arguments ?? {})
         const { result } = await runTool(context.tools, context.env, request.params.name, request.params.arguments ?? {})
         return {
@@ -187,7 +206,9 @@ class Bridge {
   shutdown(): void {
     this.http?.close()
     this.http = null
+    for (const context of this.contexts.values()) context.disposed = true
     this.contexts.clear()
+    this.starting = null
   }
 }
 

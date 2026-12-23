@@ -52,6 +52,19 @@
 
 ## 1. 用户已确定的决策
 
+### B2 实施决策（2026-12-23）
+
+| 决策 | 实施结果 |
+|---|---|
+| D8 补充，独立的权限维度 | operationOrigin、executionOwner、enforcementAuthority 与 classification/verification 分开保存。宿主直接写入由 host 执行，B1 无有效强制权，B2 由 host 禁用 |
+| D9 落地，ACP 宿主直接服务 | OpenCode initialize 和 handler 同时关闭写入，文本只读限定活跃 worktree；无其他 fs/terminal handler |
+| D10 落地，首批 Bridge 白名单 | Ask、TodoWrite，仅保留聊天交互；Edit、Read/Grep/Glob/List、Present 等待受控参数实现后开放。只读规划使用 Native，外部 Plan/Ask/Multitask 拒绝 |
+| D11 落地，工作树 | 主进程固定基准 commit、聊天任务绑定、独立 JSON 记录；非 Git/失败停止，保留用户修改与 worktree，Branch Diff 使用固定基准 |
+| D13/D15 现阶段 | 活跃连接绑定、旧 token 撤销和单次 permission 答复已实施；正式 ExecutionTask、批准版本与持久化能力快照留待 B3/B4 |
+| 路径读取限制 | 采用 Node lstat/realpath + O_NOFOLLOW + 实际 FileHandle.stat 前后核验，拒绝链接、特殊文件和已观察替换；复杂竞态尚不能完全证明，Windows 禁用宿主读取 |
+
+实际实现与验证以 [B2 实施报告](RESTRICTED_ACP_IMPLEMENTATION.md) 及 [测试报告](B2_TEST_REPORT.md) 为准。真实外部 Runtime 仍按未验证能力说明。
+
 | 决策 | 状态 | 含义 |
 |---|---|---|
 | 产品是人本 AI Coding Workspace | 已确定 | 完整生命周期 Understand → Align → Execute → Verify → Remember |

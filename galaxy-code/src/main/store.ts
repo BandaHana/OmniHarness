@@ -13,6 +13,8 @@ export interface EngineState {
   claudeSessionId?: string
   codexThreadId?: string
   acpSessionId?: string
+  /** An ACP session may only be loaded in the restricted worktree that created it. */
+  restrictedAcpBindingId?: string
   acpAccount?: AccountId
   /** Approval keys the user allowed for the rest of the chat. */
   sessionAllow?: string[]

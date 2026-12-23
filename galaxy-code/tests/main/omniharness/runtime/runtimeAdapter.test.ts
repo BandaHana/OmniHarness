@@ -52,7 +52,8 @@ describe('runtime adapters', () => {
     })
     const routes = acp.routes(config)
     expect(routes.find((r) => r.route === 'acp.fs.write_text_file')).toMatchObject({
-      classification: 'runtime-controlled', controller: 'runtime', executor: 'host',
+      classification: 'host-controlled', controller: 'host', executor: 'host',
+      operationOrigin: 'external-runtime', executionOwner: 'host', enforcementAuthority: 'none',
       enforcement: 'none', availability: 'enabled'
     })
     expect(routes.find((r) => r.route === 'acp.bridge.edit')).toMatchObject({

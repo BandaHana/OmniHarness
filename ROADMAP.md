@@ -1,8 +1,8 @@
 # OmniHarness 开发路线图
 
-更新日期 2026-12-22 | 课程截止 2027-01-12
+更新日期 2026-12-23 | 课程截止 2027-01-12
 
-以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 的产品目标和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 的正式架构评审稿为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。当前阶段为架构定型，后续代码实施在架构确认后启动。日期是工作排序与截止前的建议安排，实际取决于验收进度。
+以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。B0/B1 已完成，B2 宿主边界实施及回归通过，真实外部行为和完全竞态保护仍有未验收项。日期是建议安排，实际取决于验收进度。
 
 ## 1. 已完成与当前状态
 
@@ -62,7 +62,8 @@ B2 先以受控测试上下文验证端点、配置和工作树限制，B4、B5 
 - B0 已完成。根仓库保留 OmniHarness 独立开发历史，Galaxy Code 上游历史作为合并提交的父历史，导入基线 `6530d9d` 的应用树与上游完全一致。依赖锁文件未变动，桌面临时工程的 IPC、文件与 Git 回归探针通过。
 - B1 基础实现已完成。两 Runtime 的 Adapter、能力分类、不变快照、配置指纹、证据关联和实际引擎观察入口已接入。新增测试包括模拟 Native 对话及合成 ACP JSON-RPC 对端的正常 ChatManager 入口验证。
 - B1 的剩余工作与治理接入相关。实际外部 Runtime 工具行为、恢复及策略遵守尚未核验。快照目前驻留主进程内存，未来由 B3/B4 引用和保存审批相关快照；执行中的策略变化需要在 B2/B4 接入强制检查。
-- B2 尚未开始。下一批优先关闭 ACP 直接写入处理入口、限制宿主读取、复用 Bridge 注册边界实施工具白名单，逐条进行临时目录拒绝/允许测试。同步验证 Worktree 绑定失败行为，并让能力快照记录经过测试的实际策略。
+- B2 已完成首批宿主策略实施（2026-12-23）。直接写入禁止、受限读取、Ask/TodoWrite 白名单、独立 Git Worktree、失败停止、固定基准 Diff 及能力快照关联均有合成 ACP 对端与实际宿主测试。完整回归 64/64、typecheck/build 及真实 Electron Terminal/文件/Git 探针通过。
+- B2 待验证范围见 [B2_TEST_REPORT.md](B2_TEST_REPORT.md) 与 [ACP_PERMISSION_BOUNDARIES.md](ACP_PERMISSION_BOUNDARIES.md)。真实 OpenCode 自有工具及会话行为、复杂并发路径竞态防护、OS 级隔离、跨重启治理尚需进一步验证。当前 P0 未完成。
 
 ## 4. 里程碑与建议排期
 
@@ -126,4 +127,4 @@ P2 包括 ETA、高级记忆去重和冲突识别、跨 Runtime 分析与额外�
 - Git 历史与源码分支安排见技术决策记录。未经用户批准不进行 GitHub 推送或正式发布。
 - 阶段结束汇报已修改文件、测试通过项与待验证限制。
 
-本轮 B0 与 B1 基础实施结束后暂停，等待用户确认下一批 B1/B2 工作。
+本轮 B2 结束后暂停，等待用户审查。B3 仍待确认开始。

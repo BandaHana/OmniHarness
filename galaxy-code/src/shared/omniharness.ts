@@ -3,6 +3,9 @@ import type { AgentMode, PermissionMode, WorkspaceMode } from './types'
 export type RuntimeId = 'galaxy-native' | 'opencode-acp'
 export type CapabilityClass = 'host-controlled' | 'runtime-controlled' | 'restricted' | 'unsupported'
 export type Verification = 'source-reviewed' | 'fixture-tested' | 'live-tested' | 'unverified'
+export type OperationOrigin = 'user' | 'native-agent' | 'external-runtime' | 'system'
+export type ExecutionOwner = 'host' | 'runtime' | 'external-process' | 'operating-system'
+export type EnforcementAuthority = 'host' | 'runtime' | 'operating-system' | 'none'
 
 export interface CapabilityEvidence {
   readonly id: string
@@ -18,6 +21,10 @@ export interface CapabilityEvidence {
 export interface CapabilityRoute {
   readonly route: string
   readonly classification: CapabilityClass
+  readonly operationOrigin: OperationOrigin
+  readonly executionOwner: ExecutionOwner
+  readonly enforcementAuthority: EnforcementAuthority
+  /** Legacy B1 fields. Use the independent dimensions for new consumers. */
   readonly controller: 'host' | 'runtime' | 'none'
   readonly executor: 'host' | 'runtime' | 'none'
   readonly availability: 'enabled' | 'disabled' | 'unknown'
@@ -63,7 +70,17 @@ export interface HostConfiguration {
     readonly terminal: boolean
     readonly bridgeTransport: 'http' | 'stdio' | null
     readonly connectionId: string
+    readonly restrictedPolicy?: RestrictedPolicyObservation
   } | null
+}
+
+export interface RestrictedPolicyObservation {
+  readonly readHandlerEnabled: boolean
+  readonly writeHandlerEnabled: boolean
+  readonly bridgeAllowlist: readonly string[]
+  readonly workspaceId: string
+  readonly worktreeVerified: boolean
+  readonly active: boolean
 }
 
 export interface AcpLaunchPermissions {
@@ -87,8 +104,7 @@ export interface RuntimeCapability extends CapabilityRoutes {
   readonly runtimeId: RuntimeId
   readonly runtimeType: 'native' | 'acp'
   readonly profile: 'managed' | 'restricted'
-  /** B1 describes the upstream policy. Target profiles become effective in later batches. */
-  readonly policyStatus: 'baseline'
+  readonly policyStatus: 'baseline' | 'restricted'
   readonly capabilitySnapshotId: string
   readonly policyVersion: string
   readonly implementationVersion: string

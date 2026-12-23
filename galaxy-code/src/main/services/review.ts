@@ -155,7 +155,8 @@ async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ i
     // Everything the branch adds to its base, committed or not, without what the base gained since.
     const base = options?.base?.trim()
     if (!base || base.startsWith('-')) throw new Error('This branch has no base to compare with.')
-    args = ['diff', (await git(cwd, ['merge-base', '--end-of-options', base, 'HEAD'])).trim(), ...flags, '--', '.']
+    const fixed = /^[a-f0-9]{40}$|^[a-f0-9]{64}$/i.test(base)
+    args = ['diff', fixed ? base : (await git(cwd, ['merge-base', '--end-of-options', base, 'HEAD'])).trim(), ...flags, '--', '.']
   } else if (mode === 'uncommitted') {
     const head = await git(cwd, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')
     // An unborn branch compares the working tree with Git's empty tree.

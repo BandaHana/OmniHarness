@@ -32,7 +32,7 @@ npm run build
 npm run dev
 ```
 
-## Phase 1 — B1 capability foundation
+## Phase 1 — B1 capability foundation (historical baseline)
 
 The new main-process capability registry is in
 `galaxy-code/src/main/omniharness/runtime/`, with shared immutable contracts in
@@ -92,6 +92,20 @@ The B0/B1 validation on 2026-12-22 passed 42 Vitest tests (21 original and
 `audit/launch-audit.cjs` desktop smoke check using an isolated temporary
 project. The build emitted non-fatal warnings about an existing mixed
 dynamic/static import and CSS `::highlight`.
+
+## Phase 1 — B2 Restricted ACP
+
+OpenCode now requires a verified independent Git worktree, uses a fresh
+connection each turn, rejects the direct write handler and limits its host
+text read service. The host Bridge exposes only Ask and TodoWrite. The
+capability registry reports effective policy and its evidence separately
+from external agent reports. Worktree isolation does not constrain the
+external process at the OS level. See [B2 implementation](RESTRICTED_ACP_IMPLEMENTATION.md)
+and [permission boundaries](ACP_PERMISSION_BOUNDARIES.md).
+
+Run all 64 tests with `npm test` from `galaxy-code/`. The new integration
+tests need local loopback access for the temporary Galaxy MCP server.
+See [B2 test report](B2_TEST_REPORT.md).
 
 - [Product brief](PROJECT_BRIEF.md)
 - [Architecture](OMNIHARNESS_ARCHITECTURE.md)

@@ -72,6 +72,8 @@ export function verificationFor(
   const scoped = evidence.filter((entry) => entry.runtimeId === runtimeId && entry.scope === route)
   const tests = scoped.filter((entry) =>
     (entry.type === 'live-test' || entry.type === 'fixture-test') &&
+    // A synthetic peer cannot establish actual behavior of OpenCode's own tools.
+    (!(runtimeId === 'opencode-acp' && route.startsWith('acp.external.')) || entry.type === 'live-test') &&
     entry.configurationFingerprint === configurationFingerprint
   )
   const latest = tests.at(-1)

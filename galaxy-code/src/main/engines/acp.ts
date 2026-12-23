@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { AcpAgents, type AcpAgentSpec } from '@shared/acp-registry'
 import { ACCOUNT_LABELS, type AccountId, type AgentMode, type AcpConfigChoice, type AcpConfigOption, type FileDiff, type TaskEntry, type ToolItem, type ToolKind, type ToolMeta } from '@shared/types'
 import { commandPrefix, gate } from '../agent/approval'
-import { acpSystemPrompt, gatherContext, inlineMentionsBlock } from '../agent/prompt'
+import { acpSystemPrompt, gatherContext, inlineMentionsBlock, restrictedAcpSystemPrompt } from '../agent/prompt'
 import { TurnWriter, type Session, type Turn } from '../agent/session'
 import { bridge, BRIDGE_SERVER_NAME, bridgeStdioCommand, type BridgeHandle } from '../services/bridge'
 import { installedRegistryLaunch, registryLaunch } from '../services/acpRegistry'
@@ -15,6 +16,9 @@ import { displayPath, errorMessage, isImagePath, oneLine, resolvePath, truncateE
 import { RpcError, RpcProcess } from './jsonrpc'
 import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
 import { opaqueFingerprint, readAcpLaunchPermissions } from '../omniharness/runtime/capabilityModel'
+import { readRestrictedText, restrictedReadSupported, verifyReadBoundary, type ReadBoundary } from '../omniharness/runtime/restrictedRead'
+import { RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools } from '../omniharness/runtime/restrictedPolicy'
+import { verifyRestrictedWorktree } from '../services/git'
 import type { AcpLaunchPermissions } from '@shared/omniharness'
 
 type Json = Record<string, unknown>
@@ -218,17 +222,24 @@ export function probeAcpOptions(id: AccountId, cwd: string, fresh = false): Prom
   const cached = probes.get(id)
   if (cached && !fresh) return cached
   const probe = (async () => {
-    const launch = await acpLaunch(id, 'ask')
-    const rpc = new RpcProcess({ ...launch, cwd, strict: true })
+    // Metadata discovery has no task or host services. Do not start OpenCode in a user's
+    // project (or home folder) just to populate the model picker.
+    const scratch = id === 'opencode' ? await mkdtemp(join(tmpdir(), 'omni-acp-options-')) : null
+    let rpc: RpcProcess | undefined
     try {
+      const launch = await acpLaunch(id, 'ask')
+      if (scratch) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
+      const probeCwd = scratch ?? cwd
+      rpc = new RpcProcess({ ...launch, cwd: probeCwd, strict: true })
       await rpc.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'galaxy-code', title: 'Galaxy Code', version: '2.0.0' } }, 30000)
-      const opened = await rpc.request<Json>('session/new', { cwd, mcpServers: [] }, 60000)
+      const opened = await rpc.request<Json>('session/new', { cwd: probeCwd, mcpServers: [] }, 60000)
       acpSignedIn.set(id, true)
       return optionsOf(opened).options
     } catch (err) {
       throw signInError(id, err)
     } finally {
-      rpc.kill()
+      rpc?.kill()
+      if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {})
     }
   })()
   probes.set(id, probe)
@@ -255,9 +266,17 @@ interface Connection {
   externalMcpCount: number
   externalMcpFingerprint?: string
   bridgeTransport: 'http' | 'stdio' | null
+  restricted?: RestrictedConnection
   /** True while a resumed session replays its history at us. */
   replaying: boolean
   idleTimer: NodeJS.Timeout | null
+}
+
+interface RestrictedConnection {
+  readonly boundary: ReadBoundary
+  readonly workspaceId: string
+  active: boolean
+  verified: boolean
 }
 
 const connections = new Map<string, Connection>()
@@ -267,6 +286,7 @@ export function disposeAcp(chatId: string): void {
   const connection = connections.get(chatId)
   if (!connection) return
   connections.delete(chatId)
+  if (connection.restricted) connection.restricted.active = false
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
   connection.handle.dispose()
   connection.rpc.kill()
@@ -276,7 +296,7 @@ export function disposeAllAcp(): void {
   for (const id of [...connections.keys()]) disposeAcp(id)
 }
 
-function mcpServerList(bridgeUrl: string, capabilities: Json): Json[] {
+function mcpServerList(bridgeUrl: string, capabilities: Json, restricted = false): Json[] {
   const mcpCaps = (capabilities.mcpCapabilities ?? {}) as Json
   const servers: Json[] = []
   if (mcpCaps.http) servers.push({ type: 'http', name: BRIDGE_SERVER_NAME, url: bridgeUrl, headers: [] })
@@ -285,6 +305,7 @@ function mcpServerList(bridgeUrl: string, capabilities: Json): Json[] {
     const relay = bridgeStdioCommand(bridgeUrl)
     servers.push({ name: BRIDGE_SERVER_NAME, command: relay.command, args: relay.args, env: Object.entries(relay.env).map(([name, value]) => ({ name, value })) })
   }
+  if (restricted) return servers
   for (const config of store.settings.mcpServers) {
     if (!config.enabled) continue
     if (config.transport === 'stdio' && config.command) {
@@ -306,11 +327,11 @@ function mcpServerList(bridgeUrl: string, capabilities: Json): Json[] {
   return servers
 }
 
-async function connect(account: AccountId, session: Session, env: ToolEnv, mode: Turn['permissionMode']): Promise<Connection> {
+async function connect(account: AccountId, session: Session, env: ToolEnv, mode: Turn['permissionMode'], restricted?: RestrictedConnection): Promise<Connection> {
   const agent = requireAgent(account)
   const existing = connections.get(session.id)
   const modeChanged = modeAtLaunch(agent) && existing && (existing.mode === 'full') !== (mode === 'full')
-  if (existing?.rpc.alive && existing.account === account && existing.cwd === env.cwd && !modeChanged) {
+  if (!restricted && existing?.rpc.alive && existing.account === account && existing.cwd === env.cwd && !modeChanged) {
     existing.handle.update(env)
     return existing
   }
@@ -318,8 +339,21 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
 
   const label = ACCOUNT_LABELS[account]
   const launch = await acpLaunch(account, mode)
-  const handle = await bridge.register(ACP_TOOLS, env)
-  const clientCapabilities = { fs: { readTextFile: true, writeTextFile: true }, terminal: false }
+  if (restricted) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
+  const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS) : ACP_TOOLS, env, restricted ? {
+    runtimeId: 'opencode-acp', taskId: session.id, workspaceId: restricted.workspaceId,
+    isActive: () => restricted.active && connections.get(session.id)?.restricted === restricted
+  } : undefined)
+  const clientCapabilities = { fs: { readTextFile: !restricted || restrictedReadSupported, writeTextFile: !restricted }, terminal: false }
+  if (restricted) {
+    try {
+      await verifyReadBoundary(restricted.boundary)
+      if (env.signal.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before launch.')
+    } catch (err) {
+      handle.dispose()
+      throw err
+    }
+  }
   const rpc = new RpcProcess({
     command: launch.command,
     args: launch.args,
@@ -353,6 +387,7 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
       reportedAgentVersion: (init.agentInfo as Json | undefined)?.version,
       externalMcpCount: 0,
       bridgeTransport: null,
+      restricted,
       replaying: false,
       idleTimer: null
     }
@@ -461,13 +496,50 @@ function agentModeFor(options: AcpConfigOption[], mode: 'ask' | 'plan'): { optio
 
 /** Runs a turn through a CLI that speaks the Agent Client Protocol. */
 export async function runAcp(account: AccountId, session: Session, turn: Turn): Promise<void> {
+  try {
+    await runAcpTurn(account, session, turn)
+  } finally {
+    // Each restricted turn gets a fresh connection and token. No idle or stale host services.
+    if (account === 'opencode') disposeAcp(session.id)
+  }
+}
+
+async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Promise<void> {
   const label = ACCOUNT_LABELS[account]
-  const ctx = await gatherContext(session, { permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode })
+  let restricted: RestrictedConnection | undefined
+  if (account === 'opencode') {
+    if (turn.mode) throw new Error('Restricted OpenCode currently supports worktree execution. Use Galaxy Native for Ask, Plan or Multitask.')
+    const project = store.project(session.chat.projectId)
+    const worktree = session.chat.worktree
+    if (!project || !worktree?.restricted || session.agentId !== 'main' || session.chat.side) {
+      throw new Error('Restricted OpenCode requires a verified independent Git worktree.')
+    }
+    const boundary = await verifyRestrictedWorktree(project, session.id, worktree)
+    restricted = { boundary, workspaceId: worktree.restricted.workspaceId, active: false, verified: true }
+    // Full access and remembered broad grants do not apply to this external connection.
+    if (turn.permissionMode !== 'ask') session.notice('info', 'Restricted OpenCode uses per-request permission decisions for external operations. The runtime itself controls enforcement.')
+    turn = { ...turn, permissionMode: 'ask' }
+  }
+  const ctx = await gatherContext(session, {
+    permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode,
+    ...(restricted ? { restrictedRead: (path: string) => readRestrictedText(restricted!.boundary, path) } : {})
+  })
   const cwd = ctx.cwd
+  if (restricted && cwd !== restricted.boundary.root) throw new Error('Restricted OpenCode worktree changed before launch.')
   const env: ToolEnv = { session, cwd, signal: turn.signal, permissionMode: turn.permissionMode, skills: ctx.skills }
-  const connection = await connect(account, session, env, turn.permissionMode)
+  const connection = await connect(account, session, env, turn.permissionMode, restricted)
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
   const { rpc } = connection
+  const assertActive = (params: Json): void => {
+    if (restricted && (!restricted.active || turn.signal.aborted || session.removed ||
+        connections.get(session.id) !== connection || !connection.sessionId || params.sessionId !== connection.sessionId ||
+        session.chat.worktree?.restricted?.workspaceId !== restricted.workspaceId ||
+        session.chat.worktree.restricted.taskId !== session.id ||
+        session.chat.worktree.restricted.projectId !== session.chat.projectId ||
+        session.chat.worktree.path !== restricted.boundary.root)) {
+      throw new RpcError('Restricted ACP request has no active matching session.', -32603)
+    }
+  }
   const observeCapabilities = (): void => {
     if (account !== 'opencode' || !connection.sessionId) return
     observeRuntimeCapabilities('opencode-acp', {
@@ -477,10 +549,15 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
       reportedOptionsFingerprint: opaqueFingerprint(connection.options.map((option) => [option.id, option.currentValue])
         .sort(([a], [b]) => a.localeCompare(b))),
       acp: {
-        connected: rpc.alive, sessionEstablished: !!connection.sessionId, launchPermissionMode: connection.mode,
+        connected: rpc.alive && connections.get(session.id) === connection, sessionEstablished: !!connection.sessionId, launchPermissionMode: connection.mode,
         launchPermissions: connection.launchPermissions,
         ...connection.clientCapabilities.fs, terminal: connection.clientCapabilities.terminal,
-        bridgeTransport: connection.bridgeTransport, connectionId: connection.capabilityConnectionId
+        bridgeTransport: connection.bridgeTransport, connectionId: connection.capabilityConnectionId,
+        ...(restricted ? { restrictedPolicy: {
+          readHandlerEnabled: restrictedReadSupported, writeHandlerEnabled: false,
+          bridgeAllowlist: connection.handle.toolCatalog.map((tool) => tool.name),
+          workspaceId: restricted.workspaceId, worktreeVerified: restricted.verified, active: restricted.active
+        } } : {})
       }
     })
   }
@@ -650,6 +727,25 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
         const select = (option: Json | undefined): Json =>
           option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : { outcome: { outcome: 'cancelled' } }
 
+        if (restricted) {
+          assertActive(params)
+          const once = options.find((option) => option?.kind === 'allow_once' && typeof option.optionId === 'string')
+          const denied = options.find((option) => (option?.kind === 'reject_once' || option?.kind === 'reject_always') && typeof option.optionId === 'string')
+          if (!once) return select(denied)
+          // External reports cannot grant host authorization or suppress a user decision.
+          applyToolCall({ ...call, status: 'pending' })
+          const itemId = items.get(String(call.toolCallId ?? '')) ?? session.add<ToolItem>({
+            kind: 'tool', tool: 'other', name: 'acp-permission',
+            title: oneLine(String(call.title ?? 'OpenCode permission request'), 90),
+            input: call.rawInput ?? {}, status: 'pending'
+          }).id
+          const decision = await session.requestApproval(itemId, {
+            source: 'ask', reason: 'OpenCode requests permission for its own operation. The external runtime controls enforcement.'
+          })
+          assertActive(params)
+          return select(decision.allowed ? once : denied)
+        }
+
         // Bridge tools are approved inside Galaxy Code when they run.
         if (isBridgeCall(call) || skipped.has(String(call.toolCallId ?? ''))) return select(allow)
 
@@ -685,8 +781,23 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
         return select(verdict.allowed ? allow : reject)
       }
       case 'fs/read_text_file': {
-        const path = resolvePath(cwd, String(params.path ?? ''))
-        const text = await readFile(path, 'utf8')
+        let text: string
+        if (restricted) {
+          assertActive(params)
+          if ((params.line !== undefined && (!Number.isSafeInteger(params.line) || Number(params.line) < 1)) ||
+              (params.limit !== undefined && (!Number.isSafeInteger(params.limit) || Number(params.limit) < 0))) {
+            throw new RpcError('Invalid file read range.', -32602)
+          }
+          try {
+            text = await readRestrictedText(restricted.boundary, params.path)
+          } catch {
+            throw new RpcError('Restricted ACP file read denied.', -32603)
+          }
+          assertActive(params)
+        } else {
+          const path = resolvePath(cwd, String(params.path ?? ''))
+          text = await readFile(path, 'utf8')
+        }
         const line = typeof params.line === 'number' ? Math.max(1, params.line) : 1
         const limit = typeof params.limit === 'number' ? params.limit : undefined
         if (line === 1 && limit === undefined) return { content: text }
@@ -694,6 +805,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
         return { content: lines.slice(line - 1, limit !== undefined ? line - 1 + limit : undefined).join('\n') }
       }
       case 'fs/write_text_file': {
+        if (restricted) throw new RpcError(`Method not supported: ${method}`, -32601)
         const path = resolvePath(cwd, String(params.path ?? ''))
         await mkdir(dirname(path), { recursive: true })
         await writeFile(path, String(params.content ?? ''), 'utf8')
@@ -707,11 +819,12 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
   // Session setup
 
   if (!connection.sessionId) {
-    const servers = mcpServerList(connection.handle.url, connection.capabilities)
+    const servers = mcpServerList(connection.handle.url, connection.capabilities, !!restricted)
     connection.externalMcpCount = servers.length - 1
     connection.externalMcpFingerprint = opaqueFingerprint(servers.slice(1).map((server) => [server.name, server.type ?? 'stdio']))
     connection.bridgeTransport = servers[0].type === 'http' ? 'http' : 'stdio'
-    const saved = session.doc.engine.acpAccount === account ? session.doc.engine.acpSessionId : undefined
+    const saved = session.doc.engine.acpAccount === account &&
+      (!restricted || session.doc.engine.restrictedAcpBindingId === restricted.workspaceId) ? session.doc.engine.acpSessionId : undefined
     const open = async (): Promise<Json & { sessionId?: string }> => {
       if (saved && connection.capabilities.loadSession) {
         connection.replaying = true
@@ -740,6 +853,7 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
     connection.legacy = reported.legacy
     session.doc.engine.acpSessionId = opened.sessionId
     session.doc.engine.acpAccount = account
+    if (restricted) session.doc.engine.restrictedAcpBindingId = restricted.workspaceId
   }
   const sessionId = connection.sessionId
   try {
@@ -776,12 +890,20 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
     others.push(attachment.path)
   }
   const note = others.length ? `\n\nAttached files:\n${others.map((p) => `- ${p}`).join('\n')}` : ''
-  prompt.unshift({ type: 'text', text: [acpSystemPrompt(ctx, ACP_TOOLS.map((t) => t.name)), inlineMentionsBlock(turn.mentions), modeNote, (turn.text || 'See the attached files.') + note].filter(Boolean).join('\n\n') })
+  const systemPrompt = restricted ? restrictedAcpSystemPrompt(ctx, connection.handle.toolCatalog.map((tool) => tool.name)) :
+    acpSystemPrompt(ctx, ACP_TOOLS.map((t) => t.name))
+  prompt.unshift({ type: 'text', text: [systemPrompt, inlineMentionsBlock(turn.mentions), modeNote, (turn.text || 'See the attached files.') + note].filter(Boolean).join('\n\n') })
 
   const onAbort = (): void => rpc.notify('session/cancel', { sessionId })
   turn.signal.addEventListener('abort', onAbort, { once: true })
   let failure: string | null = null
   try {
+    if (restricted) {
+      await verifyReadBoundary(restricted.boundary)
+      if (turn.signal.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before prompting.')
+      restricted.active = true
+      observeCapabilities()
+    }
     const result = await Promise.race([
       rpc.request<{ stopReason?: string }>('session/prompt', { sessionId, prompt }),
       new Promise<{ stopReason: string }>((resolve) => {
@@ -799,9 +921,14 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
   } finally {
     turn.signal.removeEventListener('abort', onAbort)
     writer.end()
+    if (restricted) {
+      restricted.active = false
+      disposeAcp(session.id)
+      try { await verifyReadBoundary(restricted.boundary) } catch { restricted.verified = false }
+    }
     observeCapabilities()
     rpc.onNotification = () => {}
-    if (connections.get(session.id) === connection) {
+    if (!restricted && connections.get(session.id) === connection) {
       connection.idleTimer = setTimeout(() => disposeAcp(session.id), IDLE_MS)
     }
   }

@@ -57,9 +57,9 @@ function configuration(observation?: RuntimeObservation): HostConfiguration {
     agentMode: turn.mode ?? 'build',
     agentRole: session.agentId === 'main' ? 'main' : session.subagentType === 'explore' ? 'explore' : 'general',
     workspaceMode: session.chat.workspace,
-    workspaceBindingId: opaqueFingerprint(cwd),
+    workspaceBindingId: cwd ? opaqueFingerprint(cwd) : null,
     sessionBindingId: opaqueFingerprint([session.chat.id, session.agentId]),
-    worktreeBound: session.chat.worktree !== null && session.chat.worktree.path === cwd,
+    worktreeBound: !!cwd && session.chat.worktree !== null && session.chat.worktree.path === cwd,
     sessionAllowCount: sessionAllow.length,
     sessionAllowFingerprint: opaqueFingerprint(sessionAllow),
     tools: BUILT_INS.filter((name) => tools.some((tool) => tool.kind !== 'mcp' && tool.name === name)).sort(),
@@ -70,6 +70,8 @@ function configuration(observation?: RuntimeObservation): HostConfiguration {
 }
 
 function toolAvailability(config: HostConfiguration, tool: string): CapabilityRoute['availability'] {
+  const policy = config.acp?.restrictedPolicy
+  if (policy) return policy.active && policy.bridgeAllowlist.includes(tool) ? 'enabled' : 'disabled'
   return config.tools === null ? 'unknown' : config.tools.includes(tool) ? 'enabled' : 'disabled'
 }
 
@@ -77,15 +79,22 @@ function route(
   group: keyof CapabilityRoutes, id: string, classification: CapabilityRoute['classification'],
   controller: CapabilityRoute['controller'], availability: CapabilityRoute['availability'],
   enforcement: CapabilityRoute['enforcement'], source: string | null, limitations: string[],
-  executor = controller, phase: CapabilityRoute['phase'] = 'both'
+  executor = controller, phase: CapabilityRoute['phase'] = 'both',
+  dimensions: Partial<Pick<CapabilityRoute, 'operationOrigin' | 'executionOwner' | 'enforcementAuthority'>> = {}
 ): RouteDefinition {
+  const operationOrigin = dimensions.operationOrigin ?? (id.startsWith('acp.') ? 'external-runtime' : 'native-agent')
+  const executionOwner = dimensions.executionOwner ?? (executor === 'runtime' ? 'runtime' : 'host')
+  const enforcementAuthority = dimensions.enforcementAuthority ?? (enforcement === 'pre-operation' ? 'host' : enforcement === 'runtime-policy' ? 'runtime' : 'none')
   if (availability === 'disabled') {
+    const authority = id.startsWith('acp.bridge.') ? 'host' : enforcementAuthority
     return {
       group, route: id, classification: 'unsupported', controller: 'none', executor: 'none',
-      availability, phase, enforcement: 'none', source, limitations
+      availability, phase, enforcement: id.startsWith('acp.') && authority === 'host' ? 'pre-operation' : 'none',
+      source, limitations, operationOrigin, executionOwner, enforcementAuthority: authority
     }
   }
-  return { group, route: id, classification, controller, executor, availability, phase, enforcement, source, limitations }
+  return { group, route: id, classification, controller, executor, availability, phase, enforcement, source, limitations,
+    operationOrigin, executionOwner, enforcementAuthority }
 }
 
 function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefinition[] {
@@ -100,7 +109,7 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
       'pre-operation', source, [...gateLimits, ...limits])
   const delegated = (group: keyof CapabilityRoutes, tool: string, source: string, limits: string[]) =>
     route(group, `${prefix}.${tool.toLowerCase()}`, 'runtime-controlled', 'runtime', toolAvailability(config, tool),
-      'none', source, limits)
+      'none', source, limits, 'runtime', 'both', { executionOwner: 'external-process' })
   return [
     ...['Read', 'Grep', 'Glob', 'List'].map((tool) =>
       gated('fileReadCapability', tool, tool.toLowerCase(), `main/tools/fs.ts#${tool.toLowerCase()}Tool.approval`,
@@ -131,19 +140,29 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
       ['Desktop actions can affect files outside the workspace.']),
     delegated('externalToolControl', 'Browser', 'main/tools/galaxy.ts#browserTool.execute',
       ['Browser effects are not covered by file-level approval.']),
-    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host', 'enabled', 'pre-operation',
+    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host', config.acp?.restrictedPolicy ? 'disabled' : 'enabled', 'pre-operation',
       'main/tools/index.ts#runTool; main/agent/approval.ts#gate', gateLimits),
     route('externalToolControl', `${prefix}.catalog`, 'restricted', 'host', config.tools === null ? 'unknown' : 'enabled',
       'pre-operation', bridge ? 'main/services/bridge.ts#register' : 'main/tools/index.ts#toolsForMode',
-      ['Catalog controls offered tools only; delegated effects are outside this boundary.']),
+      [config.acp?.restrictedPolicy ? 'Restricted Bridge validates the active connection, task, worktree and tool name before runTool.' :
+        'Catalog controls offered tools only; delegated effects are outside this boundary.']),
+    ...['Ask', 'TodoWrite'].map((tool) => route('externalToolControl', `${prefix}.${tool.toLowerCase()}`,
+      'host-controlled', 'host', toolAvailability(config, tool), config.acp?.restrictedPolicy ? 'pre-operation' : 'none',
+      config.acp?.restrictedPolicy ? 'main/services/bridge.ts#buildServer; main/tools/galaxy.ts' : 'main/tools/galaxy.ts',
+      ['Chat interaction or task list only; Restricted Bridge checks admission without a separate operation approval.'])),
     route('eventReportingCapability', `${prefix}.timeline`, 'host-controlled', 'host', 'enabled', 'post-observation',
       'main/tools/index.ts#runTool; main/agent/session.ts#add', ['Galaxy tool timeline; no complete workspace change log.']),
     route('workspaceIsolationCapability', 'workspace.worktree-cwd', 'restricted', 'host',
-      config.worktreeBound === null ? 'unknown' : config.worktreeBound ? 'enabled' : 'disabled',
-      'none', 'main/agent/session.ts#cwd', ['A separate working directory; no OS isolation.']),
+      bridge ? config.acp?.restrictedPolicy ? config.acp.restrictedPolicy.worktreeVerified ? 'enabled' : 'disabled' :
+        config.worktreeBound === false ? 'disabled' : 'unknown' :
+        config.worktreeBound === null ? 'unknown' : config.worktreeBound ? 'enabled' : 'disabled',
+      bridge ? 'pre-operation' : 'none', bridge ? 'main/services/git.ts#verifyRestrictedWorktree' : 'main/agent/session.ts#cwd',
+      ['A separate working directory; no OS isolation.'], 'host', 'both',
+      { operationOrigin: 'system', enforcementAuthority: bridge ? 'host' : 'none' }),
     route('workspaceIsolationCapability', 'workspace.os-sandbox', 'unsupported', 'none', 'disabled', 'none',
       bridge ? 'main/engines/acp.ts#connect; main/engines/jsonrpc.ts#RpcProcess' : 'main/tools/shell.ts#startShell',
-      ['The existing subprocess launch provides no OS sandbox.'])
+      ['The existing subprocess launch provides no OS sandbox.'], 'none', 'both',
+      { operationOrigin: 'system', executionOwner: 'operating-system', enforcementAuthority: 'none' })
   ]
 }
 
@@ -167,7 +186,8 @@ export class NativeRuntimeAdapter implements RuntimeAdapter {
       ...galaxyRoutes(config, false),
       route('externalToolControl', 'native.mcp.invoke', 'runtime-controlled', 'runtime', mcpAvailability(config),
         'none', 'main/tools/index.ts#mcpAsTool',
-        ['Host can gate the request, with a readOnly exception; server effects are delegated.']),
+        ['Host can gate the request, with a readOnly exception; server effects are delegated.'], 'runtime', 'both',
+        { executionOwner: 'external-process' }),
       route('sessionResumeCapability', 'native.history', 'host-controlled', 'host', 'enabled', 'none',
         'main/engines/native.ts#runNative; main/store.ts#EngineState',
         ['Stored model history exists; live restart and continuation have not been tested.'])
@@ -183,15 +203,28 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
   configuration(observation?: RuntimeObservation): HostConfiguration {
     const base = configuration(observation)
     const acp = observation?.acp
+    const binding = observation?.session.chat.worktree?.restricted
+    const verified = !!acp?.restrictedPolicy && acp.restrictedPolicy.worktreeVerified && base.worktreeBound === true &&
+      binding?.runtimeId === 'opencode-acp' && binding.workspaceId === acp.restrictedPolicy.workspaceId &&
+      binding.taskId === observation?.session.chat.id
     return {
       ...base,
+      worktreeBound: acp?.restrictedPolicy ? verified : base.worktreeBound,
       acp: acp ? {
         connected: acp.connected, sessionEstablished: acp.sessionEstablished, launchPermissionMode: acp.launchPermissionMode,
         launchPermissions: {
           edit: acp.launchPermissions.edit, bash: acp.launchPermissions.bash, webfetch: acp.launchPermissions.webfetch
         },
         readTextFile: acp.readTextFile, writeTextFile: acp.writeTextFile, terminal: acp.terminal,
-        bridgeTransport: acp.bridgeTransport, connectionId: acp.connectionId
+        bridgeTransport: acp.bridgeTransport, connectionId: acp.connectionId,
+        ...(acp.restrictedPolicy ? { restrictedPolicy: {
+          readHandlerEnabled: acp.restrictedPolicy.readHandlerEnabled,
+          writeHandlerEnabled: acp.restrictedPolicy.writeHandlerEnabled,
+          bridgeAllowlist: [...new Set(acp.restrictedPolicy.bridgeAllowlist.filter((name) => BUILT_INS.includes(name)))].sort(),
+          workspaceId: acp.restrictedPolicy.workspaceId,
+          worktreeVerified: verified,
+          active: acp.restrictedPolicy.active && acp.connected && verified
+        } } : {})
       } : null
     }
   }
@@ -203,31 +236,46 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
   }
 
   routes(config: HostConfiguration): readonly RouteDefinition[] {
-    // B1 has unconditional read/write request handlers. Client advertisement alone cannot disable them.
+    const policy = config.acp?.restrictedPolicy
+    // The host policy and actual handler availability are independent of the initialize advertisement.
     const fileServiceAvailability: CapabilityRoute['availability'] = config.acp === null
       ? 'unknown' : config.acp.connected ? 'enabled' : 'disabled'
     const own = (group: keyof CapabilityRoutes, name: string) =>
       route(group, `acp.external.${name}`, 'runtime-controlled', 'runtime', 'unknown', 'runtime-policy', null,
-        ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'])
+        ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'], 'runtime', 'both',
+        { executionOwner: name === 'shell' ? 'external-process' : 'runtime' })
     return [
       ...galaxyRoutes(config, true),
-      route('fileReadCapability', 'acp.fs.read_text_file', 'runtime-controlled', 'runtime', fileServiceAvailability,
-        'none', 'main/engines/acp.ts#runAcp/fs/read_text_file',
-        ['Host executes the requested read without gate or workspace boundary.'], 'host'),
-      route('fileWriteCapability', 'acp.fs.write_text_file', 'runtime-controlled', 'runtime', fileServiceAvailability,
-        'none', 'main/engines/acp.ts#runAcp/fs/write_text_file',
-        ['Host executes the requested write without gate or workspace boundary. B2 will disable this endpoint.'], 'host'),
+      route('fileReadCapability', 'acp.fs.read_text_file', policy ? 'restricted' : 'host-controlled', 'host',
+        policy ? policy.readHandlerEnabled && policy.worktreeVerified && policy.active ? 'enabled' : 'disabled' : fileServiceAvailability,
+        policy ? 'pre-operation' : 'none', 'main/engines/acp.ts#runAcp/fs/read_text_file',
+        policy ? ['Regular files in the verified worktree only; concurrent filesystem namespace changes are not fully isolated.'] :
+          ['Host executes the requested read without evidence of a worktree boundary.'], 'host', 'both',
+        { enforcementAuthority: policy ? 'host' : 'none' }),
+      route('fileWriteCapability', 'acp.fs.write_text_file', 'host-controlled', 'host',
+        policy && !policy.writeHandlerEnabled ? 'disabled' : fileServiceAvailability,
+        policy && !policy.writeHandlerEnabled ? 'pre-operation' : 'none', 'main/engines/acp.ts#runAcp/fs/write_text_file',
+        policy && !policy.writeHandlerEnabled ? ['Restricted handler rejects before any file write. External tools remain separate.'] :
+          ['No effective host authorization demonstrated.'], 'host', 'both',
+        { enforcementAuthority: policy && !policy.writeHandlerEnabled ? 'host' : 'none' }),
+      route('fileReadCapability', 'acp.fs.read_file', 'unsupported', 'none', 'disabled', 'none',
+        'main/engines/acp.ts#runAcp/onRequest', ['No such request handler.'], 'host', 'both', { enforcementAuthority: 'host' }),
+      route('fileWriteCapability', 'acp.fs.write_file', 'unsupported', 'none', 'disabled', 'none',
+        'main/engines/acp.ts#runAcp/onRequest', ['No such request handler.'], 'host', 'both', { enforcementAuthority: 'host' }),
       own('fileReadCapability', 'read'),
       own('fileWriteCapability', 'write'),
       own('externalToolControl', 'shell'),
       own('externalToolControl', 'tools'),
-      route('externalToolControl', 'acp.external-mcp', 'runtime-controlled', 'runtime', mcpAvailability(config), 'none',
-        'main/engines/acp.ts#mcpServerList', ['External MCP servers are supplied directly to the agent.']),
-      route('hostApprovalCapability', 'acp.session.request_permission', 'runtime-controlled', 'runtime', 'enabled', 'runtime-policy',
+      route('externalToolControl', 'acp.external-mcp', 'runtime-controlled', 'runtime', policy ? 'disabled' : mcpAvailability(config), 'none',
+        'main/engines/acp.ts#mcpServerList', [policy ? 'Restricted host does not forward user-configured MCP servers. Runtime-owned MCP remains unverified.' :
+          'External MCP servers are supplied directly to the agent.'], 'runtime', 'both',
+        { enforcementAuthority: policy ? 'host' : 'none' }),
+      route('hostApprovalCapability', 'acp.session.request_permission', 'host-controlled', 'host', policy && !policy.active ? 'disabled' : 'enabled', 'pre-operation',
         'main/engines/acp.ts#runAcp/session/request_permission; shared/acp-registry.ts#AcpLibrary',
-        ['Host decides requests it receives; external Runtime controls compliance. Bridge calls use their own gate.']),
+        ['Host controls its protocol response only; external Runtime controls compliance.']),
       route('externalToolControl', 'acp.terminal', 'unsupported', 'none', 'disabled', 'none',
-        'main/engines/acp.ts#connect', ['Host terminal API is not provided; OpenCode may have its own shell.']),
+        'main/engines/acp.ts#connect', ['Host terminal API is not provided; OpenCode may have its own shell.'], 'host', 'both',
+        { enforcementAuthority: 'host' }),
       route('eventReportingCapability', 'acp.session.update', 'runtime-controlled', 'runtime', 'unknown', 'post-observation', null,
         ['Agent activity is self-reported; full live event coverage is unverified.']),
       route('eventReportingCapability', 'acp.notification-mapping', 'host-controlled', 'host', 'enabled', 'post-observation',

@@ -120,6 +120,56 @@ describe('CapabilityRegistry', () => {
     expect(() => registry.recordTestEvidence(evidence)).toThrow()
   })
 
+  it('versions actual restricted handler, catalog and worktree binding independently of claims', () => {
+    const registry = new CapabilityRegistry()
+    const baseline = registry.observe('opencode-acp')
+    const input = observation()
+    const initial: RuntimeObservation = {
+      ...input,
+      session: { ...input.session, chat: { ...input.session.chat, id: 'task', workspace: 'worktree',
+        worktree: { path: input.cwd, branch: 'fixture', baseBranch: 'main', restricted: {
+          workspaceId: 'binding', taskId: 'task', projectId: 'project', runtimeId: 'opencode-acp',
+          repoRoot: '/test/source', baseCommit: 'fixture', createdAt: 'fixture', rootDevice: '1', rootInode: '1'
+        } } } },
+      tools: [{ name: 'Ask', kind: 'ask' }, { name: 'TodoWrite', kind: 'task' }],
+      acp: {
+        connected: true, sessionEstablished: true, launchPermissionMode: 'ask',
+        launchPermissions: { edit: 'ask', bash: 'ask', webfetch: 'allow' },
+        readTextFile: true, writeTextFile: false, terminal: false, bridgeTransport: 'http', connectionId: 'fixture',
+        restrictedPolicy: { readHandlerEnabled: true, writeHandlerEnabled: false,
+          bridgeAllowlist: ['Ask', 'TodoWrite'], workspaceId: 'binding', worktreeVerified: true, active: true }
+      }
+    }
+    const active = registry.observe('opencode-acp', initial)
+    expect(active.policyStatus).toBe('restricted')
+    expect(registry.findRoute(active.capabilitySnapshotId, 'workspace.worktree-cwd')?.availability).toBe('enabled')
+    expect(registry.findRoute(active.capabilitySnapshotId, 'acp.fs.write_text_file')).toMatchObject({
+      classification: 'unsupported', enforcementAuthority: 'host', executionOwner: 'host', availability: 'disabled'
+    })
+    expect(registry.findRoute(active.capabilitySnapshotId, 'acp.bridge.ask')).toMatchObject({
+      availability: 'enabled', enforcementAuthority: 'host', enforcement: 'pre-operation'
+    })
+    const policy = initial.acp!.restrictedPolicy!
+    const changed = registry.observe('opencode-acp', { ...initial, acp: { ...initial.acp!, restrictedPolicy: {
+      ...policy, bridgeAllowlist: ['Ask'], readHandlerEnabled: false
+    } } })
+    expect(changed.capabilitySnapshotId).not.toBe(active.capabilitySnapshotId)
+    expect(registry.findRoute(changed.capabilitySnapshotId, 'acp.bridge.todowrite')?.availability).toBe('disabled')
+    expect(registry.findRoute(changed.capabilitySnapshotId, 'acp.fs.read_text_file')?.availability).toBe('disabled')
+    const invalid = registry.observe('opencode-acp', { ...initial, acp: { ...initial.acp!, restrictedPolicy: {
+      ...policy, workspaceId: 'other'
+    } } })
+    expect(invalid.hostConfiguration.worktreeBound).toBe(false)
+    expect(registry.findRoute(invalid.capabilitySnapshotId, 'workspace.worktree-cwd')?.availability).toBe('disabled')
+    expect(baseline.policyStatus).toBe('baseline')
+    expect(active.hostConfiguration.acp?.restrictedPolicy?.bridgeAllowlist).toEqual(['Ask', 'TodoWrite'])
+    const external = registry.recordTestEvidence({ runtimeId: 'opencode-acp', snapshotId: invalid.capabilitySnapshotId,
+      route: 'acp.external.write', type: 'fixture-test', reference: 'synthetic-peer', outcome: 'verified' })
+    expect(registry.findRoute(external.capabilitySnapshotId, 'acp.external.write')).toMatchObject({
+      classification: 'runtime-controlled', verification: 'unverified'
+    })
+  })
+
   it('records failed evidence without silently keeping a verified label', () => {
     const registry = new CapabilityRegistry()
     const snapshot = registry.observe('galaxy-native', observation())

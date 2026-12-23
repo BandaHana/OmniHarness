@@ -1043,8 +1043,9 @@ function ReviewPane({ tab, visible }: { tab: WorkspaceTab; visible: boolean }): 
   const [committing, setCommitting] = useState<GitCommand | null>(null)
   const commitStarted = useRef(false)
   const gitMenuAnchor = useRef<HTMLDivElement>(null)
-  const [mode, setMode] = useState<ReviewMode>(worktree?.baseBranch ? 'branch' : 'last-turn')
-  const modes: DropdownOption<ReviewMode>[] = worktree?.baseBranch ? [{ value: 'branch', label: 'Branch', icon: <GitBranch size={13.5} />, title: `Everything this branch adds to ${worktree.baseBranch}` }, ...REVIEW_MODES] : REVIEW_MODES
+  const reviewBase = worktree?.restricted?.baseCommit ?? worktree?.baseBranch
+  const [mode, setMode] = useState<ReviewMode>(reviewBase ? 'branch' : 'last-turn')
+  const modes: DropdownOption<ReviewMode>[] = reviewBase ? [{ value: 'branch', label: 'Branch', icon: <GitBranch size={13.5} />, title: `Everything this branch adds to ${reviewBase}` }, ...REVIEW_MODES] : REVIEW_MODES
   const [commits, setCommits] = useState<ReviewCommit[] | null>(null)
   const [commitError, setCommitError] = useState('')
   const [commit, setCommit] = useState('')
@@ -1163,14 +1164,14 @@ function ReviewPane({ tab, visible }: { tab: WorkspaceTab; visible: boolean }): 
     setInitError('')
     setReview(null)
     setError('')
-    void window.galaxy.review.read(tab.cwd, { mode, ...(mode === 'commit' ? { commit } : {}), ...(mode === 'branch' ? { base: worktree?.baseBranch ?? '' } : {}) }).then((value) => {
+    void window.galaxy.review.read(tab.cwd, { mode, ...(mode === 'commit' ? { commit } : {}), ...(mode === 'branch' ? { base: reviewBase ?? '' } : {}) }).then((value) => {
       if (!cancelled) {
         setReview(value)
         setIsRepo(value.isRepo)
       }
     }).catch((error) => { if (!cancelled) setError(cleanError(error)) })
     return () => { cancelled = true }
-  }, [tab.cwd, visible, reload, tab.nonce, mode, commit, worktree?.baseBranch])
+  }, [tab.cwd, visible, reload, tab.nonce, mode, commit, reviewBase])
   // Main action: Commit & Push, Commit when there is no remote, Push once everything is committed.
   const gitBusy = committing !== null
   const gitActions = {

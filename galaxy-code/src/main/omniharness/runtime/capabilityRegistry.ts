@@ -6,7 +6,7 @@ import type {
 import { fingerprint, freezeSnapshot, verificationFor } from './capabilityModel'
 import { NativeRuntimeAdapter, OpenCodeAcpAdapter, type RuntimeAdapter, type RuntimeObservation } from './runtimeAdapter'
 
-const IMPLEMENTATION_VERSION = 'galaxy-code@47344ad9096980f50543dabc753f827c2ba9a0d3+omniharness-b1'
+const IMPLEMENTATION_VERSION = 'galaxy-code@47344ad9096980f50543dabc753f827c2ba9a0d3+omniharness-b2'
 const BASELINE_POLICY = 'galaxy-upstream-baseline-v1'
 const ROUTE_GROUPS: readonly (keyof CapabilityRoutes)[] = [
   'fileReadCapability', 'fileWriteCapability', 'hostApprovalCapability', 'externalToolControl',
@@ -40,7 +40,7 @@ export class CapabilityRegistry {
   private readonly tests = new Map<string, CapabilityEvidence[]>()
   private readonly signatures = new Map<RuntimeId, string>()
 
-  observe(runtimeId: RuntimeId, observation?: RuntimeObservation, policyVersion = BASELINE_POLICY): CapabilitySnapshot {
+  observe(runtimeId: RuntimeId, observation?: RuntimeObservation, policyVersion = observation?.acp?.restrictedPolicy ? 'restricted-acp-v1' : BASELINE_POLICY): CapabilitySnapshot {
     const adapter = this.adapter(runtimeId)
     return this.create(adapter, {
       policyVersion,
@@ -134,7 +134,9 @@ export class CapabilityRegistry {
       })
     }
     const snapshot: CapabilitySnapshot = freezeSnapshot({
-      runtimeId, runtimeType, profile, policyStatus: 'baseline', capabilitySnapshotId: randomUUID(),
+      runtimeId, runtimeType, profile,
+      policyStatus: config.hostConfiguration.acp?.restrictedPolicy ? 'restricted' : 'baseline',
+      capabilitySnapshotId: randomUUID(),
       implementationVersion: IMPLEMENTATION_VERSION, configurationFingerprint, observedAt,
       ...config, ...groups, evidence
     })

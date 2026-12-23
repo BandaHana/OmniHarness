@@ -31,7 +31,7 @@ import { disposeCodex } from '../engines/codex'
 import { compactChat, runNative } from '../engines/native'
 import { CHATGPT_PREFIX } from '../services/chatgpt'
 import { changedFiles, removeCheckpoints, restoreFiles, snapshot } from '../services/checkpoints'
-import { createWorktree, gitInfo, mergeWorktree, removeWorktree, updateWorktree, worktreeStatus } from '../services/git'
+import { createRestrictedWorktree, createWorktree, gitInfo, mergeWorktree, removeWorktree, retainRestrictedWorktree, updateWorktree, verifyRestrictedWorktree, worktreeStatus } from '../services/git'
 import { browser } from '../services/browser'
 import { chromeBrowser } from '../services/chromeBrowser'
 import { computer } from '../services/computer'
@@ -47,6 +47,7 @@ import { join } from 'node:path'
 import { Session, type Turn } from './session'
 import type { PendingEvent } from '../tools/events'
 import { AgentTeam } from './team'
+import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
 import { runningNowBlock } from './prompt'
 
 /** Told to the agent, never shown in the chat, when the user presses Start Multitasking while it works. */
@@ -262,7 +263,9 @@ class ChatManager {
     disposeAcp(chatId)
     const chat = store.chats.get(chatId)
     // A side chat borrows its main chat's worktree.
-    if (chat?.worktree && !chat.side) {
+    if (chat?.worktree?.restricted && !chat.side) {
+      await retainRestrictedWorktree(chat.worktree)
+    } else if (chat?.worktree && !chat.side) {
       const project = store.project(chat.projectId)
       if (project) void removeWorktree(project.path, chat.worktree).catch(() => {})
     }
@@ -538,8 +541,32 @@ class ChatManager {
     store.flushDocs()
   }
 
-  private async prepareWorktree(session: Session, hint: string): Promise<void> {
+  private async prepareWorktree(session: Session, hint: string, restricted = false): Promise<void> {
     const chat = session.chat
+    if (restricted) {
+      if (chat.side || session.agentId !== 'main') throw new Error('Restricted OpenCode requires its own main project chat.')
+      session.patchChat({ workspace: 'worktree' })
+      const project = store.project(chat.projectId)
+      if (!project) throw new Error('Restricted OpenCode requires a Git project.')
+      if (chat.worktree) {
+        await verifyRestrictedWorktree(project, chat.id, chat.worktree)
+        return
+      }
+      const worktree = await createRestrictedWorktree(project, chat.id)
+      if (session.removed) {
+        await retainRestrictedWorktree(worktree)
+        throw new Error('The chat was removed while preparing its worktree.')
+      }
+      session.patchChat({ worktree })
+      // Checkpoints from a previous local checkout must never restore files into this new checkout.
+      session.doc.engine.checkpoints = {}
+      session.doc.engine.acpSessionId = undefined
+      session.doc.engine.acpAccount = undefined
+      session.doc.engine.restrictedAcpBindingId = undefined
+      store.touchDoc(session.id)
+      session.notice('info', `Restricted OpenCode worktree: ${worktree.path}. Base ${worktree.restricted!.baseCommit}. Uncommitted project changes are not copied. OpenCode's own tools remain under its runtime policy.`)
+      return
+    }
     if (chat.workspace !== 'worktree' || chat.worktree) return
     const project = store.project(chat.projectId)
     if (!project) return
@@ -683,7 +710,16 @@ class ChatManager {
     try {
       const model = findModel(this.models(), chat.modelKey)
       if (!model) throw new Error('The model for this chat is no longer available. Pick another model.')
-      await this.prepareWorktree(session, text || 'chat')
+      const restricted = model.subscription !== 'Default' && SUBSCRIPTION_ACCOUNT[model.subscription] === 'opencode'
+      if (restricted && mode) throw new Error('Restricted OpenCode currently supports worktree execution. Use Galaxy Native for Ask, Plan or Multitask.')
+      try {
+        await this.prepareWorktree(session, text || 'chat', restricted)
+      } catch (err) {
+        if (restricted) observeRuntimeCapabilities('opencode-acp', {
+          session, turn: { permissionMode: 'ask', mode }, cwd: '', tools: []
+        })
+        throw err
+      }
       if (controller.signal.aborted) return
       const before = await this.checkpoint(session)
       if (before) {

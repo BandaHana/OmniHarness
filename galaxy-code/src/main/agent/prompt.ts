@@ -55,23 +55,24 @@ function latestTodos(session: Session): string | null {
 
 export async function gatherContext(
   session: Session,
-  options: { permissionMode: PermissionMode; modelName: string; ultra: boolean; mode?: AgentMode }
+  options: { permissionMode: PermissionMode; modelName: string; ultra: boolean; mode?: AgentMode; restrictedRead?: (path: string) => Promise<string> }
 ): Promise<PromptContext> {
+  const { restrictedRead, ...contextOptions } = options
   const cwd = await session.cwd()
   const projectPath = session.projectPath
   const artifactsDir = join(homedir(), '.galaxy', session.id, 'artifacts')
   const [git, memory, skills, taskList, artifactFiles] = await Promise.all([
     gitInfo(cwd),
-    readMemory(projectPath),
-    listSkills(projectPath),
-    readFile(join(artifactsDir, TASKS_ARTIFACT), 'utf8').catch(() => ''),
-    readdir(artifactsDir, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)).catch(() => [] as string[])
+    restrictedRead ? Promise.resolve('') : readMemory(projectPath),
+    restrictedRead ? Promise.resolve([]) : listSkills(projectPath),
+    restrictedRead ? Promise.resolve('') : readFile(join(artifactsDir, TASKS_ARTIFACT), 'utf8').catch(() => ''),
+    restrictedRead ? Promise.resolve([]) : readdir(artifactsDir, { withFileTypes: true }).then((entries) => entries.filter((entry) => entry.isFile()).map((entry) => entry.name)).catch(() => [] as string[])
   ])
 
   let instructions: PromptContext['instructions'] = null
   if (projectPath) {
     for (const file of INSTRUCTION_FILES) {
-      const text = await readFile(join(cwd, file), 'utf8').catch(() => null)
+      const text = await (restrictedRead ? restrictedRead(file) : readFile(join(cwd, file), 'utf8')).catch(() => null)
       if (text?.trim()) {
         instructions = { file, text: truncateEnd(text.trim(), 24000) }
         break
@@ -96,7 +97,7 @@ export async function gatherContext(
     skills,
     subagents: session.subagentStatus(),
     processes: listShells(session.id).filter((shell) => !shell.exited).map((shell) => `- ${shell.id}: ${shell.name} (running). Output log: ${shell.log}`).join('\n'),
-    ...options
+    ...contextOptions
   }
 }
 
@@ -495,6 +496,17 @@ Do not reveal an artifact's file path or its real file name in your replies unle
  */
 export function acpSystemPrompt(ctx: PromptContext, toolNames: string[]): string {
   return `<galaxy_system_prompt>\n${buildSystemPrompt(ctx)}\n\n# Where the tools are\n\nThe tools this prompt names (${toolNames.join(', ')}) are on the "galaxy" MCP server. Use them instead of your own tools that do the same job.\n\n${BRIDGE_TASKS_AND_ARTIFACTS}\n</galaxy_system_prompt>`
+}
+
+export function restrictedAcpSystemPrompt(ctx: PromptContext, toolNames: string[]): string {
+  return [
+    '<galaxy_system_prompt>',
+    CORE,
+    PROGRESS_UPDATES,
+    `Work in the assigned Git worktree: ${ctx.cwd}. The Galaxy MCP server offers only ${toolNames.join(', ')}. Host direct writes, terminal services and other Galaxy tools are unavailable. Use your own tools only for the requested work within the worktree and respect user permission decisions. Your own tools are controlled by OpenCode. The worktree does not provide OS isolation. Never merge or remove the worktree automatically.`,
+    projectInstructionsBlock(ctx),
+    '</galaxy_system_prompt>'
+  ].filter(Boolean).join('\n\n')
 }
 
 export function buildBridgeInstructions(ctx: PromptContext, bridgeTools: string[], mentions?: PromptMentions, readsOnItsOwn?: string): string {

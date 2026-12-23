@@ -1,13 +1,25 @@
 # OmniHarness 正式架构设计
 
-**版本 v1.0（架构评审稿）**  
-日期 2026-12-22 | 目标 macOS 本地桌面应用 | 课程交付截止 2027-01-12
+**版本 v1.1（B2 实施）**
+
+日期 2026-12-23 | 目标 macOS 本地桌面应用 | 课程交付截止 2027-01-12
 
 OmniHarness 是基于 Galaxy Code 的 AI Coding Workspace，以 Understand → Align → Execute → Verify → Remember 为统一协作流程。
 
 当前产品方向已确认。保留 Galaxy Code 的 Electron、React、TypeScript 和现有 IDE。首发 Galaxy Native 与 OpenCode ACP，允许 Restricted Runtime，按实际能力明确宿主控制、外部运行时控制和观察范围。采用工作区隔离、工具能力限制及执行追踪，本地单机存储。
 
-本文件是正式架构候选，等待整体架构确认后开始实施。以下使用“现状”描述已检查源码或前期测试，“设计”描述拟实现的接口与行为，“待验证”描述尚未取得实证的能力。Galaxy Code 基线仍为提交 `47344ad9096980f50543dabc753f827c2ba9a0d3`，本阶段未修改上游源码。
+正式架构已确认，B0/B1 与 B2 已实施。原 Galaxy Code 基线为提交 `47344ad9096980f50543dabc753f827c2ba9a0d3`，独立本地开发历史保留其 ancestry。以下初始设计和原版“现状”作为历史审查依据；B2 实际行为以本节及第 3 节实施说明为准。
+
+### B2 实施摘要
+
+- 能力记录新增 operationOrigin、executionOwner、enforcementAuthority 三个独立维度，保留 B1 分类与证据等级。实际配置记录 Restricted handler、Bridge 白名单、连接状态及已核验工作树。
+- OpenCode 主进程强制独立 worktree、失败拒绝，不开放直接写入；只读 handler 检查活跃绑定、真实路径及对象身份。Windows 宿主读取禁用。
+- Restricted Bridge 先仅开放 Ask/TodoWrite，文件、Shell、Browser、Computer、递归 Agent 等工具默认拒绝。后续完成具体宿主参数治理后再开放 Edit 等入口。
+- OpenCode 每轮新连接且轮末撤销宿主调用资格。只提供明确单次 external permission 答复，宿主不证明外部执行合规。Ask/Plan/Multitask 采用 Native。
+- B2 采用聊天 ID 作为临时任务标识，应用内独立 JSON 保存绑定。执行后的固定基准 Diff 仍是观测事实。
+- 真实 OpenCode 自有工具、OS 沙箱、完全原子的目录遍历、正式 proposal/approval 绑定尚未完成验收。
+
+详见 [RESTRICTED_ACP_IMPLEMENTATION.md](RESTRICTED_ACP_IMPLEMENTATION.md)、[ACP_PERMISSION_BOUNDARIES.md](ACP_PERMISSION_BOUNDARIES.md)、[WORKTREE_LIFECYCLE.md](WORKTREE_LIFECYCLE.md)、[B2_TEST_REPORT.md](B2_TEST_REPORT.md)。
 
 依据文档已逐份核对。
 
@@ -207,6 +219,8 @@ CapabilityRegistry 职责包括：
 若能力证据不足，显示“待验证”。若某项不适用于当前模式，显示“已关闭”。执行前审批的保证只出现在被验证的具体宿主操作上。
 
 ## 3. Restricted ACP Architecture
+
+**B2 状态（2026-12-23）。** 以下为原架构设计及其演进依据。生产代码已经落实 direct write 拒绝、独立只读服务、两项 Bridge 白名单、独立 worktree 与固定基准 Diff。真正文件工具的受控参数校验及方案任务授权属于 B4/B5，现阶段未开放 Galaxy Edit。读取使用实际描述符身份与目录链复核，复杂并发命名空间竞态仍需更强的 OS 原语。当前外部工具权限 unverified。
 
 ### 3.1 三条操作路径与控制范围
 

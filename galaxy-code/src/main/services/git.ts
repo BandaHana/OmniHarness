@@ -1,15 +1,17 @@
 import { unavailableAccounts } from '@shared/catalog'
-import { mkdir, readdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
-import type { GitInfo, WorktreeInfo, WorktreeMergeResult, WorktreeMergeStrategy, WorktreeStatus } from '@shared/types'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
+import type { GitInfo, Project, WorktreeInfo, WorktreeMergeResult, WorktreeMergeStrategy, WorktreeStatus } from '@shared/types'
 import { CommitMessageModel, usableUtilityModels } from '@shared/models'
 import { store } from '../store'
-import { exists, newId, run, slugify } from '../util'
+import { errorMessage, exists, newId, run, slugify, writeJsonAtomic } from '../util'
+import { captureReadBoundary, verifyReadBoundary, type ReadBoundary } from '../omniharness/runtime/restrictedRead'
 import { runUtilityModel } from './utilityModel'
 
-async function git(cwd: string, args: string[], timeout = 20000): Promise<{ ok: boolean; out: string; err: string }> {
-  const result = await run('git', args, { cwd, timeout })
+async function git(cwd: string, args: string[], timeout = 20000, env?: NodeJS.ProcessEnv): Promise<{ ok: boolean; out: string; err: string }> {
+  const result = await run('git', args, { cwd, timeout, env })
   return { ok: result.code === 0, out: result.stdout.trim(), err: result.stderr.trim() }
 }
 
@@ -157,12 +159,114 @@ export async function createWorktree(projectPath: string, hint: string): Promise
   const path = join(root, slug)
   await mkdir(root, { recursive: true })
 
-  const added = await git(projectPath, ['worktree', 'add', '-b', branch, path, 'HEAD'], 60000)
-  if (!added.ok) throw new Error(`git worktree add failed: ${added.err || added.out}`)
+  await addWorktree(projectPath, branch, path, 'HEAD')
   return { path, branch, baseBranch: base.ok && base.out !== 'HEAD' ? base.out : null }
 }
 
+async function addWorktree(projectPath: string, branch: string, path: string, commit: string, restricted = false): Promise<void> {
+  const args = ['worktree', 'add', '-b', branch, path, commit]
+  const added = await (restricted ? restrictedGit(projectPath, args, 60000) : git(projectPath, args, 60000))
+  if (!added.ok) throw new Error(`git worktree add failed: ${added.err || added.out}`)
+}
+
+function restrictedGit(cwd: string, args: string[], timeout = 20000) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  return git(cwd, ['-c', `core.hooksPath=${process.platform === 'win32' ? 'NUL' : '/dev/null'}`, ...args], timeout,
+    { ...env, GIT_TERMINAL_PROMPT: '0' })
+}
+
+function bindingFile(workspaceId: string): string {
+  if (!/^[a-f0-9-]{36}$/.test(workspaceId)) throw new Error('Invalid restricted workspace identity.')
+  return join(store.dataDir, 'omniharness', 'worktree-bindings', `${workspaceId}.json`)
+}
+
+/** A durable per-chat binding. The checkout and manifest survive chat deletion. */
+export async function createRestrictedWorktree(project: Project, taskId: string): Promise<WorktreeInfo> {
+  const repoRoot = await realpath(project.path)
+  const top = await restrictedGit(repoRoot, ['rev-parse', '--show-toplevel'])
+  if (!top.ok || await realpath(top.out) !== repoRoot) {
+    throw new Error('Restricted OpenCode requires a registered Git repository root.')
+  }
+  const head = await restrictedGit(repoRoot, ['rev-parse', '--verify', 'HEAD^{commit}'])
+  if (!head.ok) throw new Error('Restricted OpenCode requires a Git repository with at least one commit.')
+  const base = await restrictedGit(repoRoot, ['rev-parse', '--abbrev-ref', 'HEAD'])
+  const workspaceId = randomUUID()
+  const dataRoot = await realpath(store.dataDir)
+  const dataRelative = relative(repoRoot, dataRoot)
+  if (!isAbsolute(dataRelative) && dataRelative !== '..' && !dataRelative.startsWith('..' + sep)) {
+    throw new Error('Restricted worktree storage must be outside the original repository.')
+  }
+  const parent = join(dataRoot, 'omniharness', 'worktrees')
+  await mkdir(parent, { recursive: true })
+  const path = join(await realpath(parent), workspaceId)
+  const fromProject = relative(repoRoot, path)
+  if (!isAbsolute(fromProject) && fromProject !== '..' && !fromProject.startsWith('..' + sep)) {
+    throw new Error('Restricted worktree storage must be outside the original repository.')
+  }
+  const branch = `galaxy/restricted-${workspaceId}`
+  const record = {
+    workspaceId, taskId, projectId: project.id, repoRoot, baseCommit: head.out,
+    runtimeId: 'opencode-acp' as const, createdAt: new Date().toISOString()
+  }
+  const file = bindingFile(workspaceId)
+  const planned = { path, branch, baseBranch: base.ok && base.out !== 'HEAD' ? base.out : null, restricted: record }
+  await writeJsonAtomic(file, { status: 'creating', worktree: planned })
+  try {
+    await addWorktree(repoRoot, branch, path, head.out, true)
+    const boundary = await captureReadBoundary(path)
+    if (boundary.root !== path || boundary.root === repoRoot) throw new Error('Git did not create the expected independent worktree.')
+    const actual = await restrictedGit(path, ['rev-parse', '--verify', 'HEAD'])
+    if (!actual.ok || actual.out !== head.out) throw new Error('The worktree base commit changed during creation.')
+    const worktree: WorktreeInfo = { ...planned, restricted: { ...record, rootDevice: boundary.device, rootInode: boundary.inode } }
+    await writeJsonAtomic(file, { status: 'ready', worktree })
+    await verifyRestrictedWorktree(project, taskId, worktree)
+    return worktree
+  } catch (err) {
+    await writeJsonAtomic(file, { status: 'failed', worktree: planned, error: errorMessage(err) })
+    throw err
+  }
+}
+
+export async function verifyRestrictedWorktree(project: Project, taskId: string, worktree: WorktreeInfo): Promise<ReadBoundary> {
+  const binding = worktree.restricted
+  if (!binding || binding.runtimeId !== 'opencode-acp' || binding.taskId !== taskId ||
+      binding.projectId !== project.id || binding.repoRoot !== await realpath(project.path) ||
+      worktree.path === binding.repoRoot) throw new Error('Restricted OpenCode has no valid worktree binding for this task.')
+  const manifest = JSON.parse(await readFile(bindingFile(binding.workspaceId), 'utf8')) as { status: string; worktree: WorktreeInfo }
+  if (manifest.status !== 'ready' || JSON.stringify(manifest.worktree) !== JSON.stringify(worktree)) {
+    throw new Error('Restricted worktree binding is missing or no longer matches its registration.')
+  }
+  const boundary = Object.freeze({ root: worktree.path, device: binding.rootDevice, inode: binding.rootInode })
+  await verifyReadBoundary(boundary)
+  const registered = await restrictedGit(binding.repoRoot, ['worktree', 'list', '--porcelain', '-z'])
+  const entry = registered.out.split('\0\0').find((item) => item.split('\0')[0] === `worktree ${worktree.path}`)
+  if (!registered.ok || !entry?.split('\0').includes(`branch refs/heads/${worktree.branch}`)) {
+    throw new Error('Restricted worktree is no longer registered on its assigned Git branch.')
+  }
+  const top = await restrictedGit(worktree.path, ['rev-parse', '--show-toplevel'])
+  if (!top.ok || await realpath(top.out) !== worktree.path) throw new Error('Restricted worktree repository root changed.')
+  const [originalCommon, linkedCommon, branch] = await Promise.all([
+    restrictedGit(binding.repoRoot, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+    restrictedGit(worktree.path, ['rev-parse', '--path-format=absolute', '--git-common-dir']),
+    restrictedGit(worktree.path, ['rev-parse', '--abbrev-ref', 'HEAD'])
+  ])
+  if (!originalCommon.ok || !linkedCommon.ok || !branch.ok || branch.out !== worktree.branch ||
+      await realpath(originalCommon.out) !== await realpath(linkedCommon.out)) {
+    throw new Error('Restricted worktree repository or branch identity changed.')
+  }
+  await verifyReadBoundary(boundary)
+  return boundary
+}
+
+export async function retainRestrictedWorktree(worktree: WorktreeInfo): Promise<void> {
+  if (!worktree.restricted) return
+  await writeJsonAtomic(bindingFile(worktree.restricted.workspaceId), {
+    status: 'retained', worktree, retainedAt: new Date().toISOString()
+  })
+}
+
 export async function removeWorktree(projectPath: string, worktree: WorktreeInfo): Promise<void> {
+  if (worktree.restricted) throw new Error('Restricted worktrees are retained for review.')
   projectPath = await repoCwd(projectPath)
   if (!(await exists(projectPath))) return
   await git(projectPath, ['worktree', 'remove', '--force', worktree.path], 60000)

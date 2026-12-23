@@ -30,11 +30,27 @@ app.once('browser-window-created', (_, window) => {
         const entries = await g.files.listProject(p.id,'');
         const review = await g.review.read(p.path);
         const git = await g.projects.git(p.id);
+        let terminal = null;
+        if (${JSON.stringify(process.env.OMNI_GUI_TERMINAL === '1')}) {
+          const id = await g.terminal.create(p.path);
+          try {
+            await g.terminal.resize(id, 90, 24);
+            await g.terminal.write(id, "printf '%s' 'terminal-ok' > terminal-fixture.txt\\r");
+            terminal = false;
+            for (let i = 0; i < 50; i++) {
+              await new Promise(resolve => setTimeout(resolve, 100));
+              try {
+                if ((await g.files.read(${JSON.stringify(join(project,'terminal-fixture.txt'))})).content === 'terminal-ok') { terminal = true; break; }
+              } catch {}
+            }
+          } finally { await g.terminal.close(id); }
+        }
         await new Promise(resolve => setTimeout(resolve, 800));
-        return { platform:boot.platform, models:boot.models.length, loaded:document.body.innerText.trim().length>0, registeredProject:p.id.length>0, read:initial.content==='before\\n', listed:entries.some(e=>e.name==='fixture.txt'), git:git.isRepo, diff:review.diffs.some(d=>d.path.endsWith('fixture.txt')) };
+        return { platform:boot.platform, models:boot.models.length, loaded:document.body.innerText.trim().length>0, registeredProject:p.id.length>0, read:initial.content==='before\\n', listed:entries.some(e=>e.name==='fixture.txt'), git:git.isRepo, diff:review.diffs.some(d=>d.path.endsWith('fixture.txt')), terminal };
       })()`)
       console.log('GUI_PROBE', JSON.stringify(result))
       if (!result.loaded || !result.registeredProject || !result.read || !result.listed || !result.git || !result.diff) throw new Error('GUI probe failed')
+      if (process.env.OMNI_GUI_TERMINAL === '1' && !result.terminal) throw new Error('Terminal probe failed')
       clearTimeout(timeout)
       app.quit()
     } catch (error) { console.error(error.message); clearTimeout(timeout); app.exit(1) }
