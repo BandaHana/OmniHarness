@@ -1,6 +1,6 @@
 # OmniHarness 正式架构设计
 
-**版本 v1.2（B3 实施）**
+**版本 v2.0（Python Core Foundation）**
 
 日期 2026-12-23 | 目标 macOS 本地桌面应用 | 课程交付截止 2027-01-12
 
@@ -9,6 +9,26 @@ OmniHarness 是基于 Galaxy Code 的 AI Coding Workspace，以 Understand → A
 当前产品方向已确认。保留 Galaxy Code 的 Electron、React、TypeScript 和现有 IDE。首发 Galaxy Native 与 OpenCode ACP，允许 Restricted Runtime，按实际能力明确宿主控制、外部运行时控制和观察范围。采用工作区隔离、工具能力限制及执行追踪，本地单机存储。
 
 正式架构已确认，B0/B1/B2 已验收，B3 已实现方案版本与审批启动门禁。原 Galaxy Code 基线为提交 `47344ad9096980f50543dabc753f827c2ba9a0d3`，独立本地开发历史保留其 ancestry。以下初始设计和原版“现状”作为历史审查依据；实际 B2/B3 行为以实施说明为准。
+
+### Python Core Foundation（P0）实施更新
+
+根据新确认的课程与产品技术方向，OmniHarness 独立开发的领域业务将逐步迁移到 Python 3.10+。Electron Main 持有独立 Python 子进程，通过私有 stdin/stdout 管道交换 JSON-RPC 2.0，stderr 仅承载诊断信息。现有 TypeScript Runtime、IDE、Git、Worktree、Host Permission Gate 和 B1–B3 数据保持其现阶段权威。
+
+```mermaid
+flowchart LR
+  R[React Renderer] -->|Typed IPC| M[Electron Main]
+  M --> H[Existing host tools and Runtime engines]
+  M --> B[B1–B3 TypeScript domain services]
+  M --> C[SidecarLifecycle / JsonRpcClient]
+  C <-->|JSON-RPC 2.0 / stdio| P[Python CoreServer / Dispatcher]
+  P -.-> F[Future Python domain and application services]
+```
+
+当前 Python 实际注册 `system.getInfo`、`system.ping`、`system.shutdown`。Main 在应用启动后创建子进程，先验证协议版本、Python 版本和支持方法，再允许健康调用。启动失败或子进程退出时，Main 标记失败、拒绝请求并清理连接，界面显示错误。正常退出等待实际子进程关闭，超时依次终止直接子进程。Renderer 只有 status/ping 的具体 IPC，无法调用任意 RPC 或控制 Python 子进程。
+
+P0 没有新增授权接口和业务存储。原 B3 的方案审批继续完全由原 TypeScript 主进程校验；Python 不会被当作审批通过的证据。后续每个领域迁移完成后，Python 成为相应实体唯一权威，由 Main 在真实操作入口执行授权判断结果，Core 不可用时阻止这些迁移后的受保护入口。Python 与同 OS 用户的宿主进程共享系统权限，现阶段没有项目修改方法。
+
+下文 B0–B3 的源码对应和既有设计保留为历史依据。其中原 B4/B5 的拟定实施路径改为新的 P1/P2/P3 渐进迁移路线，详见 [ROADMAP.md](ROADMAP.md)。本次 P0 实施细节见 [PYTHON_CORE_FOUNDATION.md](PYTHON_CORE_FOUNDATION.md)、[JSONRPC_PROTOCOL.md](JSONRPC_PROTOCOL.md)、[SIDECAR_LIFECYCLE.md](SIDECAR_LIFECYCLE.md)。
 
 ### B3 实施摘要
 

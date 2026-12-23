@@ -18,6 +18,7 @@ function subscribe<T>(channel: string, listener: (event: T) => void): () => void
 }
 
 const api: GalaxyApi = {
+  pythonCore: { status: call('pythonCore.status'), ping: call('pythonCore.ping') },
   proposals: {
     review: call('proposals.review'),
     decide: call('proposals.decide'),

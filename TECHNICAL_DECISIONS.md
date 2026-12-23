@@ -1,6 +1,22 @@
 # OmniHarness · 技术决策记录
 
-最后更新 2026-12-22（架构定型阶段）。第 0 节记录已确认的产品方向与本轮架构决定。第 1–4 节保留首轮审查决策及证据，相关旧待讨论项已标记处理结果。正式技术架构见 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md)，开发顺序见 [ROADMAP.md](ROADMAP.md)。
+最后更新 2026-12-23（Python Core Foundation）。第 0 节记录已确认的产品方向与本轮架构决定。第 1–4 节保留首轮审查决策及证据，相关旧待讨论项已标记处理结果。正式技术架构见 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md)，开发顺序见 [ROADMAP.md](ROADMAP.md)。
+
+## Python Core Foundation 正式决定
+
+用户确认独立开发的核心领域逻辑采用 Python，Galaxy Code 继续作为宿主。此节更新此前偏 TypeScript 的实施安排，原 B0–B3 决定及验证历史保留。
+
+| 决定 | 具体实施 |
+|---|---|
+| Core 语言 | Python 3.10+，保留 uv_build 与无运行依赖的 pyproject |
+| 通信 | JSON-RPC 2.0 UTF-8 换行分帧，stdin/stdout；stderr 单独记录诊断 |
+| 生命周期 | Main 单实例持有 Python 子进程，协议版本 1 握手，超时和退出拒绝 pending，按实际 close 结果关闭 |
+| 安全边界 | Renderer 仅能查询状态及 ping，Python 系统方法没有领域授权与项目文件修改能力 |
+| 权威迁移 | P0 保留 B0–B3 原有 TS 权威。未来分模块迁移，禁止双写，Python 授权失败时 Main 拒绝已迁移受保护业务 |
+| 安装 | 开发版优先 OMNIHARNESS_PYTHON、项目 .venv、PATH 解释器。Core 可独立构建 wheel；生产 Electron 集成打包另行验证 |
+| 依赖 | Python 标准库及 Node.js 内置 child_process，保留原 npm lock 和现有数据库策略 |
+
+在本轮开始前，未完成且未验收的 B4 草稿独立保存在本地 Git stash（`Interrupted B4 TypeScript governance prototype before Python P0`）。P0 以 B3 已验收提交为基线，待 P2 时按 Python 新架构重新核对草稿中的可复用设计。当前阶段无领域迁移。
 
 ## 0. 架构定型阶段更新
 

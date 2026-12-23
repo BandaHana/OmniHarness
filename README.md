@@ -2,14 +2,14 @@
 
 OmniHarness is a local-first AI coding workspace built by extending [Galaxy Code](https://github.com/galaxysj/galaxy-code). Its goal is to help people clarify and review an agent's plan before a coding task runs, while keeping the existing desktop IDE, terminal, Git, and agent infrastructure.
 
-> **Development status:** B0–B3 are implemented. The project is still under active development; this is not a security-certified product. See the limitations below and the phase reports before relying on runtime controls.
+> **Development status:** B0–B3 and Python Core Foundation (P0) are implemented. The project is still under active development; this is not a security-certified product. See the limitations below and the phase reports before relying on runtime controls.
 
 ## What is in the repository
 
 - `galaxy-code/` — the Electron, React, and TypeScript desktop application, based on Galaxy Code 2.0.0.
 - Root Markdown files — product brief, architecture, technical decisions, roadmap, and phase reports.
 - `audit/` — isolated audit and desktop smoke-test probes.
-- `src/omniharness/` and `pyproject.toml` — the original Python scaffold retained for reference; it is not the desktop app backend.
+- `src/omniharness/` and `pyproject.toml` — the Python Core package and its build configuration. P0 implements a system-method sidecar and protocol foundation.
 
 The root Git history preserves the Galaxy Code upstream ancestry and the OmniHarness development commits. The original upstream clone metadata is archived locally at `.git/galaxy-code-upstream.git`. This archive is checkout-local and is not needed to build the application.
 
@@ -32,9 +32,21 @@ Plans are stored as complete, immutable Markdown versions with normalized SHA-25
 
 This is a proposal-level Build gate, not complete per-file or per-operation authorization. Native tools may have additional existing approval checks. An external Runtime's self-managed tools and effects cannot be treated as host-controlled. Revocation can stop later controlled steps, but cannot undo effects already performed.
 
+### Python Core Foundation
+
+Electron Main starts a Python 3.10+ child process and negotiates application protocol version 1 over newline-framed JSON-RPC 2.0. The Core provides `system.getInfo`, `system.ping`, and `system.shutdown`. The renderer can query status and health through typed IPC. Existing B1–B3 business logic remains in TypeScript during this phase.
+
 ## Run locally
 
-The desktop application and its locked dependencies are under `galaxy-code/`. Use Node.js 24 and the checked-in lockfile:
+The desktop application and its locked dependencies are under `galaxy-code/`. Use Node.js 22.12+ and Python 3.10+ with the checked-in lockfile. From the repository root, run both processes with:
+
+```sh
+./scripts/dev.sh
+```
+
+Main discovers Python from `OMNIHARNESS_PYTHON` (absolute executable path), the project `.venv`, or PATH. The script installs the locked npm dependencies when absent.
+
+For explicit commands:
 
 ```sh
 cd galaxy-code
@@ -47,10 +59,20 @@ npm run dev
 
 `npm run dev` launches the Electron application. Model-backed work requires configuring an account or provider in the app. The automated tests use temporary projects and synthetic agents; they do not require a real API key or prove the behavior of every external Runtime.
 
+Run the Python Core or its tests independently from the repository root:
+
+```sh
+(cd src && python3 -m omniharness)
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+See [Python Core foundation](PYTHON_CORE_FOUNDATION.md) and [JSON-RPC protocol](JSONRPC_PROTOCOL.md) for the system methods and development setup.
+
 ## Validation
 
-The latest B3 report records **92/92 automated tests passing**, TypeScript checks and Electron build passing, and an isolated Electron UI/restart probe passing. The B2 report records the restricted ACP and worktree checks. These results describe the tested paths and environment, not a blanket security guarantee.
+The P0 report records **107/107 TypeScript tests passing** (including all 92 B0–B3 tests), 12/12 Python tests on both Python 3.10 and 3.13, successful builds, and real Electron/Python IPC and shutdown probes. The B2 report records the restricted ACP and worktree checks. These results describe the tested paths and environment, not a blanket security guarantee.
 
+- [P0 test report](P0_TEST_REPORT.md)
 - [B3 test report](B3_TEST_REPORT.md)
 - [B2 test report](B2_TEST_REPORT.md)
 - [Restricted ACP implementation](RESTRICTED_ACP_IMPLEMENTATION.md)
@@ -68,4 +90,4 @@ The intended collaboration loop is **Understand → Align → Execute → Verify
 
 ## License
 
-Galaxy Code's application license and notices are retained in [`galaxy-code/LICENSE`](galaxy-code/LICENSE). Review upstream and bundled component licenses before redistributing a build. OmniHarness-specific licensing and attribution should be kept consistent with the project brief and applicable upstream obligations.
+OmniHarness is licensed under [MIT](LICENSE). Galaxy Code's original application license is retained in [`galaxy-code/LICENSE`](galaxy-code/LICENSE). Bundled components retain their applicable licenses and notices.

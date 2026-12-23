@@ -16,6 +16,7 @@ import { store } from './store'
 import { killBackgroundProcesses } from './tools/shell'
 import { terminals } from './services/terminal'
 import { hydrateShellPath } from './util'
+import { pythonCore } from './omniharness/sidecar/core'
 
 app.setName('Galaxy Code')
 
@@ -171,9 +172,13 @@ if (!gotLock) {
     win.focus()
   })
 
+  let coreQuitStarted = false
+  let coreQuitFinished = false
   void app.whenReady().then(async () => {
     await hydrateShellPath()
+    if (coreQuitStarted) return
     store.init()
+    void pythonCore.start().catch((error) => console.error('Python Core startup failed', error instanceof Error ? error.message : 'Unknown error'))
     if (process.platform === 'darwin' && isDev) app.dock?.setIcon(nativeImage.createFromPath(iconPath))
 
     const ipc = registerIpc(currentWindow, () => [...windows.values()], createWindow)
@@ -192,7 +197,11 @@ if (!gotLock) {
     if (process.platform !== 'darwin') app.quit()
   })
 
-  app.on('before-quit', () => {
+  app.on('before-quit', (event) => {
+    if (coreQuitFinished) return
+    event.preventDefault()
+    if (coreQuitStarted) return
+    coreQuitStarted = true
     manager.stopAll()
     chromeBrowser.close()
     computer.releaseAll()
@@ -204,5 +213,13 @@ if (!gotLock) {
     disposeAllAcp()
     bridge.shutdown()
     void mcp.shutdown()
+    void pythonCore.stop().then(() => {
+      console.info('Python Core stopped')
+    }, (error) => {
+      console.error('Python Core shutdown failed', error instanceof Error ? error.message : 'Unknown error')
+    }).finally(() => {
+      coreQuitFinished = true
+      app.quit()
+    })
   })
 }

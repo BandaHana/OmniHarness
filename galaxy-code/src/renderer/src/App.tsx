@@ -4,6 +4,7 @@ import { hasModelKey } from '@shared/catalog'
 import type { Chat, ToolItem } from '@shared/types'
 import { cn } from './lib/utils'
 import { useActiveChat, useStore } from './store'
+import { PythonCoreNotice } from './components/PythonCoreNotice'
 import { Composer } from './components/Composer'
 import { ACCENTS, SettingsPage } from './components/Settings'
 import { AttachmentPreview } from './components/AttachmentPreview'
@@ -271,6 +272,7 @@ export function App(): ReactNode {
       <div className={cn('workspace-surface flex min-w-0 flex-1 overflow-hidden', settingsOpen && 'invisible')}>
         <main style={chatTab ? { left: sidebarOpen ? sidebarWidth : 0 } : undefined} className={cn('chat-surface flex min-w-[380px] flex-1 flex-col overflow-hidden', maximized && !chatTab && 'hidden', chatTab && 'absolute bottom-0 right-0 top-[46px] z-10', !newUi && (sidebarOpen || panelOpen) && 'm-1.5 rounded-xl shadow-[0_0_0_1px_var(--border)]')}>
           <ChatHeader chat={chat} sidebarOpen={sidebarOpen} />
+          <PythonCoreNotice />
           {chat ? (
             <div className="flex min-h-0 flex-1 flex-col" style={{ '--chat-shift': `${chatShift}px` } as CSSProperties}>
               {mainAgent ? <AgentTimeline chatId={chat.id} agentId={mainAgent} root={root} /> : <>

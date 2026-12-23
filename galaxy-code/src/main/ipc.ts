@@ -29,6 +29,7 @@ import type {
   AgentRunPatch
 } from '@shared/types'
 import { manager } from './agent/manager'
+import { pythonCore } from './omniharness/sidecar/core'
 import { initReviewRepository, readReview, reviewCommits } from './services/review'
 import { accountStatuses, loginAccount } from './services/accounts'
 import { acpOptionsResult } from './engines/acp'
@@ -338,6 +339,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
       return chat
     },
     'chats.items': (chatId: string) => manager.items(chatId),
+    'pythonCore.status': () => pythonCore.status(),
+    'pythonCore.ping': () => pythonCore.ping(),
     'proposals.review': (chatId: string, path: string) => manager.reviewProposal(chatId, path),
     'proposals.decide': (chatId: string, input: ProposalDecisionInput) => manager.decideProposal(chatId, input),
     'proposals.compare': (chatId: string, from: number, to: number) => manager.compareProposal(chatId, from, to),

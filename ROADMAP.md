@@ -4,6 +4,21 @@
 
 以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。B0/B1/B2 已验收，B3 方案版本、审批与 Build 启动门禁已实施并通过回归。真实外部行为、完整任务治理和完全竞态保护仍有未验收项。日期是建议安排，实际取决于验收进度。
 
+## 当前实施路线（2026-12-23 更新）
+
+用户新确认 Python 为 OmniHarness 独立业务逻辑的主语言。下表是正式后续开发路线。原 B0–B3 已验收；下文原 B4–B7 排期与 P0/P1 产品功能优先级为历史设计参考。这里的新 P0–P5 指技术实施里程碑。
+
+| 阶段 | 范围 | 状态 |
+|---|---|---|
+| P0 Python Core Foundation | Python 标准库服务、JSON-RPC 2.0、Main 生命周期、真实进程测试 | 已实施，等待本轮审查 |
+| P1 Python Domain Migration | ProposalVersion、ApprovalRecord、Repository 与权限入口的逐个迁移，保持唯一权威 | 未开始 |
+| P2 Execution Governance | Python 任务模型、持久化、启动授权、取消/恢复，与 TS 实际工具及 Runtime 边界集成 | 未开始 |
+| P3 Capability and Event System | Python 能力快照与事件领域模型、TS 实际事件采集和宿主校验 | 未开始 |
+| P4 Shared Project Memory | 项目记忆、来源、交接 | 未开始 |
+| P5 Product Completion | 最小完整用户流程、真实 Runtime 验证及打包 | 未开始 |
+
+P0 只有三个系统方法，B1–B3 业务与 Restricted ACP 不变。此前中断的 B4 TypeScript 草稿以本地 stash 保留，未纳入本轮执行。详见 [P0_TEST_REPORT.md](P0_TEST_REPORT.md)。每个阶段验收后等待用户决定下一阶段。
+
 ## 1. 已完成与当前状态
 
 | 工作 | 状态 | 证据 |
@@ -129,4 +144,4 @@ P2 包括 ETA、高级记忆去重和冲突识别、跨 Runtime 分析与额外�
 - Git 历史与源码分支安排见技术决策记录。未经用户批准不进行 GitHub 推送或正式发布。
 - 阶段结束汇报已修改文件、测试通过项与待验证限制。
 
-本轮 B3 结束后暂停，等待用户审查。B4 尚未开始。
+原 B3 阶段到此结束。当前实施路线以本文顶部 Python P0–P5 为准。

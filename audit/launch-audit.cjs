@@ -1,7 +1,29 @@
 const { app } = require('electron')
 const { join } = require('node:path')
 const { mkdirSync, realpathSync, writeFileSync } = require('node:fs')
-const { execFileSync } = require('node:child_process')
+const childProcess = require('node:child_process')
+const { execFileSync } = childProcess
+const coreProbe = process.env.OMNI_GUI_CORE === '1'
+const coreCrash = process.env.OMNI_GUI_CORE_CRASH === '1'
+let coreChild = null
+let coreClose = null
+if (coreProbe) {
+  const spawn = childProcess.spawn
+  childProcess.spawn = function (command, args, options) {
+    const child = spawn.call(this, command, args, options)
+    if (Array.isArray(args) && args.includes('-m') && args.includes('omniharness')) {
+      if (coreChild) throw new Error('Duplicate Python Core process')
+      coreChild = child
+      child.once('close', (code, signal) => { coreClose = { code, signal } })
+    }
+    return child
+  }
+  app.once('will-quit', (event) => {
+    const confirmed = !!coreClose && (coreCrash ? coreClose.signal === 'SIGKILL' : coreClose.code === 0 && coreClose.signal === null)
+    console.log('CORE_EXIT_PROBE', JSON.stringify({ confirmed, close: coreClose }))
+    if (!confirmed) { event.preventDefault(); app.exit(1) }
+  })
+}
 const root = process.env.OMNI_GUI_FIXTURE
 const source = process.env.OMNI_GALAXY_SOURCE
 const proposalRestart = process.env.OMNI_GUI_PROPOSAL_RESTART === '1'
@@ -133,6 +155,39 @@ app.once('browser-window-created', (_, window) => {
         await new Promise(resolve => setTimeout(resolve, 800));
         return { platform:boot.platform, models:boot.models.length, loaded:document.body.innerText.trim().length>0, registeredProject:p.id.length>0, read:initial.content==='before\\n', listed:entries.some(e=>e.name==='fixture.txt'), git:git.isRepo, diff:review.diffs.some(d=>d.path.endsWith('fixture.txt')), terminal, proposal };
       })()`)
+      if (coreProbe) {
+        const core = await window.webContents.executeJavaScript(`(async () => {
+          const api = window.galaxy.pythonCore;
+          let status;
+          for (let i = 0; i < 100; i++) {
+            status = await api.status();
+            if (status.state === 'ready' || status.state === 'failed') break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          const pings = await Promise.all(Array.from({length: 20}, () => api.ping()));
+          return {status, concurrent: pings.every(p => p.ok === true), readOnly: Object.keys(api).sort().join(',') === 'ping,status'};
+        })()`)
+        if (core.status.state !== 'ready' || core.status.info.protocolVersion !== 1 || !core.concurrent || !core.readOnly || !coreChild?.pid) throw new Error('Core IPC probe failed')
+        console.log('CORE_IPC_PROBE', JSON.stringify(core))
+        if (coreCrash) {
+          coreChild.kill('SIGKILL')
+          const outcome = await window.webContents.executeJavaScript(`(async () => {
+            const api = window.galaxy.pythonCore;
+            for (let i = 0; i < 60; i++) {
+              const status = await api.status();
+              if (status.state === 'failed' && document.body.innerText.includes('Python Core unavailable')) {
+                let denied = false;
+                try { await api.ping(); } catch { denied = true; }
+                return {failed: true, denied, visible: true};
+              }
+              await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            return {failed: false};
+          })()`)
+          console.log('CORE_CRASH_PROBE', JSON.stringify(outcome))
+          if (!outcome.failed || !outcome.denied || !outcome.visible) throw new Error('Core crash probe failed')
+        }
+      }
       console.log('GUI_PROBE', JSON.stringify(result))
       if (!result.loaded || !result.registeredProject || !result.read || !result.listed || !result.git || !result.diff) throw new Error('GUI probe failed')
       if (process.env.OMNI_GUI_TERMINAL === '1' && !result.terminal) throw new Error('Terminal probe failed')

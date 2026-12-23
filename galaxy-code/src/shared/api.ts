@@ -1,4 +1,5 @@
 import type { ProviderId } from './catalog'
+import type { CorePing, CoreStatus } from './pythonCore'
 import type { ProposalDecisionInput, ProposalReview, ApprovalRecord } from './proposals'
 import type {
   AgentRunPatch, PagePromptInput, PagePromptAnswer,
@@ -63,6 +64,7 @@ export interface Rect {
 
 /** Everything the renderer can ask the main process to do. */
 export interface GalaxyApi {
+  pythonCore: { status(): Promise<CoreStatus>; ping(): Promise<CorePing> }
   bootstrap(): Promise<Bootstrap>
 
   windows: {

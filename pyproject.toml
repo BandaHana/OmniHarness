@@ -1,7 +1,7 @@
 [project]
 name = "omniharness"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local OmniHarness Core sidecar using JSON-RPC over stdio"
 readme = "README.md"
 authors = [
     { name = "BandaHana", email = "mirror.j@foxmail.com" }
