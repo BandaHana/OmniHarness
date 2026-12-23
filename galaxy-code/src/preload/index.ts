@@ -18,6 +18,11 @@ function subscribe<T>(channel: string, listener: (event: T) => void): () => void
 }
 
 const api: GalaxyApi = {
+  proposals: {
+    review: call('proposals.review'),
+    decide: call('proposals.decide'),
+    compare: call('proposals.compare')
+  },
   bootstrap: call('bootstrap'),
   windows: {
     create: call('windows.create'),

@@ -1280,7 +1280,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
 
       {!edit && !agent && chat && chat.queued.length > 0 && !queueCollapsed && <QueuedCard chat={chat} onCollapse={() => setQueueCollapsed(true)} />}
 
-      {!edit && chat && !chat.side && !running && items && <ReviewPlanCard key={chat.id} items={items} root={planRoot} />}
+      {!edit && chat && !chat.side && (!running || chat.proposalId) && items && <ReviewPlanCard key={chat.id} items={items} root={planRoot} />}
 
       {/* Just above the box, below any suggestion chips and queued messages. */}
       {!edit && !chat?.side && (!compact || chat) && (
@@ -1734,7 +1734,7 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   // Steering sends the message now: the current step stops and the agent reads it next.
   const steer = async (message: Chat['queued'][number]): Promise<void> => {
     await window.galaxy.chats.unqueue(chat.id, message.id)
-    await window.galaxy.chats.send({ chatId: chat.id, text: message.text, attachments: message.attachments, mentions: message.mentions, steer: true, ...(message.mode ? { mode: message.mode } : {}), ...(message.plan ? { plan: message.plan } : {}) })
+    await window.galaxy.chats.send({ chatId: chat.id, text: message.text, attachments: message.attachments, mentions: message.mentions, steer: true, ...(message.mode ? { mode: message.mode } : {}), ...(message.plan ? { plan: message.plan } : {}), ...(message.proposal ? { proposal: message.proposal } : {}) })
   }
   // Editing takes it out of the queue and back into the message box.
   const edit = async (message: Chat['queued'][number]): Promise<void> => {

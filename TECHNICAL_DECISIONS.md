@@ -52,6 +52,19 @@
 
 ## 1. 用户已确定的决策
 
+### B3 实施决策（2026-12-23）
+
+| 决策 | 实施结果 |
+|---|---|
+| D12 落地，不可变记录 | 一个聊天为一个用户目标集合，完整 Markdown ProposalVersion，UTF-8/LF SHA-256，父版本和追加历史 |
+| D15 落地，原子 JSON | 每聊天聚合和串行事务，严格 schema、哈希校验、独占随机临时文件及 rename；拒绝损坏记录 |
+| D4/D13 部分落地 | 原 Build 的裸 plan 路径拒绝，主进程取批准的冻结文本；入队、准备及启动前复核，撤销通知运行中的受控入口 |
+| D5 落地，最小界面 | 既有 PlanReview 与文件 tab BuildButton 共用版本审阅、历史、差异、批准/拒绝/撤销 |
+| 兼容性 | 旧计划显式导入并审批，普通无方案的 Native 对话继续用原版路径；已关联方案的聊天需要批准 Build 或 Native Ask/Plan |
+| B4/B5 预留 | 实际 Runtime/workspace 策略绑定、Turn/UserItem 最小 ProposalBuildBinding 已实现；完整 ExecutionTask、能力快照、操作 scope 与恢复待后续 |
+
+B3 的 92 项自动化测试、typecheck/build 和真实 Electron 版本 UI、重启持久化验证通过。详见 [B3_TEST_REPORT.md](B3_TEST_REPORT.md)。
+
 ### B2 实施决策（2026-12-23）
 
 | 决策 | 实施结果 |

@@ -4,6 +4,8 @@
 
 B2 更新（2026-12-23）。下方原版权限探针及其预期缺口保留为历史验证，适用于原版基线。当前受限 OpenCode 的验收由 `galaxy-code/tests/main/omniharness/runtime/` 执行，见 [B2_TEST_REPORT.md](../B2_TEST_REPORT.md)。桌面探针增加可选 `OMNI_GUI_TERMINAL=1` 测试真实 Terminal。
 
+B3 更新（2026-12-23）。`galaxy-code/tests/main/omniharness/proposalManager.test.ts` 和 proposalIntegration.test.ts 覆盖方案和 Build。桌面探针 `OMNI_GUI_PROPOSAL=1` 在独立临时 home 与应用数据内创建测试方案并操作真实界面；随后使用相同 OMNI_GUI_FIXTURE 和 `OMNI_GUI_PROPOSAL_RESTART=1` 重启，核查完整版本及审批。见 [B3_TEST_REPORT.md](../B3_TEST_REPORT.md)。
+
 ## 原版基线
 
 从 OmniHarness 根目录运行。

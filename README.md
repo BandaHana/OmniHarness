@@ -103,9 +103,26 @@ from external agent reports. Worktree isolation does not constrain the
 external process at the OS level. See [B2 implementation](RESTRICTED_ACP_IMPLEMENTATION.md)
 and [permission boundaries](ACP_PERMISSION_BOUNDARIES.md).
 
-Run all 64 tests with `npm test` from `galaxy-code/`. The new integration
+The B2 baseline passed all 64 tests. The integration
 tests need local loopback access for the temporary Galaxy MCP server.
 See [B2 test report](B2_TEST_REPORT.md).
+
+## Phase 1 — B3 Proposal versioning
+
+Plans are captured as immutable complete Markdown versions with SHA-256
+hashes. Proposal and approval history are saved atomically in userData.
+Both existing Build controls use a version review. Main validates the
+exact approval, runtime/workspace policy and current draft before enqueue,
+preparation and engine launch, using the saved content for execution.
+Legacy plans can be imported and explicitly approved. A revoked approval
+invalidates its active controlled turn.
+
+Run `npm test` (92 tests) from `galaxy-code/`. Focused tests use
+`npm test -- tests/main/omniharness/proposalManager.test.ts` and
+`npm test -- tests/main/omniharness/proposalIntegration.test.ts`.
+The integration test requires local loopback access. The isolated
+Electron probe also verifies proposal UI and restart persistence.
+See [B3 implementation](PROPOSAL_VERSIONING_DESIGN.md) and [B3 tests](B3_TEST_REPORT.md).
 
 - [Product brief](PROJECT_BRIEF.md)
 - [Architecture](OMNIHARNESS_ARCHITECTURE.md)

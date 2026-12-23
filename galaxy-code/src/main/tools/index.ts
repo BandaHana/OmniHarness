@@ -343,6 +343,7 @@ export async function runTool(
   }
 
   try {
+    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
     if (session.agentId !== 'main' && tool.kind === 'ask') return fail('Subagents cannot ask the user. Use Message to contact the parent agent.')
     const context = {
       ...env,
@@ -363,6 +364,7 @@ export async function runTool(
       session.update<ToolItem>(item.id, { status: 'running' })
     }
 
+    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
     const result = await tool.execute(runInput, context)
 
     const current = session.item<ToolItem>(item.id)

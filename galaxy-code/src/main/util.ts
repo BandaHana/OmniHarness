@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, mkdir, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, open, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path'
 
@@ -11,9 +11,20 @@ export function newId(prefix = ''): string {
 
 export async function writeJsonAtomic(file: string, data: unknown): Promise<void> {
   await mkdir(dirname(file), { recursive: true })
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-  await writeFile(tmp, JSON.stringify(data), 'utf8')
-  await rename(tmp, file)
+  // Concurrent callers can share a clock tick. Each atomic write owns its own temporary file.
+  const tmp = `${file}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`
+  const handle = await open(tmp, 'wx')
+  try {
+    try {
+      await handle.writeFile(JSON.stringify(data), 'utf8')
+    } finally {
+      await handle.close()
+    }
+    await rename(tmp, file)
+  } catch (err) {
+    await rm(tmp, { force: true }).catch(() => {})
+    throw err
+  }
 }
 
 export function expandHome(p: string): string {

@@ -6,6 +6,7 @@ import { basename, join } from 'node:path'
 import { isDocumentArtifact, isVisualArtifact, parseFrontMatter, visualViewName } from '@shared/artifacts'
 import { listShells, runningShellCount, stopShells } from './tools/shell'
 import { IPC_CHAT_EVENT, IPC_INVOKE, IPC_UI_EVENT, type Rect } from '@shared/api'
+import type { ProposalDecisionInput } from '@shared/proposals'
 import { resolveImageModels, resolveModels, type ProviderId } from '@shared/catalog'
 import type {
   BrowserPin,
@@ -337,6 +338,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
       return chat
     },
     'chats.items': (chatId: string) => manager.items(chatId),
+    'proposals.review': (chatId: string, path: string) => manager.reviewProposal(chatId, path),
+    'proposals.decide': (chatId: string, input: ProposalDecisionInput) => manager.decideProposal(chatId, input),
+    'proposals.compare': (chatId: string, from: number, to: number) => manager.compareProposal(chatId, from, to),
     'chats.send': (input: SendInput) => {
       const win = requestWindow()
       const status = store.chats.get(input.chatId)?.status

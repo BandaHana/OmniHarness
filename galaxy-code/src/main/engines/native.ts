@@ -354,6 +354,7 @@ export async function runNative(session: Session, turn: Turn): Promise<void> {
     session,
     cwd: ctx.cwd,
     signal: turn.signal,
+    proposalSignal: turn.proposalSignal,
     // Read on every use: a subagent's permission mode can be changed while it runs.
     get permissionMode() { return turn.permissionMode },
     skills: ctx.skills

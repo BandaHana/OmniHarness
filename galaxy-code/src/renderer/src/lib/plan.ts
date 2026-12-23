@@ -1,5 +1,6 @@
 import { parseFrontMatter } from '@shared/artifacts'
 import { useStore } from '../store'
+import type { ProposalReview } from '@shared/proposals'
 
 /** The plan written in Plan mode is plan.md in the chat's artifacts folder. */
 export const PLAN_FILE = /[/\\]\.galaxy[/\\][^/\\]+[/\\]artifacts[/\\]plan\.md$/i
@@ -10,15 +11,13 @@ export function planInfo(text: string): { name: string; overview: string; body: 
   return { name: front.meta.name?.trim() || 'Plan', overview: front.meta.overview?.trim() ?? '', body: front.body, raw: front.raw }
 }
 
-/** Sends the saved plan to the agent, without a mode, so it starts carrying it out. */
-export async function buildPlan(path: string, root: string | null): Promise<void> {
-  const state = useStore.getState()
-  const view = await window.galaxy.files.read(path)
-  if (view.kind !== 'text' || !view.content?.trim()) {
-    state.notify('The plan file is empty or could not be read.', 'error')
-    return
-  }
-  const name = root && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
-  state.setComposerMode(state.activeChatId ?? 'new', undefined)
-  await state.send(`Build the plan in \`${name}\`. Follow it step by step and verify the result.\n\n${planInfo(view.content).body.trim()}`, [], undefined, false, undefined, path)
+/** Main resolves the frozen content and independently verifies the approval at admission. */
+export async function buildPlan(chatId: string, path: string, review: ProposalReview): Promise<void> {
+  const record = review.latestApproval
+  if (!review.canBuild || !record) throw new Error('Approve the current proposal before building.')
+  const { proposalId, version, contentHash, approvalId } = record
+  await window.galaxy.chats.send({
+    chatId, text: '', attachments: [], plan: path, proposal: { proposalId, version, contentHash, approvalId }
+  })
+  useStore.getState().setComposerMode(chatId, undefined)
 }

@@ -25,6 +25,7 @@ import { store, type ChatDoc } from '../store'
 import { newId } from '../util'
 import type { PendingEvent } from '../tools/events'
 import type { AgentTeam } from './team'
+import type { ProposalBuildBinding } from '@shared/proposals'
 
 export interface Turn {
   text: string
@@ -41,6 +42,9 @@ export interface Turn {
   /** Ask or Plan keeps the turn read-only. Galaxy Code's own tools only. */
   mode?: AgentMode
   signal: AbortSignal
+  proposalBinding?: ProposalBuildBinding
+  /** Root task revocation signal, including for any delegated worker. */
+  proposalSignal?: AbortSignal
 }
 
 export type ApprovalDecision = { allowed: true; forSession: boolean } | { allowed: false; note?: string }

@@ -120,10 +120,10 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
       )}
       {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? 'Plan mode' : item.mode === 'multitask' ? 'Multitask mode' : 'Ask mode'}</div>}
       {item.plan ? (
-        <div role="button" tabIndex={0} title="Open the plan" onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex flex-col self-stretch rounded-xl bg-elev py-2 pl-2.5 pr-1.5 text-left bubble-ring">
+        <div role="button" tabIndex={0} title="Open plan draft and review versions" onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex flex-col self-stretch rounded-xl bg-elev py-2 pl-2.5 pr-1.5 text-left bubble-ring">
           <div className="flex items-center gap-2">
             <FileText size={14} className="shrink-0" style={{ color: 'var(--orange)' }} />
-            <span className="shrink-0 text-[13.5px] font-medium text-fg">Build plan</span>
+            <span className="shrink-0 text-[13.5px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : 'Build plan'}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
             {item.revertible && idle && (
               <IconButton label="Revert to before this message" size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">

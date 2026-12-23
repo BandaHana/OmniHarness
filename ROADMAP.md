@@ -2,7 +2,7 @@
 
 更新日期 2026-12-23 | 课程截止 2027-01-12
 
-以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。B0/B1 已完成，B2 宿主边界实施及回归通过，真实外部行为和完全竞态保护仍有未验收项。日期是建议安排，实际取决于验收进度。
+以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。B0/B1/B2 已验收，B3 方案版本、审批与 Build 启动门禁已实施并通过回归。真实外部行为、完整任务治理和完全竞态保护仍有未验收项。日期是建议安排，实际取决于验收进度。
 
 ## 1. 已完成与当前状态
 
@@ -47,8 +47,8 @@ flowchart TD
 | B0 基线 | 确立 OmniHarness 独立本地开发历史及测试目录，保留可追踪 upstream | 根仓库与现有 galaxy-code/ 克隆 | 上游基线可重复编译，项目目录/用户内容不丢失。现有 Renderer/IDE 功能 smoke test 通过 |
 | B1 能力表 | RuntimeCapability、CapabilityRegistry、两个轻量 adapter、能力快照 | main/agent/manager.ts、engines/native.ts、engines/acp.ts、shared/acp-registry.ts | 按路径区分四类能力，报告与实测分离，未知能力不标记已验证，配置变化可触发治理重新检查 |
 | B2 Restricted ACP 宿主边界 | 禁用直接写入，限制直接读取与 Bridge 白名单，绑定活跃任务/phase，失败不回退 Local | engines/acp.ts、services/bridge.ts、services/git.ts、manager.ts | 临时目录中禁止写入前后字节一致，直接写接口拒绝，不合法路径及不在列表内的工具拒绝，实际 Worktree 建立失败时保持 Restricted |
-| B3 Proposal 与 Repository | 不可变 content/hash、parentVersion、状态历史、原子更新与错误处理 | main/omniharness/collaboration、persistence（拟建），现有 util/store | v1/v2 历史都存在，重复更新不覆写旧正文，稳定 hash，陈旧页面或并发修订不能批准错误版本，损坏记录阻断运行 |
-| B4 批准及 ExecutionTask | 方案级批准、操作级批准记录、主进程启动校验、连接的执行代次与撤销 | manager.ts send/runTurn/stop/resume、session.ts、approval.ts、tools/index.ts | 任意未批准版本、hash 错误、旧审批及其他项目/Runtime 授权均不能启动。修订、取消后旧队列、回调、Bridge 受控请求无法继续 |
+| B3 Proposal 与 Repository | 不可变 content/hash、parentVersion、状态历史、原子更新、方案审批、Build 主进程门禁与最小版本 UI | main/omniharness/collaboration、agent/manager.ts、PlanReview、现有 util/store | 已验证 92/92；v1/v2 完整历史、竞态审批、旧版/撤销/草稿变化阻断 Build、真实 UI 及重启保存 |
+| B4 批准及 ExecutionTask | 在 B3 已有方案级批准和启动门禁上增加持久化任务、操作级批准、能力快照引用、执行代次与恢复 | manager.ts send/runTurn/stop/resume、session.ts、approval.ts、tools/index.ts | 任意未批准版本、hash 错误、旧审批及其他项目/Runtime 授权均不能启动。修订、取消后旧队列、回调、Bridge 受控请求无法继续 |
 | B5 宿主工具治理 | 在实际受控写入前校验路径、操作范围、风险与 grant，复用原 gate 和 approval UI | tools/index.ts、tools/fs.ts、tools/patch.ts、approval.ts、workspace helpers | Edit、Delete、Notebook 或已启用的其他可控写入路径逐项测试，拒绝后文件内容/文件列表不变，允许后实际生成正确结果，取消、部分失败有证据 |
 | B6 观测 | AgentActivity / HostExecutionEvent / WorkspaceChangeEvent，Worktree 观测和补偿 | session.ts、native.ts、acp.ts、checkpoints.ts、review.ts、governance/EventCollector | 模拟原生事件及真实宿主操作不混淆，新增/修改/删除与范围偏离准确记录，外部变动记录为事后观察，重启恢复有未知状态 |
 | B7 最小 UI 与真实两 Runtime | 现有 PlanReview/Build 绑定版本，版本历史、Approved 标识、Restricted 说明、Timeline/Diff 任务信息 | PlanReview.tsx、lib/plan.ts、ApprovalPrompt.tsx、renderer/store、shared/api.ts、preload/index.ts、ipc.ts | Native 和 OpenCode 各完成真实独立任务。Agent 权限测试通过，用户看到限制，取消和执行轨迹如实记录 |
@@ -64,6 +64,8 @@ B2 先以受控测试上下文验证端点、配置和工作树限制，B4、B5 
 - B1 的剩余工作与治理接入相关。实际外部 Runtime 工具行为、恢复及策略遵守尚未核验。快照目前驻留主进程内存，未来由 B3/B4 引用和保存审批相关快照；执行中的策略变化需要在 B2/B4 接入强制检查。
 - B2 已完成首批宿主策略实施（2026-12-23）。直接写入禁止、受限读取、Ask/TodoWrite 白名单、独立 Git Worktree、失败停止、固定基准 Diff 及能力快照关联均有合成 ACP 对端与实际宿主测试。完整回归 64/64、typecheck/build 及真实 Electron Terminal/文件/Git 探针通过。
 - B2 待验证范围见 [B2_TEST_REPORT.md](B2_TEST_REPORT.md) 与 [ACP_PERMISSION_BOUNDARIES.md](ACP_PERMISSION_BOUNDARIES.md)。真实 OpenCode 自有工具及会话行为、复杂并发路径竞态防护、OS 级隔离、跨重启治理尚需进一步验证。当前 P0 未完成。
+- B3 已完成（2026-12-23）。方案及批准聚合持久化，真正 Build 入口多次验证、旧路径拒绝、历史计划迁移、撤销活跃受控执行及最小版本差异 UI。原有 64 项和新增 28 项合计 92/92 通过，真实 Electron UI 与同数据重启检查通过。详细证据见 [B3_TEST_REPORT.md](B3_TEST_REPORT.md)。
+- B4 尚未开始。当前 ProposalBuildBinding 可以作为正式 ExecutionTask 的输入；完整持久化任务状态、Runtime 能力快照、逐操作范围与代次治理仍需实现。
 
 ## 4. 里程碑与建议排期
 
@@ -127,4 +129,4 @@ P2 包括 ETA、高级记忆去重和冲突识别、跨 Runtime 分析与额外�
 - Git 历史与源码分支安排见技术决策记录。未经用户批准不进行 GitHub 推送或正式发布。
 - 阶段结束汇报已修改文件、测试通过项与待验证限制。
 
-本轮 B2 结束后暂停，等待用户审查。B3 仍待确认开始。
+本轮 B3 结束后暂停，等待用户审查。B4 尚未开始。

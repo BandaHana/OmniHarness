@@ -1,0 +1,347 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import type { Chat, SendInput } from '@shared/types'
+import type { ProposalReview, ProposalVersion } from '@shared/proposals'
+import { AcpAgents } from '@shared/acp-registry'
+import { manager } from '../../../src/main/agent/manager'
+import { store } from '../../../src/main/store'
+import { disposeAllAcp } from '../../../src/main/engines/acp'
+import { bridge } from '../../../src/main/services/bridge'
+import { planDraftPath } from '../../../src/main/omniharness/collaboration/planDraft'
+import { ProposalRepository } from '../../../src/main/omniharness/collaboration/proposalRepository'
+
+const fixture = vi.hoisted(() => ({
+  root: '', calls: [] as Record<string, unknown>[], prompts: [] as string[],
+  pendingWrites: new Set<Promise<void>>(),
+  beforeStream: undefined as (() => Promise<void>) | undefined,
+  beforeCheckpoint: undefined as (() => Promise<void>) | undefined
+}))
+vi.mock('../../../src/main/util', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/main/util')>()
+  return {
+    ...actual, writeJsonAtomic: (...args: Parameters<typeof actual.writeJsonAtomic>) => {
+      const pending = actual.writeJsonAtomic(...args)
+      fixture.pendingWrites.add(pending)
+      void pending.then(() => fixture.pendingWrites.delete(pending), () => fixture.pendingWrites.delete(pending))
+      return pending
+    }
+  }
+})
+vi.mock('node:os', async (importOriginal) => {
+  const os = await importOriginal<typeof import('node:os')>()
+  return { ...os, homedir: () => fixture.root ? join(fixture.root, 'home') : '/nonexistent/omni-proposal-fixture' }
+})
+vi.mock('electron', () => ({
+  app: { getPath: () => join(fixture.root, 'data'), getAppPath: () => process.cwd() },
+  safeStorage: { isEncryptionAvailable: () => false },
+  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {},
+  net: {}, desktopCapturer: {}, globalShortcut: {}, screen: {},
+  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
+}))
+vi.mock('../../../src/main/agent/prompt', () => ({
+  gatherContext: async (session: { cwd(): Promise<string> }) => ({ cwd: await session.cwd(), skills: [] }),
+  buildSystemPrompt: () => 'Proposal fixture', acpSystemPrompt: () => 'Proposal fixture',
+  restrictedAcpSystemPrompt: () => 'Restricted proposal fixture', inlineMentionsBlock: () => '', runningNowBlock: () => ''
+}))
+vi.mock('../../../src/main/services/openrouter', async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  generateTitle: async () => 'Proposal fixture',
+  streamChat: async (request: {
+    messages: { role: string; content: unknown }[]; onText(text: string): void; onToolCall(call: unknown): void
+  }) => {
+    fixture.prompts.push(String(request.messages.findLast((message) => message.role === 'user')?.content ?? ''))
+    const wait = fixture.beforeStream
+    fixture.beforeStream = undefined
+    await wait?.()
+    const next = fixture.calls.shift()
+    if (next) request.onToolCall(next)
+    else request.onText('PROPOSAL_FIXTURE_DONE')
+    return { content: next ? '' : 'PROPOSAL_FIXTURE_DONE', reasoningDetails: [], toolCalls: next ? [next] : [], finishReason: 'stop', usage: null }
+  }
+}))
+vi.mock('../../../src/main/services/checkpoints', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../src/main/services/checkpoints')>()
+  return {
+    ...actual, snapshot: async (...args: Parameters<typeof actual.snapshot>) => {
+      const wait = fixture.beforeCheckpoint
+      fixture.beforeCheckpoint = undefined
+      await wait?.()
+      return actual.snapshot(...args)
+    }
+  }
+})
+
+let workspace: string
+let calls = 0
+beforeAll(async () => {
+  fixture.root = await mkdtemp(join(tmpdir(), 'omni-build-'))
+  await mkdir(join(fixture.root, 'home'))
+  workspace = join(fixture.root, 'project')
+  await mkdir(workspace)
+  await writeFile(join(workspace, 'fixture.txt'), 'original\n')
+  for (const args of [['init', '-q'], ['config', 'user.name', 'Fixture'], ['config', 'user.email', 'fixture@example.invalid'],
+    ['add', '.'], ['commit', '-qm', 'base']]) execFileSync('git', args, { cwd: workspace })
+  store.init()
+  store.projects.push({ id: 'fixture', name: 'Proposal fixture', path: workspace, createdAt: Date.now(), isGit: true })
+  manager.connect(() => {}, () => {})
+})
+afterAll(async () => {
+  disposeAllAcp()
+  bridge.shutdown()
+  store.flushSync()
+  await Promise.all([...fixture.pendingWrites])
+  if (fixture.root) await rm(fixture.root, { recursive: true, force: true })
+})
+
+function createChat(): Chat {
+  const model = manager.models().find((entry) => entry.subscription === 'Default')!
+  return manager.create({ projectId: 'fixture', modelKey: model.key, effort: null, ultra: false, fast: false,
+    permissionMode: 'ask', workspace: 'local' })
+}
+
+function edit(patch: string) {
+  fixture.calls.push({ id: 'edit-' + ++calls, type: 'function', function: { name: 'Edit', arguments: JSON.stringify({ patch }) } })
+}
+
+async function idle(chat: Chat) {
+  await vi.waitFor(() => expect(chat.status, chat.error).toBe('idle'), { timeout: 10_000 })
+}
+
+async function plan(chat: Chat, text = 'Write a plan'): Promise<ProposalReview> {
+  edit('*** Begin Patch\n*** Add File: plan.md\n+---\n+name: Fixture\n+---\n+Plan v1\n*** End Patch')
+  await manager.send({ chatId: chat.id, text, attachments: [], mode: 'plan' })
+  await idle(chat)
+  const review = await manager.reviewProposal(chat.id, planDraftPath(chat.id))
+  if (!review) throw new Error('Missing proposal')
+  return review
+}
+
+function latest(review: ProposalReview): ProposalVersion {
+  return review.document.versions[review.document.versions.length - 1]
+}
+
+async function approve(chat: Chat, review: ProposalReview) {
+  const v = latest(review)
+  return manager.decideProposal(chat.id, {
+    proposal: { proposalId: v.proposalId, version: v.version, contentHash: v.contentHash },
+    decision: 'approve', expectedApprovalId: review.latestApproval?.approvalId ?? null, scope: review.scope!
+  })
+}
+
+function build(chat: Chat, v: ProposalVersion, approvalId: string): SendInput {
+  return { chatId: chat.id, text: 'UNAPPROVED RENDERER INSTRUCTIONS', attachments: [], plan: planDraftPath(chat.id),
+    proposal: { proposalId: v.proposalId, version: v.version, contentHash: v.contentHash, approvalId } }
+}
+
+function gate() {
+  let release!: () => void
+  let arrived!: () => void
+  const blocked = new Promise<void>((resolve) => { arrived = resolve })
+  const wait = new Promise<void>((resolve) => { release = resolve })
+  return { blocked, release, hook: async () => { arrived(); await wait } }
+}
+
+describe('Plan / Build through actual ChatManager and engines', () => {
+  it('captures a Native Plan and admits only the approved frozen full content', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const v1 = latest(review)
+    expect(review.document.proposal.status).toBe('awaiting-approval')
+    expect(v1.createdByRuntime).toBe('galaxy-native')
+    expect(v1.content).toContain('name: Fixture')
+    expect(chat.proposalId).toBe(v1.proposalId)
+    const before = fixture.prompts.length
+    await expect(manager.send({ chatId: chat.id, text: 'Build', attachments: [], plan: planDraftPath(chat.id) })).rejects.toThrow('exact approved')
+    await expect(manager.send(build(chat, v1, 'fake'))).rejects.toThrow('active approval')
+    await expect(manager.send({ chatId: chat.id, text: 'Build without version', attachments: [] })).rejects.toThrow('versioned proposal')
+    expect(fixture.prompts).toHaveLength(before)
+    const a1 = await approve(chat, review)
+    await manager.send(build(chat, v1, a1.approvalId))
+    await idle(chat)
+    expect(fixture.prompts.at(-1)).toContain(v1.content)
+    expect(fixture.prompts.at(-1)).not.toContain('UNAPPROVED RENDERER')
+    const item = manager.items(chat.id).findLast((entry) => entry.kind === 'user')
+    expect(item?.kind === 'user' && item.proposal).toMatchObject({ proposalId: v1.proposalId, version: 1, contentHash: v1.contentHash, approvalId: a1.approvalId })
+  })
+
+  it('creates a new full version through an actual Native Plan correction and rejects the old approval', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const v1 = latest(review)
+    const a1 = await approve(chat, review)
+    edit('*** Begin Patch\n*** Update File: plan.md\n@@\n-Plan v1\n+Plan v2 with a corrected goal\n*** End Patch')
+    await manager.send({ chatId: chat.id, text: 'Correct the goal', attachments: [], mode: 'plan' })
+    await idle(chat)
+    const next = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+    expect(next.document.versions).toHaveLength(2)
+    expect(next.document.versions[0]).toEqual(v1)
+    expect(latest(next)).toMatchObject({ version: 2, parentVersion: 1 })
+    expect(next.document.approvals.at(-1)?.status).toBe('superseded')
+    await expect(manager.send(build(chat, v1, a1.approvalId))).rejects.toThrow('stale')
+    await expect(manager.send(build(chat, latest(next), a1.approvalId))).rejects.toThrow('active approval')
+    expect(next.canBuild).toBe(false)
+  })
+
+  it('revalidates after worktree/checkpoint preparation and refuses draft mutation before engine startup', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const a1 = await approve(chat, review)
+    const before = fixture.prompts.length
+    const checkpoint = gate()
+    fixture.beforeCheckpoint = checkpoint.hook
+    await manager.send(build(chat, latest(review), a1.approvalId))
+    await checkpoint.blocked
+    await writeFile(planDraftPath(chat.id), 'Changed after the approved Build request')
+    checkpoint.release()
+    await vi.waitFor(() => expect(chat.status).toBe('error'))
+    expect(chat.error).toContain('changed after review')
+    expect(fixture.prompts).toHaveLength(before)
+  })
+
+  it('checks queued approval again after a new draft is captured', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const a1 = await approve(chat, review)
+    const stream = gate()
+    fixture.beforeStream = stream.hook
+    await manager.send({ chatId: chat.id, text: 'Read-only question', attachments: [], mode: 'ask' })
+    await stream.blocked
+    await manager.send(build(chat, latest(review), a1.approvalId))
+    expect(chat.queued).toHaveLength(1)
+    const before = fixture.prompts.length
+    await writeFile(planDraftPath(chat.id), 'New draft while the request is queued')
+    stream.release()
+    await vi.waitFor(() => expect(chat.status).toBe('error'))
+    expect(chat.error).toContain('stale')
+    expect(fixture.prompts).toHaveLength(before)
+  })
+
+  it('revokes a running Build while its Native write is awaiting operation approval', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const v = latest(review)
+    const a1 = await approve(chat, review)
+    edit('*** Begin Patch\n*** Add File: revoked.txt\n+should not exist\n*** End Patch')
+    await manager.send(build(chat, v, a1.approvalId))
+    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+    await manager.decideProposal(chat.id, {
+      proposal: { proposalId: v.proposalId, version: v.version, contentHash: v.contentHash },
+      decision: 'revoke', expectedApprovalId: a1.approvalId, scope: a1.approvalScope
+    })
+    await idle(chat)
+    await expect(readFile(join(workspace, 'revoked.txt'))).rejects.toThrow()
+    await expect(manager.send(build(chat, v, a1.approvalId))).rejects.toThrow('active approval')
+  })
+
+  it('captures a reviewed manual revision during an active Build, cancels the old authorization and preserves the old content', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const v1 = latest(review)
+    const a1 = await approve(chat, review)
+    edit('*** Begin Patch\n*** Add File: superseded.txt\n+should not exist\n*** End Patch')
+    await manager.send(build(chat, v1, a1.approvalId))
+    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+    await writeFile(planDraftPath(chat.id), 'Corrected while running\n')
+    const next = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+    expect(next.document.versions[0]).toEqual(v1)
+    expect(next.document.proposal.latestVersion).toBe(2)
+    expect(next.document.proposal.status).toBe('awaiting-approval')
+    expect(next.document.approvals.at(-1)?.status).toBe('superseded')
+    await idle(chat)
+    await expect(readFile(join(workspace, 'superseded.txt'))).rejects.toThrow()
+    await expect(manager.send(build(chat, latest(next), a1.approvalId))).rejects.toThrow('active approval')
+  })
+
+  it('rejects an old chat raw Plan path but allows explicit legacy import, and protects corrupt history', async () => {
+    const chat = createChat()
+    const path = planDraftPath(chat.id)
+    await mkdir(join(path, '..'), { recursive: true })
+    await writeFile(path, 'Legacy complete proposal\n')
+    await expect(manager.send({ chatId: chat.id, text: 'Legacy build', attachments: [], plan: path })).rejects.toThrow()
+    const other = createChat()
+    await expect(manager.reviewProposal(other.id, path)).rejects.toThrow('belong')
+    const review = (await manager.reviewProposal(chat.id, path))!
+    const a1 = await approve(chat, review)
+    expect(latest(review).createdByRuntime).toBe('legacy')
+    const repository = new ProposalRepository(join(store.dataDir, 'omniharness', 'proposals'))
+    const file = repository.file(chat.id)
+    const data = JSON.parse(await readFile(file, 'utf8'))
+    data.versions[0].content = 'tampered'
+    await writeFile(file, JSON.stringify(data))
+    await expect(manager.send(build(chat, latest(review), a1.approvalId))).rejects.toThrow('corrupt')
+  })
+
+  it('does not inherit Build authorization through a fork or side chat with proposal context', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    await approve(chat, review)
+    const fork = manager.fork(chat.id)
+    const side = manager.create({ projectId: chat.projectId, modelKey: chat.modelKey, effort: null, ultra: false,
+      fast: false, permissionMode: 'ask', workspace: 'local', side: true, parentChatId: chat.id })
+    expect(fork.requiresOwnProposal).toBe(true)
+    expect(side.requiresOwnProposal).toBe(true)
+    const before = fixture.prompts.length
+    for (const other of [fork, side]) {
+      await expect(manager.send({ chatId: other.id, text: 'Continue approved work', attachments: [] })).rejects.toThrow('versioned proposal')
+    }
+    expect(fixture.prompts).toHaveLength(before)
+    const own = await plan(fork)
+    expect(own.document.proposal.proposalId).not.toBe(review.document.proposal.proposalId)
+    expect(own.canBuild).toBe(false)
+  })
+
+  it('allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build', async () => {
+    const ordinary = createChat()
+    await manager.send({ chatId: ordinary.id, text: 'Ordinary work', attachments: [] })
+    await idle(ordinary)
+    const chat = createChat()
+    const review = await plan(chat)
+    const nativeApproval = await approve(chat, review)
+    const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
+    const args = agent.Args
+    const binary = store.settings.accounts.opencode.binaryPath
+    agent.Args = ['-e', `
+      const rl = require('node:readline').createInterface({input:process.stdin})
+      const send=m=>process.stdout.write(JSON.stringify({jsonrpc:'2.0',...m})+'\\n')
+      let init, cwd
+      rl.on('line',line=>{
+        const m=JSON.parse(line)
+        if(m.method==='initialize'){init=m.params.clientCapabilities;send({id:m.id,result:{protocolVersion:1,agentCapabilities:{mcpCapabilities:{http:true}}}})}
+        if(m.method==='session/new'){cwd=m.params.cwd;send({id:m.id,result:{sessionId:'fixture'}})}
+        if(m.method==='session/prompt'){
+          send({method:'session/update',params:{sessionId:'fixture',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({init,cwd,prompt:m.params.prompt[0].text})}}}})
+          send({id:m.id,result:{stopReason:'end_turn'}})
+        }
+      })
+    `]
+    store.settings.accounts.opencode.binaryPath = process.execPath
+    try {
+      const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
+      manager.update(chat.id, { modelKey: model.key })
+      await expect(manager.send(build(chat, latest(review), nativeApproval.approvalId))).rejects.toThrow('runtime')
+      const acpReview = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+      const acpApproval = await approve(chat, acpReview)
+      await manager.send(build(chat, latest(acpReview), acpApproval.approvalId))
+      await idle(chat)
+      expect(chat.worktree?.restricted?.runtimeId).toBe('opencode-acp')
+      const output = manager.items(chat.id).findLast((entry) => entry.kind === 'assistant')
+      if (output?.kind !== 'assistant') throw new Error('Missing ACP response')
+      const reported = JSON.parse(output.text)
+      expect(reported.init.fs.writeTextFile).toBe(false)
+      expect(reported.cwd).toBe(chat.worktree!.path)
+      expect(reported.prompt).toContain(latest(acpReview).content)
+      expect(reported.prompt).not.toContain('UNAPPROVED RENDERER')
+      expect(reported.cwd).not.toBe(workspace)
+      const item = manager.items(chat.id).findLast((entry) => entry.kind === 'user')
+      expect(item?.kind === 'user' && item.proposal?.executionWorktreeId).toBe(chat.worktree!.restricted!.workspaceId)
+      await expect(manager.send({ chatId: chat.id, text: 'Plan again', attachments: [], mode: 'plan' })).rejects.toThrow('Galaxy Native')
+    } finally {
+      disposeAllAcp()
+      agent.Args = args
+      store.settings.accounts.opencode.binaryPath = binary
+    }
+  }, 15_000)
+})

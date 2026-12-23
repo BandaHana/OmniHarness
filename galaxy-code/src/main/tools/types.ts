@@ -29,6 +29,7 @@ export interface ToolContext {
   session: Session
   cwd: string
   signal: AbortSignal
+  proposalSignal?: AbortSignal
   permissionMode: PermissionMode
   /** Timeline item of this call. */
   itemId: string

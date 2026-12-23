@@ -1,6 +1,7 @@
 import { AcpAgents, AcpLibrary, type AcpAgentSpec } from './acp-registry'
 import type { ProviderId } from './catalog'
 import type { Effort, ModelBrand, Subscription } from './models'
+import type { ProposalBuildBinding, ProposalBuildRequest } from './proposals'
 
 export type { Effort, Subscription }
 
@@ -441,6 +442,10 @@ export interface Chat {
   initialSubscription?: Subscription
   id: string
   projectId: string | null
+  /** Main-owned pointer to the separately persisted proposal aggregate. */
+  proposalId?: string
+  /** Inherited planning context needs its own approval before ordinary execution. */
+  requiresOwnProposal?: boolean
   title: string
   createdAt: number
   updatedAt: number
@@ -517,6 +522,7 @@ export interface QueuedMessage {
   mentions?: PromptMentions
   mode?: AgentMode
   plan?: string
+  proposal?: ProposalBuildRequest
   /** Set when the user pressed Start Multitasking: the agent is told, without the chat showing it. */
   multitaskStart?: boolean
 }
@@ -735,6 +741,7 @@ export interface UserItem extends ItemBase {
   mode?: AgentMode
   /** Set when the message was sent by Build: the plan file it carries out. Shown as a card instead of the text. */
   plan?: string
+  proposal?: ProposalBuildBinding
 }
 
 export interface AssistantItem extends ItemBase {
@@ -874,6 +881,7 @@ export interface SendInput {
   mentions?: PromptMentions
   mode?: AgentMode
   plan?: string
+  proposal?: ProposalBuildRequest
   /** Set when the user pressed Start Multitasking: the agent is told, without the chat showing it. */
   multitaskStart?: boolean
 }

@@ -1,6 +1,6 @@
 # OmniHarness 正式架构设计
 
-**版本 v1.1（B2 实施）**
+**版本 v1.2（B3 实施）**
 
 日期 2026-12-23 | 目标 macOS 本地桌面应用 | 课程交付截止 2027-01-12
 
@@ -8,7 +8,17 @@ OmniHarness 是基于 Galaxy Code 的 AI Coding Workspace，以 Understand → A
 
 当前产品方向已确认。保留 Galaxy Code 的 Electron、React、TypeScript 和现有 IDE。首发 Galaxy Native 与 OpenCode ACP，允许 Restricted Runtime，按实际能力明确宿主控制、外部运行时控制和观察范围。采用工作区隔离、工具能力限制及执行追踪，本地单机存储。
 
-正式架构已确认，B0/B1 与 B2 已实施。原 Galaxy Code 基线为提交 `47344ad9096980f50543dabc753f827c2ba9a0d3`，独立本地开发历史保留其 ancestry。以下初始设计和原版“现状”作为历史审查依据；B2 实际行为以本节及第 3 节实施说明为准。
+正式架构已确认，B0/B1/B2 已验收，B3 已实现方案版本与审批启动门禁。原 Galaxy Code 基线为提交 `47344ad9096980f50543dabc753f827c2ba9a0d3`，独立本地开发历史保留其 ancestry。以下初始设计和原版“现状”作为历史审查依据；实际 B2/B3 行为以实施说明为准。
+
+### B3 实施摘要
+
+- Collaboration：IntentProposal 稳定集合、完整 ProposalVersion、固定 UTF-8 Markdown 摘要、父版本与审批历史。Plan/Build 继续使用现有 artifact 及页面；旧 plan.md 是可变草稿。
+- Persistence：每聊天单个 JSON 聚合、逐聊天串行事务、历史哈希与结构校验、唯一临时文件加原子替换。独立持久化版本及批准，保存失败阻断。
+- Execution Governance：批准绑定 proposalId/version/hash/approvalId、项目与 Runtime/workspace 策略。Main 在入队、runTurn 准备及实际引擎启动处复核批准，运行正文来自冻结快照。撤销中断活跃授权并拒绝后续 Native 工具调用，B2 ACP 边界继续生效。
+- Existing IDE：复用 ReviewPlan/Build 组件展示当前和历史版本、完整正文、差异、审批及撤销；真实 Electron UI 与同数据重启验证通过。
+- B3 采用聊天作为临时目标标识，Turn/UserItem 保存 ProposalBuildBinding。完整持久化 ExecutionTask、Runtime 能力快照绑定及逐操作范围继续由 B4/B5 实施。
+
+详见 [PROPOSAL_VERSIONING_DESIGN.md](PROPOSAL_VERSIONING_DESIGN.md)、[APPROVAL_LIFECYCLE.md](APPROVAL_LIFECYCLE.md)、[PROPOSAL_STORAGE_SCHEMA.md](PROPOSAL_STORAGE_SCHEMA.md) 和 [B3_TEST_REPORT.md](B3_TEST_REPORT.md)。
 
 ### B2 实施摘要
 
@@ -465,6 +475,8 @@ ExecutionTask 只能在用户授权并持久化具体方案版本后由 Main 创
 
 ## 5. Proposal Versioning
 
+**B3 实际约定。** 下方原架构仍是目标设计。B3 实现将 IntentProposal 集合与 ProposalVersion 分离，content 保存完整 Markdown，规范化仅 LF 换行，按 UTF-8 计算 SHA-256。ApprovalRecord 历史追加，状态由决定事件和当前版本推导。审批在 Main 启动前强制验证，且在排队和工作区准备之后再次验证。ProposalBuildBinding 作为后续 ExecutionTask 的最小接入接口，结构化 ProposalContent、能力快照、逐文件 scope 与持久化执行代次仍属于后续设计。
+
 ### 5.1 不可变版本模型
 
 主方案包含稳定 proposalId 与一组按序保存的版本。同一个用户目标可产生 v1、v2、v3，修改正文、受影响范围、实际预期或用户已审阅的风险时创建完整新版本。旧内容与旧审批档案保留。
@@ -828,6 +840,8 @@ classDiagram
 课程设计以可运行的协作流程、功能边界与测试作为 OOP 例证。前述对象可以逐步实现，依赖图不要求新增一层通用框架。
 
 ## 8. Data Persistence
+
+**B3 实际存储。** 在现有 userData 中新增 `omniharness/proposals/<sha256(chatId)>.json` 聚合，保存版本和决定历史。每聊天单实例串行事务进行全量验证及原子 JSON 替换；Chat.proposalId 是缺失检测指针，聊天异步 flush 不承担方案批准的权威状态。详细 schema 与耐久限制见 [PROPOSAL_STORAGE_SCHEMA.md](PROPOSAL_STORAGE_SCHEMA.md)。
 
 ### 8.1 Galaxy 现有机制（现状）
 

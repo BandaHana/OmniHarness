@@ -41,13 +41,20 @@ import { generateTitle, MissingKeyError } from '../services/openrouter'
 import { store } from '../store'
 import { errorMessage, isAbortError, mimeOf, newId, oneLine, truncateMiddle } from '../util'
 import { PLAN_ARTIFACT, parseFrontMatter } from '@shared/artifacts'
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Session, type Turn } from './session'
 import type { PendingEvent } from '../tools/events'
 import { AgentTeam } from './team'
 import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
+import type { RuntimeId } from '@shared/omniharness'
+import type { ProposalBuildRequest, ProposalDecisionInput } from '@shared/proposals'
+import { ProposalManager, type ApprovedBuild, type ProposalContext } from '../omniharness/collaboration/proposalManager'
+import { ProposalRepository } from '../omniharness/collaboration/proposalRepository'
+import { assertPlanPath, planDraftPath } from '../omniharness/collaboration/planDraft'
+import { sameScope } from '../omniharness/collaboration/proposalModel'
 import { runningNowBlock } from './prompt'
 
 /** Told to the agent, never shown in the chat, when the user presses Start Multitasking while it works. */
@@ -64,6 +71,19 @@ function engineModelId(model: { id: string; subscription: string }): string {
 
 class ChatManager {
   private sessions = new Map<string, Session>()
+  private readonly activeBuilds = new Map<string, { controller: AbortController; authorization: AbortController }>()
+  private readonly proposals = new ProposalManager(
+    new ProposalRepository(() => join(store.dataDir, 'omniharness', 'proposals')),
+    (chatId) => {
+      const active = this.activeBuilds.get(chatId)
+      if (!active) return
+      active.authorization.abort()
+      active.controller.abort()
+      const session = this.sessions.get(chatId)
+      session?.team?.abort()
+      session?.cancelPending()
+    }
+  )
   private emitChat: (event: ChatEvent) => void = () => {}
   private emitUi: (event: UiEvent) => void = () => {}
 
@@ -91,6 +111,64 @@ class ChatManager {
 
   models(): ResolvedModel[] {
     return resolveModels(store.settings)
+  }
+
+  private runtimeId(model: ResolvedModel | null | undefined): RuntimeId | null {
+    if (model?.subscription === 'Default' || model?.subscription === 'Codex') return 'galaxy-native'
+    if (model && SUBSCRIPTION_ACCOUNT[model.subscription] === 'opencode') return 'opencode-acp'
+    return null
+  }
+
+  private proposalContext(session: Session): ProposalContext {
+    const { chat } = session
+    const runtimeId = this.runtimeId(findModel(this.models(), chat.modelKey))
+    return {
+      chatId: chat.id, projectId: chat.projectId, knownProposalId: chat.proposalId,
+      scope: runtimeId ? {
+        runtimeId, chatId: chat.id, projectId: chat.projectId,
+        workspace: runtimeId === 'opencode-acp' || chat.worktree || chat.workspace === 'worktree' ? 'worktree' : 'local',
+        worktreeId: chat.worktree?.restricted?.workspaceId ?? chat.worktree?.branch ?? null
+      } : null
+    }
+  }
+
+  async reviewProposal(chatId: string, path: string) {
+    const session = this.session(chatId)
+    assertPlanPath(chatId, path)
+    const review = await this.proposals.review(this.proposalContext(session), () => !session.running || this.activeBuilds.has(chatId))
+    if (review && !session.chat.proposalId) session.patchChat({ proposalId: review.document.proposal.proposalId })
+    return review
+  }
+
+  async decideProposal(chatId: string, input: ProposalDecisionInput) {
+    const session = this.session(chatId)
+    if (session.running && input.decision !== 'revoke') throw new Error('Wait for the current turn to finish before deciding on a proposal.')
+    return this.proposals.decide(this.proposalContext(session), input)
+  }
+
+  compareProposal(chatId: string, from: number, to: number) {
+    this.session(chatId)
+    return this.proposals.compare(chatId, from, to)
+  }
+
+  private async guardOrdinaryTurn(session: Session, mode?: AgentMode): Promise<void> {
+    const context = this.proposalContext(session)
+    const parent = session.chat.parentChatId ? store.chats.get(session.chat.parentChatId) : undefined
+    const inherited = session.chat.requiresOwnProposal || !!(parent && this.hasPlanningContext(parent))
+    const hasProposal = await this.proposals.hasProposal(context)
+    if ((inherited || hasProposal) &&
+        !((mode === 'ask' || mode === 'plan') && context.scope?.runtimeId === 'galaxy-native')) {
+      throw new Error('This chat has a versioned proposal. Use Galaxy Native Plan to revise it or Build an approved version.')
+    }
+  }
+
+  private hasPlanningContext(chat: Chat): boolean {
+    return !!(chat.proposalId || chat.requiresOwnProposal || existsSync(planDraftPath(chat.id)) ||
+      store.doc(chat.id).items.some((item) => item.kind === 'user' && item.plan !== undefined))
+  }
+
+  private buildText(build: ApprovedBuild): string {
+    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.\n\n${build.content}`
   }
 
   create(input: NewChatInput): Chat {
@@ -129,6 +207,7 @@ class ChatManager {
       worktree: null,
       usage: { inputTokens: 0, outputTokens: 0, cost: 0, contextTokens: 0 },
       queued: [],
+      ...(parent && this.hasPlanningContext(parent) ? { requiresOwnProposal: true } : {}),
       ...(input.acpConfig ? { acpConfig: { ...input.acpConfig } } : {}),
       ...(input.side ? { side: true, workspace: 'local' as const, ...(parent ? { parentChatId: parent.id, worktree: parent.worktree } : {}) } : {})
     }
@@ -163,7 +242,8 @@ class ChatManager {
     const engine = source.doc.engine
     if (engine.history?.length) session.doc.engine.history = structuredClone(engine.history)
     if (engine.sessionAllow) session.doc.engine.sessionAllow = [...engine.sessionAllow]
-    session.patchChat({ title: source.chat.title, usage: { ...source.chat.usage } })
+    session.patchChat({ title: source.chat.title, usage: { ...source.chat.usage },
+      ...(this.hasPlanningContext(source.chat) ? { requiresOwnProposal: true } : {}) })
     store.flushDocs()
     return session.chat
   }
@@ -208,6 +288,7 @@ class ChatManager {
     if (patch.projectId !== undefined && patch.projectId !== session.chat.projectId) {
       if (session.running) throw new Error('Wait for the chat to finish before moving it.')
       if (session.chat.worktree) throw new Error('A chat with a worktree cannot be moved to another project.')
+      if (session.chat.proposalId) throw new Error('A chat with a versioned proposal cannot be moved to another project.')
       if (patch.projectId && !store.project(patch.projectId)) throw new Error('That project no longer exists.')
       allowed.projectId = patch.projectId
       allowed.workspace = patch.projectId ? session.chat.workspace : 'local'
@@ -370,7 +451,20 @@ class ChatManager {
 
   async send(input: SendInput): Promise<void> {
     const session = this.session(input.chatId)
-    const text = input.text.trim()
+    let text = input.text.trim()
+    let proposal: ProposalBuildRequest | undefined
+    if (input.plan !== undefined || input.proposal !== undefined) {
+      if (!input.plan || !input.proposal || input.mode || input.attachments.length || input.mentions || input.multitaskStart) {
+        throw new Error('Build requires an exact approved proposal reference and no additional task instructions.')
+      }
+      assertPlanPath(session.id, input.plan)
+      const build = await this.proposals.withApproved(this.proposalContext(session), input.proposal, (entry) => entry)
+      const { proposalId, version, contentHash, approvalId } = build.binding
+      proposal = { proposalId, version, contentHash, approvalId }
+      text = this.buildText(build)
+    } else {
+      await this.guardOrdinaryTurn(session, input.mode)
+    }
     if (!text && input.attachments.length === 0) return
     // A new message starts from the reverted point; the undone turns can no longer be redone.
     if (session.chat.reverted || session.doc.engine.undone) {
@@ -378,7 +472,7 @@ class ChatManager {
       session.patchChat({ reverted: null })
     }
     if (session.running) {
-      const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
+      const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(proposal ? { proposal } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
       session.patchChat({ queued: input.steer ? [queued, ...session.chat.queued] : [...session.chat.queued, queued] })
       if (input.steer) {
         session.controller?.abort()
@@ -386,7 +480,7 @@ class ChatManager {
       }
       return
     }
-    void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, multitaskStart: input.multitaskStart })
+    void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, proposal, multitaskStart: input.multitaskStart })
   }
 
   /** Snapshot of the chat's folder, or null when it cannot be taken. */
@@ -591,6 +685,10 @@ class ChatManager {
   }
 
   private async runEngine(session: Session, turn: Turn): Promise<void> {
+    if (turn.proposalBinding && (turn.proposalSignal?.aborted ||
+        this.runtimeId(turn.model) !== turn.proposalBinding.approvalScope.runtimeId)) {
+      throw new Error('Proposal authorization ended or the runtime changed.')
+    }
     const subscription = turn.model.subscription
     if (subscription === 'Default') return runNative(session, turn)
     const account = SUBSCRIPTION_ACCOUNT[subscription]
@@ -681,7 +779,7 @@ class ChatManager {
     session.pendingResumes = []
   }
 
-  private async runTurn(session: Session, text: string, attachments: SendInput['attachments'], mentions: PromptMentions = { skills: [], files: [], chats: [], browser: false, tools: [] }, extra: { mode?: AgentMode; plan?: string; event?: string; multitaskStart?: boolean } = {}): Promise<void> {
+  private async runTurn(session: Session, text: string, attachments: SendInput['attachments'], mentions: PromptMentions = { skills: [], files: [], chats: [], browser: false, tools: [] }, extra: { mode?: AgentMode; plan?: string; proposal?: ProposalBuildRequest; event?: string; multitaskStart?: boolean } = {}): Promise<void> {
     const chat = session.chat
     // Galaxy Code's own tools enforce every mode, also for Claude Code. ACP agents switch to their own Ask or Plan mode, and multitask with Galaxy's Agent tool.
     const subscription = findModel(this.models(), chat.modelKey)?.subscription
@@ -707,11 +805,28 @@ class ChatManager {
     if (isFirst) void this.nameChat(session, text || attachments[0]?.name || '')
 
     let failed = false
+    const protectedBuild = extra.plan !== undefined || extra.proposal !== undefined
     try {
+      const initialContext = this.proposalContext(session)
+      let initialBuild: ApprovedBuild | undefined
+      if (protectedBuild) {
+        if (!extra.plan || !extra.proposal || mode || attachments.length || extra.event || extra.multitaskStart) throw new Error('Build requires a valid proposal reference.')
+        assertPlanPath(session.id, extra.plan)
+        initialBuild = await this.proposals.withApproved(initialContext, extra.proposal, (entry) => entry)
+        text = this.buildText(initialBuild)
+        session.lastUserText = text
+        session.update<UserItem>(userItem.id, { text })
+      } else {
+        await this.guardOrdinaryTurn(session, mode)
+      }
       const model = findModel(this.models(), chat.modelKey)
       if (!model) throw new Error('The model for this chat is no longer available. Pick another model.')
       const restricted = model.subscription !== 'Default' && SUBSCRIPTION_ACCOUNT[model.subscription] === 'opencode'
       if (restricted && mode) throw new Error('Restricted OpenCode currently supports worktree execution. Use Galaxy Native for Ask, Plan or Multitask.')
+      if (mode === 'plan') {
+        const document = await this.proposals.beginRevision(initialContext)
+        if (document && !chat.proposalId) session.patchChat({ proposalId: document.proposal.proposalId })
+      }
       try {
         await this.prepareWorktree(session, text || 'chat', restricted)
       } catch (err) {
@@ -733,8 +848,8 @@ class ChatManager {
       const ultra = chat.ultra && !model.auto && !isAcpAutoSelected(chat.acpOptions ?? [], chat.acpConfig ?? {}) && store.settings.ultraMode !== false && mode !== 'multitask'
       delete session.doc.engine.replay
       const turn: Turn = {
-        text: [parent.text, replay, extra.multitaskStart ? MULTITASK_STARTED : '', native ? '' : runningNowBlock(session), missed.length ? `<events_while_stopped>\nThese events fired while you were stopped:\n\n${missed.map((entry) => entry.text).join('\n\n')}\n</events_while_stopped>` : '', text].filter(Boolean).join('\n\n'),
-        attachments: [...shared, ...attachments],
+        text: protectedBuild ? text : [parent.text, replay, extra.multitaskStart ? MULTITASK_STARTED : '', native ? '' : runningNowBlock(session), missed.length ? `<events_while_stopped>\nThese events fired while you were stopped:\n\n${missed.map((entry) => entry.text).join('\n\n')}\n</events_while_stopped>` : '', text].filter(Boolean).join('\n\n'),
+        attachments: protectedBuild ? [] : [...shared, ...attachments],
         mentions,
         model,
         effort: normalizeEffort(model, chat.effort),
@@ -745,10 +860,39 @@ class ChatManager {
         mode,
         signal: controller.signal
       }
-      session.team = new AgentTeam(session, turn, (worker, workerTurn) => this.runEngine(worker, workerTurn))
-      await this.runEngine(session, turn)
+      const startEngine = (): Promise<void> => {
+        if (controller.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
+        session.team = new AgentTeam(session, turn, (worker, workerTurn) => this.runEngine(worker, workerTurn))
+        return this.runEngine(session, turn)
+      }
+      if (initialBuild && extra.proposal) {
+        const actualContext = this.proposalContext(session)
+        const approvedScope = initialBuild.binding.approvalScope
+        // A newly prepared worktree is the only permitted change during admission.
+        const actualScope = actualContext.scope
+        const admission = approvedScope.worktreeId === null && actualScope?.worktreeId && approvedScope.workspace === 'worktree' &&
+          sameScope(approvedScope, { ...actualScope, worktreeId: null })
+          ? { ...actualContext, scope: { ...actualScope, worktreeId: null } } : actualContext
+        const started = await this.proposals.withApproved(admission, extra.proposal, (build) => {
+          if (controller.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
+          const authorization = new AbortController()
+          if (controller.signal.aborted) authorization.abort()
+          else controller.signal.addEventListener('abort', () => authorization.abort(), { once: true })
+          const binding = Object.freeze({ ...build.binding, executionWorktreeId: actualScope?.worktreeId ?? null })
+          turn.proposalBinding = binding
+          turn.proposalSignal = authorization.signal
+          turn.text = this.buildText(build)
+          session.update<UserItem>(userItem.id, { text: turn.text, proposal: binding })
+          this.activeBuilds.set(session.id, { controller, authorization })
+          return { promise: startEngine() }
+        })
+        await started.promise
+      } else {
+        await this.guardOrdinaryTurn(session, mode)
+        await startEngine()
+      }
       // Subagents an event waits for may outlive the turn, and so do they when the turn is stopped.
-      if (!session.events.some((event) => event.keepsTeam)) await Promise.race([session.team.wait(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
+      if (session.team && !session.events.some((event) => event.keepsTeam)) await Promise.race([session.team.wait(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
     } catch (err) {
       if (!controller.signal.aborted && !isAbortError(err)) {
         failed = true
@@ -757,9 +901,14 @@ class ChatManager {
       }
     } finally {
       // Events stay set when the turn is stopped, since the subagents they wait for keep running.
-      const events = failed ? [] : session.events
+      const events = failed || protectedBuild ? [] : session.events
       session.events = []
       const team = session.team
+      if (protectedBuild) {
+        this.activeBuilds.get(session.id)?.authorization.abort()
+        if (team?.hasRunning()) team.abort()
+        this.activeBuilds.delete(session.id)
+      }
       const background = !!team && team.hasRunning() && (controller.signal.aborted || events.some((event) => event.keepsTeam))
       if (!background) await team?.wait()
       browser.finishRun(session.id)
@@ -768,7 +917,7 @@ class ChatManager {
       if (!background) chromeBrowser.finishRun(session.id)
       if (background) {
         session.background.add(team!)
-        if (controller.signal.aborted && events.length === 0) this.holdReports(session, team!)
+        if (!protectedBuild && controller.signal.aborted && events.length === 0) this.holdReports(session, team!)
         void team!.wait().then(() => { session.background.delete(team!); team!.close(); if (!session.controller && session.background.size === 0) chromeBrowser.finishRun(session.id) })
       }
       else team?.close()
@@ -785,13 +934,23 @@ class ChatManager {
         else delete session.doc.engine.checkpoints![userItem.id]
       }
       // A plan written or revised this turn ends the turn as a Created Plan or Updated Plan card under its name. It does not open by itself.
-      if (mode === 'plan' && !failed && !interrupted) {
+      if ((mode === 'plan' || mode === 'ask') && !failed && !interrupted) {
         const file = join(homedir(), '.galaxy', session.id, 'artifacts', PLAN_ARTIFACT)
         const info = await stat(file).catch(() => null)
         if (info?.isFile() && info.mtimeMs >= startedAt) {
-          const name = parseFrontMatter(await readFile(file, 'utf8').catch(() => '')).meta.name?.trim() || 'Plan'
-          const title = info.birthtimeMs >= startedAt ? 'Created Plan' : 'Updated Plan'
-          session.add<ToolItem>({ id: newId(), kind: 'tool', tool: 'present', name: 'Present', title, input: { files: [file] }, status: 'done', endedAt: Date.now(), meta: { files: [{ path: file, name, mime: mimeOf(file), size: info.size }] } })
+          try {
+            const context = this.proposalContext(session)
+            const version = await this.proposals.capturePlan(context, {
+              createdByRuntime: context.scope?.runtimeId ?? 'legacy', taskContext: { sourceUserItemId: userItem.id, userGoal: userItem.text }
+            })
+            if (!session.chat.proposalId) session.patchChat({ proposalId: version.proposalId })
+            const name = parseFrontMatter(version.content).meta.name?.trim() || 'Plan'
+            const title = info.birthtimeMs >= startedAt ? 'Created Plan' : 'Updated Plan'
+            session.add<ToolItem>({ id: newId(), kind: 'tool', tool: 'present', name: 'Present', title, input: { files: [file] }, status: 'done', endedAt: Date.now(), meta: { files: [{ path: file, name, mime: mimeOf(file), size: info.size }] } })
+          } catch (err) {
+            failed = true
+            session.patchChat({ error: errorMessage(err) })
+          }
         }
       }
       session.add({ kind: 'turn', durationMs: Date.now() - startedAt, interrupted })
@@ -806,7 +965,7 @@ class ChatManager {
       if (next && (next.steer || (!interrupted && !failed))) {
         session.patchChat({ queued: session.chat.queued.slice(1) })
         if (resume) session.pendingResumes.unshift(resume)
-        void this.runTurn(session, next.text, next.attachments, next.mentions, { mode: next.mode, plan: next.plan, multitaskStart: next.multitaskStart })
+        void this.runTurn(session, next.text, next.attachments, next.mentions, { mode: next.mode, plan: next.plan, proposal: next.proposal, multitaskStart: next.multitaskStart })
       } else if (resume) {
         void this.runTurn(session, resume.text, [], undefined, { event: resume.label, mode: resume.mode })
       }

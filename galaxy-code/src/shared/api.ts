@@ -1,4 +1,5 @@
 import type { ProviderId } from './catalog'
+import type { ProposalDecisionInput, ProposalReview, ApprovalRecord } from './proposals'
 import type {
   AgentRunPatch, PagePromptInput, PagePromptAnswer,
   AccountId,
@@ -150,6 +151,11 @@ export interface GalaxyApi {
     undoneItems(chatId: string): Promise<Item[]>
     /** /compact: summarizes the chat's history now. Galaxy models and Codex only. */
     compact(chatId: string): Promise<void>
+  }
+  proposals: {
+    review(chatId: string, path: string): Promise<ProposalReview | null>
+    decide(chatId: string, input: ProposalDecisionInput): Promise<ApprovalRecord>
+    compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>
   }
 
   files: {
