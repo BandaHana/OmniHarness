@@ -1,27 +1,40 @@
 # OmniHarness
 
-A local-first AI coding workspace, based on Galaxy Code 2.0.0.
+OmniHarness is a local-first AI coding workspace built by extending [Galaxy Code](https://github.com/galaxysj/galaxy-code). Its goal is to help people clarify and review an agent's plan before a coding task runs, while keeping the existing desktop IDE, terminal, Git, and agent infrastructure.
 
-## Repository layout
+> **Development status:** B0–B3 are implemented. The project is still under active development; this is not a security-certified product. See the limitations below and the phase reports before relying on runtime controls.
 
-- `galaxy-code/` — the Electron/React/TypeScript application, imported from the upstream history at `47344ad9096980f50543dabc753f827c2ba9a0d3`.
-- Root Markdown files — the product brief, architecture and implementation decisions.
-- `audit/` — isolated, historical source and runtime audit probes.
-- `src/omniharness/` and `pyproject.toml` — the original Python scaffold retained for reference.
+## What is in the repository
 
-The root Git repository is the OmniHarness development repository. The Galaxy Code upstream main history is preserved as a merge parent and local upstream ref. The original clone's Git metadata, including the original origin URL and refs, is retained under `.git/galaxy-code-upstream.git`. The root upstream remote points to that local copy. No OmniHarness GitHub remote is configured.
+- `galaxy-code/` — the Electron, React, and TypeScript desktop application, based on Galaxy Code 2.0.0.
+- Root Markdown files — product brief, architecture, technical decisions, roadmap, and phase reports.
+- `audit/` — isolated audit and desktop smoke-test probes.
+- `src/omniharness/` and `pyproject.toml` — the original Python scaffold retained for reference; it is not the desktop app backend.
 
-Original upstream: https://github.com/galaxysj/galaxy-code
+The root Git history preserves the Galaxy Code upstream ancestry and the OmniHarness development commits. The original upstream clone metadata is archived locally at `.git/galaxy-code-upstream.git`. This archive is checkout-local and is not needed to build the application.
 
-The imported baseline is commit `6530d9d`, with the OmniHarness documentation/scaffold
-commit `2485cbe` and upstream main as its two parents. The application tree at
-`6530d9d:galaxy-code` is identical to `upstream/main^{tree}`. The archived Git
-metadata is local to this checkout; the upstream commit ancestry is also stored
-in the root repository itself.
+## Current implementation
 
-## Development
+### Runtime capability foundation
 
-The application uses the original `galaxy-code/package-lock.json` without dependency upgrades.
+The main process records capability routes, their enforcement owner, and the evidence supporting each capability for Galaxy Native and OpenCode ACP. Runtime protocol claims are kept separate from host configuration and test evidence. Unknown or unverified behavior is not presented as a verified host guarantee.
+
+### Restricted OpenCode ACP
+
+- OpenCode ACP starts in a dedicated Git worktree. Failure to create or verify the worktree blocks Restricted ACP startup; it does not fall back to the user's main project directory.
+- The host ACP text-write handler rejects writes. The host text-read service is limited to the bound worktree and applies path and file checks.
+- The Galaxy MCP Bridge allowlist currently exposes `Ask` and `TodoWrite`; other and unknown tools are rejected at the host execution entry.
+- Worktrees provide a separate Git checkout and a reviewable diff. **A Git worktree is not an operating-system sandbox.** OpenCode's own process and tools may still access other resources available to that process. Host checks also have documented filesystem race limitations.
+
+### Proposal versions and approvals
+
+Plans are stored as complete, immutable Markdown versions with normalized SHA-256 content hashes and parent-version links. Approval records bind to an exact proposal ID, version, hash, and runtime/workspace scope. Main-process Build checks validate that binding before enqueue, preparation, and engine launch. A revision does not inherit the previous version's approval.
+
+This is a proposal-level Build gate, not complete per-file or per-operation authorization. Native tools may have additional existing approval checks. An external Runtime's self-managed tools and effects cannot be treated as host-controlled. Revocation can stop later controlled steps, but cannot undo effects already performed.
+
+## Run locally
+
+The desktop application and its locked dependencies are under `galaxy-code/`. Use Node.js 24 and the checked-in lockfile:
 
 ```sh
 cd galaxy-code
@@ -32,99 +45,27 @@ npm run build
 npm run dev
 ```
 
-## Phase 1 — B1 capability foundation (historical baseline)
+`npm run dev` launches the Electron application. Model-backed work requires configuring an account or provider in the app. The automated tests use temporary projects and synthetic agents; they do not require a real API key or prove the behavior of every external Runtime.
 
-The new main-process capability registry is in
-`galaxy-code/src/main/omniharness/runtime/`, with shared immutable contracts in
-`galaxy-code/src/shared/omniharness.ts`. Native and OpenCode ACP adapters observe
-the existing engines at turn boundaries. ACP also observes reported session option
-changes. The selected Galaxy tool catalog, known host settings, protocol claims
-and scoped test evidence are separately represented. Each changed observation
-produces a new snapshot; earlier snapshots remain frozen and addressable by ID.
+## Validation
 
-```mermaid
-classDiagram
-    CapabilityRegistry o-- RuntimeAdapter
-    RuntimeAdapter <|.. NativeRuntimeAdapter
-    RuntimeAdapter <|.. OpenCodeAcpAdapter
-    CapabilityRegistry --> CapabilitySnapshot : creates
-    CapabilitySnapshot --|> RuntimeCapability
-    CapabilitySnapshot *-- HostConfiguration
-    CapabilitySnapshot *-- ProtocolReport
-    RuntimeCapability *-- CapabilityRoute
-    RuntimeCapability *-- CapabilityEvidence
-    CapabilityRoute ..> CapabilityEvidence : references IDs
-```
+The latest B3 report records **92/92 automated tests passing**, TypeScript checks and Electron build passing, and an isolated Electron UI/restart probe passing. The B2 report records the restricted ACP and worktree checks. These results describe the tested paths and environment, not a blanket security guarantee.
 
-The registry is descriptive and process-local. The `profile` field identifies
-the intended first-release profile, while `policyStatus: baseline` identifies the
-actual upstream policy. ACP direct file services still lack an approval gate.
-Native and Bridge tool gates have their original exceptions. An ACP initialize
-claim, a catalog entry or a worktree binding does not establish tested enforcement.
-The registry does not authorize an operation or bind a proposal.
+- [B3 test report](B3_TEST_REPORT.md)
+- [B2 test report](B2_TEST_REPORT.md)
+- [Restricted ACP implementation](RESTRICTED_ACP_IMPLEMENTATION.md)
+- [ACP permission boundaries and limitations](ACP_PERMISSION_BOUNDARIES.md)
+- [Worktree lifecycle](WORKTREE_LIFECYCLE.md)
 
-The fingerprint covers observed workspace/session identity, permission modes,
-session grants, selected tool catalog, known ACP launch permissions, connection
-identity and reported options. Arbitrary external server configuration, external
-agent policy and effects between observations are outside its coverage. The
-process-local equality tokens deliberately omit raw workspace paths, approval
-scope strings, tool names from external MCP servers and ACP session/Bridge tokens.
-Snapshots and test evidence currently remain in main-process memory.
+## Project direction
 
-### Focused tests
-
-Vitest tests mirror the source directory under
-`galaxy-code/tests/main/omniharness/runtime/*.test.ts`.
-
-```sh
-cd galaxy-code
-npm test -- tests/main/omniharness/runtime
-```
-
-The engine observation fixture uses the existing ChatManager with a synthetic
-Native model and a synthetic ACP JSON-RPC peer in a temporary project. It does
-not call a model provider or use account credentials. It verifies capture and
-the existing engine entry points; external runtime enforcement remains
-unverified.
-
-The B0/B1 validation on 2026-12-22 passed 42 Vitest tests (21 original and
-21 new), both TypeScript checks, the Electron build and the existing
-`audit/launch-audit.cjs` desktop smoke check using an isolated temporary
-project. The build emitted non-fatal warnings about an existing mixed
-dynamic/static import and CSS `::highlight`.
-
-## Phase 1 — B2 Restricted ACP
-
-OpenCode now requires a verified independent Git worktree, uses a fresh
-connection each turn, rejects the direct write handler and limits its host
-text read service. The host Bridge exposes only Ask and TodoWrite. The
-capability registry reports effective policy and its evidence separately
-from external agent reports. Worktree isolation does not constrain the
-external process at the OS level. See [B2 implementation](RESTRICTED_ACP_IMPLEMENTATION.md)
-and [permission boundaries](ACP_PERMISSION_BOUNDARIES.md).
-
-The B2 baseline passed all 64 tests. The integration
-tests need local loopback access for the temporary Galaxy MCP server.
-See [B2 test report](B2_TEST_REPORT.md).
-
-## Phase 1 — B3 Proposal versioning
-
-Plans are captured as immutable complete Markdown versions with SHA-256
-hashes. Proposal and approval history are saved atomically in userData.
-Both existing Build controls use a version review. Main validates the
-exact approval, runtime/workspace policy and current draft before enqueue,
-preparation and engine launch, using the saved content for execution.
-Legacy plans can be imported and explicitly approved. A revoked approval
-invalidates its active controlled turn.
-
-Run `npm test` (92 tests) from `galaxy-code/`. Focused tests use
-`npm test -- tests/main/omniharness/proposalManager.test.ts` and
-`npm test -- tests/main/omniharness/proposalIntegration.test.ts`.
-The integration test requires local loopback access. The isolated
-Electron probe also verifies proposal UI and restart persistence.
-See [B3 implementation](PROPOSAL_VERSIONING_DESIGN.md) and [B3 tests](B3_TEST_REPORT.md).
+The intended collaboration loop is **Understand → Align → Execute → Verify → Remember**. The current work focuses on runtime capability reporting, Restricted ACP boundaries, and version-bound proposal approval. Persistent execution tasks, complete operation-level governance, broader event observation, project memory, and cross-runtime handoff remain future work; see [ROADMAP.md](ROADMAP.md).
 
 - [Product brief](PROJECT_BRIEF.md)
 - [Architecture](OMNIHARNESS_ARCHITECTURE.md)
 - [Technical decisions](TECHNICAL_DECISIONS.md)
-- [Roadmap](ROADMAP.md)
+- [Proposal versioning design](PROPOSAL_VERSIONING_DESIGN.md)
+
+## License
+
+Galaxy Code's application license and notices are retained in [`galaxy-code/LICENSE`](galaxy-code/LICENSE). Review upstream and bundled component licenses before redistributing a build. OmniHarness-specific licensing and attribution should be kept consistent with the project brief and applicable upstream obligations.
