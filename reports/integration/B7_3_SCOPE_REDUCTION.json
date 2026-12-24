@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0",
+  "title": "OmniHarness B7.3 首发范围缩减与交付加速",
+  "phase": "B7.3",
+  "decision_status": "adopted",
+  "implementation_authorized": false,
+  "baseline_commit": "b74f20d7757e8d6b5042e47fe415aaef68be6506",
+  "frozen_contract_commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c",
+  "changes": {
+    "removed": [
+      "删除 U04 的独立按任务类型结构化视图；必要信息合并到 U01 的 GFM 正文。",
+      "删除 I02 对 U04 的首发门禁，并移除 U08 对 U06 的调度依赖。",
+      "独立视觉生成引擎、自动架构图生成不进入首发任务表，不提前搭建生成或渲染基础设施。"
+    ],
+    "deferred": [
+      "U04 的任意非相邻版本比较（如 v1→v3）和独立技术细节视图，首发后单独评审。",
+      "C05/U06 的视觉 Artifact 版本绑定、Mermaid 渲染、自动架构图、HTML Artifact、交互式组件预览，首发后按需重新评审和排期。",
+      "U08 维持高级体验定位，首发后评审；更精细的历史校准和范围硬门禁另议。"
+    ],
+    "simplified": [
+      "C02/U01 用现有 SidePanel 与 Markdown 从同一冻结版本展示六项内容、四类纠错和精确的相邻版本差异。",
+      "C03/U03 使用已有状态、时间戳和刷新路径交付粗略 ETA；I01 将 ETA 纳入宿主联调。"
+    ]
+  },
+  "protected_delivery": [
+    "Intent Correction（C02/U01）",
+    "不可变 ProposalVersion、Approval Hash 与独立批准（C02/C03/U01/U02/I01）",
+    "Execution Governance 和 Execution Monitor（C03/U02/U03/I01）",
+    "Shared Project Memory MVP 与重新授权的 Runtime 交接（C07/C08/U09/C06/U07/I02）",
+    "Scope Deviation 事后核对（C09/U10/I02）",
+    "Native 和 OpenCode Restricted ACP 独立真实 Runtime 验收（R01/R02）"
+  ],
+  "schedule": {
+    "unit": "人日",
+    "horizonCalendarDays": 19,
+    "baseline": "相对 B7.1 的视觉工作包，按编码、联调和测试活动估算。以下为计划判断，尚无工时实测。",
+    "grossItems": [
+      {
+        "scope": "U04 独立任务类型预览、任意版本选择及回归",
+        "range": [
+          1,
+          1.5
+        ]
+      },
+      {
+        "scope": "C05 Artifact 版本绑定、回退及安全评审",
+        "range": [
+          0.75,
+          1.5
+        ]
+      },
+      {
+        "scope": "U06 视觉承载、渲染集成及 Electron 验收",
+        "range": [
+          1.25,
+          2.5
+        ]
+      }
+    ],
+    "grossRange": [
+      3,
+      5.5
+    ],
+    "etaCostRange": [
+      1,
+      1.5
+    ],
+    "netRange": [
+      1.5,
+      4.5
+    ],
+    "assumptions": "沿用已有 GFM、版本比较底层、任务时间戳、事件和 Monitor 刷新。净值按最小毛节省减最大 ETA 成本、最大毛节省减最小 ETA 成本计算。U08、从 I02 移除视觉依赖和未在原计划单列的功能均不重复计入。双 Agent 并行及 Runtime 授权会影响关键路径；人日不能直接换算成日历天。"
+  },
+  "eta": {
+    "currentEvidence": {
+      "task": "shared/execution.ts 的 ExecutionTask/TaskSummary/TaskDetail 已提供 Runtime、status、progress 与时间戳，TaskDetail 还带 executionGeneration；无剩余区间、可信度或估计来源。",
+      "contract": "shared/b7C01.ts 的 ProgressSnapshot 只有 status/startedAt/completedAt，冻结的任务投影无 ETA。",
+      "renderer": "ExecutionMonitorPane.tsx 在真实视图给 computeProgressView 传入空历史；viewModels.ts 的单点 ETA 依赖测量进度和同 Runtime 样本。沿用阶段、耗时和 Monitor 入口，生产估算归 Main。",
+      "main": "executionApi.ts 已从任务仓库投影任务状态与时间戳；已完成任务的本地记录可作为待验证的样本来源。"
+    },
+    "authority": "TypeScript Main 唯一计算和发布 ETA。Renderer 只格式化和显示，复用已有阶段及耗时展示。若必需，由 Agent A 发布独立、向后兼容、只读的可选 ETA 投影，经 Agent B 评审后消费。保持 C01、持久化 schema、批准与执行门禁。",
+    "minimumDisplay": [
+      "预计剩余时间区间（分钟级区间）",
+      "当前执行阶段",
+      "已执行时间",
+      "估计可信度（低/中/未知）",
+      "初始估计、动态更新或 unknown"
+    ],
+    "initial": "Main 可按可核对的复杂度、冻结方案步骤数、Runtime 类型与可比较的同项目同 Runtime 历史估算。无历史但有足够可信输入时标为「粗略估计 / 低可信度」；输入不足时显示 unknown。",
+    "dynamic": "沿用有界刷新。Main 在宿主确认阶段变化、已执行时间跨过粗粒度阈值或证据变化时更新，绑定当前 taskId 和代次。Agent 自报进度不作为估算证据。",
+    "unknown": "旧任务缺失数据、任务未启动/取消中/已终止、响应过期或证据不足时，剩余时间显示 unknown 或不适用。继续显示可核对的阶段和耗时。耗时使用 startedAt 到宿主时间或 completedAt。",
+    "exclusions": "首发范围为宽区间与来源标签。禁止 Agent 提供未经验证的精确 ETA、完成时间承诺、新遥测管线或预测训练。",
+    "acceptance": "在真实 Electron IPC 上验证无历史、可信输入不足、历史可用、阶段推进、乱序/旧代次、取消及终态。Fixture 验证样例区间和渲染；R02 记录真实 Runtime 上的可用性与 unknown 情形。"
+  },
+  "agent_impact": {
+    "agentA": "Codex 保持 Main/shared/preload 与核心验收所有权。C02 仍产出完整不可变 Markdown；C03 负责 Main ETA 与候选独立投影；C05 延期。M1/M2/S1、治理、范围核对和 R 轨照常执行。",
+    "agentB": "Antigravity 保持 Renderer 和产品验收所有权。U01 使用 SidePanel/PlanReview/Markdown.tsx 和 compareRefs；U03 在现有 Monitor 接收权威 ETA，先用明确标注的 fixture 验证；U04 高频视觉工作移除或延期，U06/U08 延期。"
+  },
+  "next_action": "等待用户批准后，由 Antigravity 签收同一 C01 v1.1 提交，再按既定边界启动 Batch 1。R 轨单独授权。"
+}

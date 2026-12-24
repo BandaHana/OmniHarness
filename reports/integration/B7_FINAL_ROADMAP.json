@@ -1,25 +1,26 @@
 {
   "schema_version": "1.0",
-  "title": "OmniHarness B7 最终开发路线图 · B7.1 产品价值修订",
+  "title": "OmniHarness B7 最终开发路线图 · B7.3 首发范围",
   "status": "review_required",
-  "keyDecision": "首批交付可感知的 Intent Alignment；批次 2 完成项目记忆、可审阅交接与范围核对。TS Main 与独立 Runtime 轨保持。",
+  "keyDecision": "首发以 Markdown 评阅与粗略 ETA 加速交付；保留治理、项目记忆、范围核对和两种 Runtime 真实验收。",
   "implementationAuthorized": false,
-  "baselineCommit": "3b6b5cff485bb5847dc3a1706e190e9d6f6c8b20",
+  "baselineCommit": "b74f20d7757e8d6b5042e47fe415aaef68be6506",
   "batches": [
     {
       "id": "1",
       "title": "Core Product Experience",
-      "exit": "C01 冻结。隔离 Electron 完成正式 Intent Preview、纠错完整 v2、独立批准 Build、Runtime 能力披露、实时 Monitor、Diff 和安全恢复。"
+      "exit": "隔离 Electron 完成文本优先 Intent Preview、纠错生成完整 v2、相邻版本精确比较、独立批准 Build、Runtime 能力披露、实时 Monitor（含粗略 ETA）、Diff 和安全恢复。"
     },
     {
       "id": "2",
       "title": "Cross-Runtime Intelligence & Verification",
-      "exit": "结构化方案预览、证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收。"
+      "exit": "证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收；Scope Deviation 展示事后核对。"
     },
     {
       "id": "3",
-      "title": "Advanced Experience",
-      "exit": "更复杂的技术与视觉 Artifact 通过版本绑定和既有安全渲染评审后交付；协作偏好与后台提示按进度安排。"
+      "title": "Advanced Experience（首发后）",
+      "exit": "首发后候选，单独批准排期。包含任意版本比较、视觉 Artifact 评审与协作偏好。",
+      "releaseScope": "post_launch"
     },
     {
       "id": "R",
@@ -28,11 +29,12 @@
     }
   ],
   "firstBatchDecisions": [
-    "C01 先冻结既有治理与意图评阅契约、确切字段/样例和所有权。记忆及范围的详细 DTO 在批次 2 各自冻结，C01 不为未来存储或观测实现等待。",
-    "首批 U01 采用既有 SidePanel/PlanReview/Markdown 做完整评阅。渲染目标、结果、主要步骤、预计文件/模块、假设和不确定性。需要视觉说明时提供冻结正文中的 GFM 表格、步骤清单、标题、文件路径和组件层级说明，不假设 Mermaid 渲染。旧版与缺项通过 Markdown 显示原文及明确未知。",
-    "纠正入口覆盖理解、目标、遗漏与预期结果。Native Plan 解释误解并提交完整新版本，Main 保留历史与旧批准、独立批准 v2。复杂度建议只影响引导。",
-    "首批保留批准、Runtime 能力、实时 Monitor、错误与恢复。真实 Native/ACP 在 R 轨按 Runtime 单独授权和记录。批次 2 交付类型化预览、最小项目记忆、跨 Runtime 交接和事后范围核对。",
-    "U01 首批复用 proposals.compare 提供相邻 v1→v2 差异，保留旧版和未知字段回退；简单任务无需复杂预览。"
+    "以 C01 v1.1 冻结契约推进。Antigravity 签收精确提交并获得用户实施批准后接线。M1/M2/S1 在批次 2 分别冻结。",
+    "U01 复用 SidePanel、PlanReview 和 Markdown.tsx。冻结正文覆盖通俗目标、预期最终结果、主要实施步骤、预计涉及文件和模块、技术假设、不确定性。Markdown 首发支持已有 GFM 表格、列表、标题和代码块；旧版显示原文并明确未知。",
+    "四类纠错入口覆盖理解错误、目标偏差、需求遗漏、预期结果修改。Native Plan 说明误解并生成完整 v2，Main 保留不可变版本及旧批准历史，v2 独立批准并绑定版本哈希。",
+    "U01 通过 C01 的 proposals.compareRefs 精确比较父版本 v1 与 v2。用户可以回看历史和差异，比较失败走既有错误语义。",
+    "C03/U03 为现有 Monitor 增加 Main 权威的粗略 ETA：预计剩余区间、当前阶段、已执行时间、估计可信度、unknown，以及初始估计与动态更新。ETA 只提供参考。",
+    "批次 2 保留 Shared Project Memory MVP、Scope Deviation 和重新授权的跨 Runtime 交接。R 轨继续分别授权并真实验收 Native 与 OpenCode。"
   ],
   "authority": [
     {
@@ -150,11 +152,10 @@
     },
     {
       "group": [
-        "B7-U04",
         "B7-C04",
         "B7-R01"
       ],
-      "rule": "完整审阅和证据接口在 I01 后可并行；R01 单独授权，可早于 I01。"
+      "rule": "证据接口在 I01 后推进；R01 单独授权，可早于 I01。"
     },
     {
       "group": [
@@ -216,7 +217,7 @@
         "B7-U07",
         "B7-I02"
       ],
-      "reason": "Antigravity 调度顺序。TaskDetail/adapter 有交集；U04 的方案面板要先于共改 SidePanel 的 U09 完成；交接和记忆共用目标选择。"
+      "reason": "Antigravity 调度顺序。TaskDetail/adapter 有交集；交接和记忆共用目标选择。"
     },
     {
       "chain": [
@@ -224,7 +225,7 @@
         "B7-C05",
         "B7-U06"
       ],
-      "reason": "高级 Artifact 不阻塞第二批交接，第三阶段单独安全核验。"
+      "reason": "首发后候选顺序，待单独产品及安全评审。"
     },
     {
       "chain": [
@@ -338,7 +339,7 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "正在做什么、批准是否仍有效和还能采取什么措施均有可信来源。",
-      "technicalScope": "复用 executionApi、TaskRepository 和 Registry。任务查询直接使用 taskId 与绑定，不调用可能捕获新草稿的 ProposalManager.review。提供可空项目/聊天/目标标签、当前能力及批准/运行绑定的历史快照摘要、脱敏原因与可用操作。保留现有分页和失败封套，首批配合有限轮询。",
+      "technicalScope": "复用 executionApi、TaskRepository 和 Registry。任务查询直接使用 taskId 与绑定，不调用可能捕获新草稿的 ProposalManager.review。提供可空项目/聊天/目标标签、当前能力及批准/运行绑定的历史快照摘要、脱敏原因与可用操作。保留现有分页和失败封套，首批配合有限轮询。 Main 负责粗略 ETA，只读使用现有时间戳、宿主事件和可比较的本地历史。若现有投影无法承载所需字段，先评审独立、可选的向后兼容投影，保持冻结 C01。",
       "affectedFiles": [
         "galaxy-code/src/main/agent/manager.ts",
         "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
@@ -352,11 +353,13 @@
         "B7-C02"
       ],
       "testingRequirements": [
-        "governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。"
+        "governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。",
+        "覆盖无历史、无可信输入、可比较历史、跨任务/代次、过期估计、取消与终态。"
       ],
       "acceptanceCriteria": [
         "查询不写方案/批准/快照，不改变代次。历史绑定、当前准入和当前选择的策略分开返回。",
-        "当前/历史摘要只披露最小字段。已批准但已消费、撤销、被取代、工作区或 Runtime 不匹配、已失联分别有明确返回。"
+        "当前/历史摘要只披露最小字段。已批准但已消费、撤销、被取代、工作区或 Runtime 不匹配、已失联分别有明确返回。",
+        "依据可信输入生成粗略区间，缺历史时标低可信度或在输入不足时返回 unknown；更新按 taskId/代次隔离。"
       ],
       "risks": [
         "已知 Restricted 静态模式可禁用，连接与配置未观察时保持未知。无批次内的策略改写。"
@@ -378,7 +381,8 @@
         "B7-C01"
       ],
       "testRequirements": [
-        "governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。"
+        "governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。",
+        "覆盖无历史、无可信输入、可比较历史、跨任务/代次、过期估计、取消与终态。"
       ],
       "integrationOwner": "Codex"
     },
@@ -390,7 +394,7 @@
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium-high",
       "productGoal": "用户在执行前能读懂完整意图，随时提出纠正并单独批准修订版。",
-      "technicalScope": "复用 SidePanel 面板、现有 PlanReview、Composer 和 Markdown.tsx。可读概览覆盖通俗目标、预期结果、主要步骤、预计文件/模块、技术假设与不确定性。复杂 UI 或流程在适用时显示冻结 Markdown 中的 GFM 表格、步骤清单、标题、文件路径和组件层级说明。通过理解错误、目标偏差、需求遗漏、结果修改进入纠错。旧版缺字段保留完整正文并显示未知。避免使用原始 <pre> 弹窗承载评阅。",
+      "technicalScope": "复用 SidePanel、PlanReview、Composer 和 Markdown.tsx，以冻结 Markdown 正式渲染六项内容。首发验证 GFM 表格、列表、标题和代码块。四类纠错为理解错误、目标偏差、需求遗漏、预期结果修改。旧版缺字段时保留完整正文并显示未知。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/components/Composer.tsx",
         "galaxy-code/src/renderer/src/components/PlanReview.tsx",
@@ -408,7 +412,8 @@
         "新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。",
         "至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。",
         "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。",
-        "首批通过 proposals.compare 查看旧版→相邻新版；简单任务不强制复杂预览；旧版字段缺失明确显示未知。"
+        "首批通过 proposals.compareRefs 查看旧版→相邻新版；简单任务不强制复杂预览；旧版字段缺失明确显示未知。",
+        "通过 C01 compareRefs 比较相邻 v1→v2，迟到响应失效。正式渲染范围为 GFM 表格、列表、标题和代码块。"
       ],
       "risks": [
         "使用冻结 DTO 编写界面及 fixture 可与 C02 并行，真实 IPC 验收在 C02 落地后。"
@@ -490,7 +495,7 @@
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium",
       "productGoal": "用户能分清两个项目的任务，及时看到进展、取消与事实来源。",
-      "technicalScope": "复用 executionStore/adapter 和现有查询；活跃态启动有界轮询，按 taskId/请求代数隔离、去重并衔接旧游标，空闲/卸载停止。显示真实阶段和耗时；修复 task.lifecycle 与 tool.Read 标签/折叠，呈现历史批准和当前状态、恢复卡与脱敏错误。在触及活动面板时仅修复阻碍读写的截断和标签。",
+      "technicalScope": "复用 executionStore/adapter 和现有查询；活跃态启动有界轮询，按 taskId/请求代数隔离、去重并衔接旧游标，空闲/卸载停止。显示真实阶段和耗时；修复 task.lifecycle 与 tool.Read 标签/折叠，呈现历史批准和当前状态、恢复卡与脱敏错误。在触及活动面板时仅修复阻碍读写的截断和标签。 复用 Monitor 展示 Main 返回的粗略区间、可信度、初始/动态标签或 unknown，保留阶段和已执行时间；真实视图由 Main 估算。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/execution/adapter.ts",
         "galaxy-code/src/renderer/src/execution/executionStore.ts",
@@ -506,11 +511,13 @@
         "B7-C01"
       ],
       "testingRequirements": [
-        "现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。"
+        "现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。",
+        "覆盖初始低可信度、动态区间、unknown 与旧版兼容。"
       ],
       "acceptanceCriteria": [
         "两项目任务身份稳定，running/cancelling 自动刷新；经终态最后重取后停止轮询。归并页面无重复和永久缺口。",
-        "Host、Agent 自报、工作区观察保留来源。旧快照缺失和历史批准不以当前绿色有效替代。"
+        "Host、Agent 自报、工作区观察保留来源。旧快照缺失和历史批准不以当前绿色有效替代。",
+        "展示初始估计和动态更新，旧格式、无历史、过期响应、取消及终态处理符合 ETA 边界。"
       ],
       "risks": [
         "U03 只在 Antigravity 同一分支内由一人修改 adapter 和 Monitor；与 U01 核心文件隔离，可与 C02/C03 并行使用 fixture。"
@@ -532,7 +539,8 @@
         "B7-C01"
       ],
       "testRequirements": [
-        "现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。"
+        "现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。",
+        "覆盖初始低可信度、动态区间、unknown 与旧版兼容。"
       ],
       "integrationOwner": "Codex"
     },
@@ -565,7 +573,8 @@
       "acceptanceCriteria": [
         "新用户从复杂目标→v1→纠错→完整 v2→明确批准→执行已批准内容→可见事件/Diff→安全恢复；记录撤销、错误及旧审批拒绝。",
         "验证无未经批准的项目实施写入，受治理批准/取消不可由 UI 绕过。记录真实模型待验状态。",
-        "Native 规划演示须在正式 SidePanel 内展示六项最低内容、适用静态预览与明确纠正入口。跨 Runtime 真实成功仍在 R 轨，不计入 fixture。"
+        "Native 规划演示须在正式 SidePanel 内展示六项最低内容、适用静态预览与明确纠正入口。跨 Runtime 真实成功仍在 R 轨，不计入 fixture。",
+        "由真实 Electron IPC 验证粗略 ETA 的初始、动态、unknown 与取消终态，证据按 fixture 和 live 区分。"
       ],
       "risks": [],
       "sourceGaps": [
@@ -594,13 +603,13 @@
     },
     {
       "taskId": "B7-U04",
-      "batch": "2",
-      "title": "任务相关结构化预览与任意版本比较",
+      "batch": "3",
+      "title": "任意版本比较与独立技术细节（延期）",
       "priority": "P1",
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium",
-      "productGoal": "长方案可审阅，多次修订可直接比对。",
-      "technicalScope": "复用既有 SidePanel、Markdown 和 proposals.compare。UI 需求给出布局和组件说明，流程给出步骤/关系示意，重构给出预计文件变化。以 Main 的冻结版本为输入，通俗概览与可展开技术细节均同源。无需动态 Artifact 即可验收。",
+      "productGoal": "首发后可按需审阅独立技术细节及比较非相邻版本。",
+      "technicalScope": "首发后评审长方案的独立技术细节视图和任意版本选择（例如 v1→v3）。拟复用 proposals.compareRefs 与冻结 Markdown。按任务类型定制独立预览的工作已删除。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/components/PlanReview.tsx",
         "galaxy-code/src/renderer/src/components/SidePanel.tsx",
@@ -611,11 +620,10 @@
         "B7-I01"
       ],
       "testingRequirements": [
-        "组件测试与隔离 Electron 长方案、v1/v3、窄栏及无结构旧数据。"
+        "隔离 Electron 验证长方案、v1/v3、窄栏与旧数据。"
       ],
       "acceptanceCriteria": [
-        "UI、流程和重构分别显示同一冻结版本中的合适结构，信息不足时仍显示完整正文。",
-        "可比较 v1 与 v3；技术层、结构化预览和批准按钮指向同一版本。预览是计划表达，使用既有只读渲染。"
+        "非相邻版本可独立选择，Main 校验两端完整引用。技术细节与冻结版本一致，旧版缺项标为未知。"
       ],
       "risks": [],
       "sourceGaps": [
@@ -623,7 +631,7 @@
         "GAP-13"
       ],
       "status": "proposed",
-      "objective": "长方案可审阅，多次修订可直接比对。",
+      "objective": "首发后可按需审阅独立技术细节及比较非相邻版本。",
       "owner": "Antigravity",
       "worktree": "worktrees/agent-b-b7-product",
       "branch": "agent-b-b7-product",
@@ -631,9 +639,10 @@
         "B7-C01"
       ],
       "testRequirements": [
-        "组件测试与隔离 Electron 长方案、v1/v3、窄栏及无结构旧数据。"
+        "隔离 Electron 验证长方案、v1/v3、窄栏与旧数据。"
       ],
-      "integrationOwner": "Codex"
+      "integrationOwner": "Codex",
+      "releaseScope": "post_launch"
     },
     {
       "taskId": "B7-C04",
@@ -1099,8 +1108,7 @@
         "B7-C09",
         "B7-U09",
         "B7-U10",
-        "B7-U07",
-        "B7-U04"
+        "B7-U07"
       ],
       "testingRequirements": [
         "正常 macOS 执行 npm test、typecheck、build；专项覆盖 restart、project move、conflict、missing evidence、permission denial、old approval 与 no Context 不越权。"
@@ -1134,7 +1142,7 @@
     {
       "taskId": "B7-C05",
       "batch": "3",
-      "title": "视觉预览版本绑定与适用规则",
+      "title": "视觉预览版本绑定与适用规则（延期）",
       "priority": "P1",
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
@@ -1147,7 +1155,6 @@
         "galaxy-code/src/shared/proposals.ts"
       ],
       "dependencies": [
-        "B7-U04",
         "B7-I02"
       ],
       "testingRequirements": [
@@ -1175,12 +1182,13 @@
       "testRequirements": [
         "哈希/引用变更、旧版预览、安全拒绝、无预览回退、四类任务适配测试。"
       ],
-      "integrationOwner": "Codex"
+      "integrationOwner": "Codex",
+      "releaseScope": "post_launch"
     },
     {
       "taskId": "B7-U06",
       "batch": "3",
-      "title": "可选的技术与视觉说明",
+      "title": "可选的技术与视觉说明（延期）",
       "priority": "P1",
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium",
@@ -1193,8 +1201,7 @@
         "galaxy-code/src/renderer/src/components/VisualView.tsx"
       ],
       "dependencies": [
-        "B7-C05",
-        "B7-U04"
+        "B7-C05"
       ],
       "testingRequirements": [
         "隔离 Electron 检查预览版本切换、无样本回退、简单任务不强塞预览与技术详情。"
@@ -1219,12 +1226,13 @@
       "testRequirements": [
         "隔离 Electron 检查预览版本切换、无样本回退、简单任务不强塞预览与技术详情。"
       ],
-      "integrationOwner": "Codex"
+      "integrationOwner": "Codex",
+      "releaseScope": "post_launch"
     },
     {
       "taskId": "B7-U08",
       "batch": "3",
-      "title": "协作偏好和后台轻量提示",
+      "title": "协作偏好和后台轻量提示（首发后）",
       "priority": "P2",
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "low",
@@ -1238,7 +1246,6 @@
       ],
       "dependencies": [
         "B7-U05",
-        "B7-U06",
         "B7-U07",
         "B7-I02"
       ],
@@ -1246,10 +1253,10 @@
         "设置默认和兼容性、状态切换、两个项目共享身份、关闭 Monitor 的显示。"
       ],
       "acceptanceCriteria": [
-        "提示跟同一数据源一致；无 ETA 数据采集，协作设置不改变批准策略。"
+        "提示跟现有状态数据一致，协作设置保持既有批准策略。"
       ],
       "risks": [
-        "依赖 U06/U07 属同一 Agent 的批次文件调度，可经所有者审阅调整。"
+        "首发后由所有者安排，复用 U05/U07 的状态和导航。"
       ],
       "sourceGaps": [
         "GAP-16",
@@ -1266,7 +1273,8 @@
       "testRequirements": [
         "设置默认和兼容性、状态切换、两个项目共享身份、关闭 Monitor 的显示。"
       ],
-      "integrationOwner": "Codex"
+      "integrationOwner": "Codex",
+      "releaseScope": "post_launch"
     },
     {
       "taskId": "B7-R01",
@@ -1329,7 +1337,8 @@
       ],
       "acceptanceCriteria": [
         "Native 与 OpenCode 分别给出用量、事件与 Host/Runtime 边界；只将匹配实测路径标 live-tested。",
-        "若一条 Runtime 路径被阻塞，记录尚未验收，另一条可独立验收。"
+        "若一条 Runtime 路径被阻塞，记录尚未验收，另一条可独立验收。",
+        "有条件时记录真实运行中的阶段、耗时和粗略 ETA；证据不足时验证 unknown。"
       ],
       "risks": [
         "所列文件仅备查。终止、工作树外行为和硬费用上限不能从宿主通过推断。"
@@ -1351,13 +1360,13 @@
   ],
   "deferred": [
     {
-      "taskId": "AFTER-B7-ETA",
+      "taskId": "AFTER-B7-ETA-CALIBRATION",
       "sourceGaps": [
         "GAP-19"
       ],
       "assignedAgent": "Codex",
       "status": "deferred",
-      "reason": "继续只显示已核对的阶段和耗时。ETA 及高级历史检索等低优先级增强各自等待授权和证据，不占三个产品能力的交付。"
+      "reason": "更精细的历史校准需要足够样本；首发交付粗略 ETA。"
     },
     {
       "taskId": "AFTER-B7-ENFORCEMENT",
@@ -1367,6 +1376,30 @@
       "assignedAgent": "Codex",
       "status": "deferred",
       "reason": "强制文件范围门禁需要独立安全设计。B7-C09/U10 只做事后核对。"
+    },
+    {
+      "taskId": "B7-U04",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-C05",
+      "assignedAgent": "Codex",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-U06",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-U08",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
     }
   ],
   "risks": [
@@ -1383,12 +1416,12 @@
     "用户批准第一批与独立工作树；Antigravity 签收 C01 精确提交后再接线。C02/C03 尚未实现预定 route，M1/M2/S1 仍待冻结。",
     "Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。",
     "范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。",
-    "Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。"
+    "首发后评审外部 Artifact 的批准绑定与安全渲染。Python 迁移与硬范围拦截另议。"
   ],
   "revision": {
-    "id": "B7.1",
-    "baselineCommit": "3b6b5cff485bb5847dc3a1706e190e9d6f6c8b20",
-    "priorRoadmapCommit": "ac2324491e6f8396fd217213767a75692f24d16a",
+    "id": "B7.3",
+    "baselineCommit": "b74f20d7757e8d6b5042e47fe415aaef68be6506",
+    "priorRoadmapCommit": "ed4f2e3fd95571a2c27539aa66d7d50302734626",
     "scope": "planning_only",
     "productLifecycle": [
       "Understand",
@@ -1400,13 +1433,13 @@
   },
   "deferredItems": [
     {
-      "taskId": "AFTER-B7-ETA",
+      "taskId": "AFTER-B7-ETA-CALIBRATION",
       "sourceGaps": [
         "GAP-19"
       ],
       "assignedAgent": "Codex",
       "status": "deferred",
-      "reason": "继续只显示已核对的阶段和耗时。ETA 及高级历史检索等低优先级增强各自等待授权和证据，不占三个产品能力的交付。"
+      "reason": "更精细的历史校准需要足够样本；首发交付粗略 ETA。"
     },
     {
       "taskId": "AFTER-B7-ENFORCEMENT",
@@ -1416,13 +1449,37 @@
       "assignedAgent": "Codex",
       "status": "deferred",
       "reason": "强制文件范围门禁需要独立安全设计。B7-C09/U10 只做事后核对。"
+    },
+    {
+      "taskId": "B7-U04",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-C05",
+      "assignedAgent": "Codex",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-U06",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
+    },
+    {
+      "taskId": "B7-U08",
+      "assignedAgent": "Antigravity",
+      "status": "deferred",
+      "reason": "首发后单独评审和排期。"
     }
   ],
   "unresolvedQuestions": [
     "用户批准第一批与独立工作树；Antigravity 签收 C01 精确提交后再接线。C02/C03 尚未实现预定 route，M1/M2/S1 仍待冻结。",
     "Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。",
     "范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。",
-    "Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。"
+    "首发后评审外部 Artifact 的批准绑定与安全渲染。Python 迁移与硬范围拦截另议。"
   ],
   "securityConstraints": [
     {
@@ -1466,10 +1523,7 @@
       "tasks": [
         "B7-C02",
         "B7-U01",
-        "B7-I01",
-        "B7-U04",
-        "B7-C05",
-        "B7-U06"
+        "B7-I01"
       ],
       "dependsOn": [
         "B7-C01"
@@ -1506,12 +1560,25 @@
         "B7-C04",
         "S1"
       ]
+    },
+    {
+      "id": "B7.3-ETA",
+      "title": "粗略 ETA",
+      "batch": "1",
+      "tasks": [
+        "B7-C03",
+        "B7-U03",
+        "B7-I01"
+      ],
+      "dependsOn": [
+        "B7-C01"
+      ]
     }
   ],
   "acceptanceCriteria": {
-    "1": "C01 冻结。隔离 Electron 完成正式 Intent Preview、纠错完整 v2、独立批准 Build、Runtime 能力披露、实时 Monitor、Diff 和安全恢复。",
-    "2": "结构化方案预览、证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收。",
-    "3": "更复杂的技术与视觉 Artifact 通过版本绑定和既有安全渲染评审后交付；协作偏好与后台提示按进度安排。",
+    "1": "隔离 Electron 完成文本优先 Intent Preview、纠错生成完整 v2、相邻版本精确比较、独立批准 Build、Runtime 能力披露、实时 Monitor（含粗略 ETA）、Diff 和安全恢复。",
+    "2": "证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收；Scope Deviation 展示事后核对。",
+    "3": "首发后候选，单独批准排期。包含任意版本比较、视觉 Artifact 评审与协作偏好。",
     "R": "Native 和 OpenCode 分别授权、实测、记录版本、配置、用量和未验证路径。Fixture 不计入 Live。"
   },
   "ownership": [
@@ -1553,10 +1620,14 @@
         "minimum": [
           "通俗目标",
           "预期最终结果",
-          "主要步骤",
-          "预计文件或模块",
-          "重要技术假设和不确定性",
-          "必要时用 GFM 表格、步骤清单、标题、文件路径或组件层级说明；无 Mermaid 渲染"
+          "主要实施步骤",
+          "预计涉及文件和模块",
+          "技术假设",
+          "不确定性",
+          "四类纠错",
+          "不可变 ProposalVersion",
+          "v1→v2 精确差异",
+          "GFM 表格、列表、标题和代码块正式渲染"
         ],
         "workflow": [
           "提示需要 Native Plan",
@@ -1570,41 +1641,7 @@
           "新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。",
           "至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。",
           "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。",
-          "复用 proposals.compare 查看 v1→v2；旧版缺项显示未知，简单任务不强制复杂预览。"
-        ]
-      },
-      {
-        "stage": 2,
-        "batch": "2",
-        "tasks": [
-          "B7-U04"
-        ],
-        "title": "任务相关结构化预览",
-        "minimum": [
-          "现有 Diff 任意版本比较",
-          "可展开技术细节",
-          "按任务类型选择路径清单、步骤/流程或 UI 结构示意"
-        ],
-        "acceptanceCriteria": [
-          "UI、流程和重构分别显示同一冻结版本中的合适结构，信息不足时仍显示完整正文。",
-          "可比较 v1 与 v3；技术层、结构化预览和批准按钮指向同一版本。预览是计划表达，使用既有只读渲染。"
-        ]
-      },
-      {
-        "stage": 3,
-        "batch": "3",
-        "tasks": [
-          "B7-C05",
-          "B7-U06"
-        ],
-        "title": "高级视觉 Artifact 与交互预览",
-        "minimum": [
-          "基于明确版本、项目、内容哈希的可选 Artifact",
-          "批准范围、示意与实际实现可区分"
-        ],
-        "acceptanceCriteria": [
-          "检查工作区与 artifact 归属，哈希/版本失配或安全渲染不可用时回退到静态方案。",
-          "通过现有受约束 VisualView/Markdown 验证至少一种安全交互示意，无网络、脚本或高权限能力的扩张；最终依现有渲染能力和单独安全评审核验。"
+          "复用 proposals.compareRefs 查看 v1→v2；旧版缺项显示未知，简单任务不强制复杂预览。"
         ]
       }
     ],
@@ -1805,6 +1842,27 @@
         "Uncertain": "暂时无法判断",
         "Unchanged": "未观察到变化"
       }
+    },
+    "eta": {
+      "currentEvidence": {
+        "task": "shared/execution.ts 的 ExecutionTask/TaskSummary/TaskDetail 已提供 Runtime、status、progress 与时间戳，TaskDetail 还带 executionGeneration；无剩余区间、可信度或估计来源。",
+        "contract": "shared/b7C01.ts 的 ProgressSnapshot 只有 status/startedAt/completedAt，冻结的任务投影无 ETA。",
+        "renderer": "ExecutionMonitorPane.tsx 在真实视图给 computeProgressView 传入空历史；viewModels.ts 的单点 ETA 依赖测量进度和同 Runtime 样本。沿用阶段、耗时和 Monitor 入口，生产估算归 Main。",
+        "main": "executionApi.ts 已从任务仓库投影任务状态与时间戳；已完成任务的本地记录可作为待验证的样本来源。"
+      },
+      "authority": "TypeScript Main 唯一计算和发布 ETA。Renderer 只格式化和显示，复用已有阶段及耗时展示。若必需，由 Agent A 发布独立、向后兼容、只读的可选 ETA 投影，经 Agent B 评审后消费。保持 C01、持久化 schema、批准与执行门禁。",
+      "minimumDisplay": [
+        "预计剩余时间区间（分钟级区间）",
+        "当前执行阶段",
+        "已执行时间",
+        "估计可信度（低/中/未知）",
+        "初始估计、动态更新或 unknown"
+      ],
+      "initial": "Main 可按可核对的复杂度、冻结方案步骤数、Runtime 类型与可比较的同项目同 Runtime 历史估算。无历史但有足够可信输入时标为「粗略估计 / 低可信度」；输入不足时显示 unknown。",
+      "dynamic": "沿用有界刷新。Main 在宿主确认阶段变化、已执行时间跨过粗粒度阈值或证据变化时更新，绑定当前 taskId 和代次。Agent 自报进度不作为估算证据。",
+      "unknown": "旧任务缺失数据、任务未启动/取消中/已终止、响应过期或证据不足时，剩余时间显示 unknown 或不适用。继续显示可核对的阶段和耗时。耗时使用 startedAt 到宿主时间或 completedAt。",
+      "exclusions": "首发范围为宽区间与来源标签。禁止 Agent 提供未经验证的精确 ETA、完成时间承诺、新遥测管线或预测训练。",
+      "acceptance": "在真实 Electron IPC 上验证无历史、可信输入不足、历史可用、阶段推进、乱序/旧代次、取消及终态。Fixture 验证样例区间和渲染；R02 记录真实 Runtime 上的可用性与 unknown 情形。"
     }
   },
   "fieldAliases": {
@@ -2041,8 +2099,7 @@
         "B7-C09",
         "B7-U09",
         "B7-U10",
-        "B7-U07",
-        "B7-U04"
+        "B7-U07"
       ],
       "contract": [
         "B7-C01",
@@ -2054,7 +2111,6 @@
     },
     "B7-C05": {
       "implementation": [
-        "B7-U04",
         "B7-I02"
       ],
       "contract": [
@@ -2064,8 +2120,7 @@
     },
     "B7-U06": {
       "implementation": [
-        "B7-C05",
-        "B7-U04"
+        "B7-C05"
       ],
       "contract": [
         "B7-C01"
@@ -2075,7 +2130,6 @@
     "B7-U08": {
       "implementation": [
         "B7-U05",
-        "B7-U06",
         "B7-U07",
         "B7-I02"
       ],
@@ -2129,7 +2183,6 @@
       "B7-U02",
       "B7-U03",
       "B7-I01",
-      "B7-U04",
       "B7-C04",
       "B7-U05",
       "B7-C05",
@@ -2146,6 +2199,10 @@
       "B7-U07": [
         "3",
         "2"
+      ],
+      "B7-U04": [
+        "2",
+        "3"
       ]
     },
     "newTaskIds": [
@@ -2157,7 +2214,7 @@
       "B7-I02"
     ],
     "unchangedFoundations": [
-      "三批产品轨及 R 验收轨",
+      "批次 1、2 与 R 为首发，批次 3 保留为首发后候选",
       "C01 先行和分阶段后续契约",
       "原 Batch 1 七个任务 ID",
       "TypeScript Main、Electron IPC、原 Adapter、安全与冻结版本审批",
@@ -2165,7 +2222,7 @@
     ]
   },
   "c01ContractFreeze": {
-    "revision": "B7.2",
+    "revision": "B7.2.1",
     "contractId": "B7-C01",
     "status": "frozen_pending_agent_ack_and_implementation_approval",
     "worktree": "worktrees/agent-a-b7-c01-contract",
@@ -2179,12 +2236,88 @@
     "futureRoutes": [
       "proposals.getPreview",
       "proposals.getReviewState",
-      "proposals.revise"
+      "proposals.revise",
+      "proposals.compareRefs"
     ],
     "batch2ContractsNotYetFrozen": [
       "M1",
       "M2",
       "S1"
-    ]
+    ],
+    "commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c"
+  },
+  "scopeReduction": {
+    "decision": "adopted",
+    "implementationAuthorized": false,
+    "detail": "reports/integration/B7_3_SCOPE_REDUCTION.json",
+    "changes": {
+      "removed": [
+        "删除 U04 的独立按任务类型结构化视图；必要信息合并到 U01 的 GFM 正文。",
+        "删除 I02 对 U04 的首发门禁，并移除 U08 对 U06 的调度依赖。",
+        "独立视觉生成引擎、自动架构图生成不进入首发任务表，不提前搭建生成或渲染基础设施。"
+      ],
+      "deferred": [
+        "U04 的任意非相邻版本比较（如 v1→v3）和独立技术细节视图，首发后单独评审。",
+        "C05/U06 的视觉 Artifact 版本绑定、Mermaid 渲染、自动架构图、HTML Artifact、交互式组件预览，首发后按需重新评审和排期。",
+        "U08 维持高级体验定位，首发后评审；更精细的历史校准和范围硬门禁另议。"
+      ],
+      "simplified": [
+        "C02/U01 用现有 SidePanel 与 Markdown 从同一冻结版本展示六项内容、四类纠错和精确的相邻版本差异。",
+        "C03/U03 使用已有状态、时间戳和刷新路径交付粗略 ETA；I01 将 ETA 纳入宿主联调。"
+      ]
+    },
+    "schedule": {
+      "unit": "人日",
+      "horizonCalendarDays": 19,
+      "baseline": "相对 B7.1 的视觉工作包，按编码、联调和测试活动估算。以下为计划判断，尚无工时实测。",
+      "grossItems": [
+        {
+          "scope": "U04 独立任务类型预览、任意版本选择及回归",
+          "range": [
+            1,
+            1.5
+          ]
+        },
+        {
+          "scope": "C05 Artifact 版本绑定、回退及安全评审",
+          "range": [
+            0.75,
+            1.5
+          ]
+        },
+        {
+          "scope": "U06 视觉承载、渲染集成及 Electron 验收",
+          "range": [
+            1.25,
+            2.5
+          ]
+        }
+      ],
+      "grossRange": [
+        3,
+        5.5
+      ],
+      "etaCostRange": [
+        1,
+        1.5
+      ],
+      "netRange": [
+        1.5,
+        4.5
+      ],
+      "assumptions": "沿用已有 GFM、版本比较底层、任务时间戳、事件和 Monitor 刷新。净值按最小毛节省减最大 ETA 成本、最大毛节省减最小 ETA 成本计算。U08、从 I02 移除视觉依赖和未在原计划单列的功能均不重复计入。双 Agent 并行及 Runtime 授权会影响关键路径；人日不能直接换算成日历天。"
+    },
+    "protected": [
+      "Intent Correction（C02/U01）",
+      "不可变 ProposalVersion、Approval Hash 与独立批准（C02/C03/U01/U02/I01）",
+      "Execution Governance 和 Execution Monitor（C03/U02/U03/I01）",
+      "Shared Project Memory MVP 与重新授权的 Runtime 交接（C07/C08/U09/C06/U07/I02）",
+      "Scope Deviation 事后核对（C09/U10/I02）",
+      "Native 和 OpenCode Restricted ACP 独立真实 Runtime 验收（R01/R02）"
+    ],
+    "agentImpact": {
+      "agentA": "Codex 保持 Main/shared/preload 与核心验收所有权。C02 仍产出完整不可变 Markdown；C03 负责 Main ETA 与候选独立投影；C05 延期。M1/M2/S1、治理、范围核对和 R 轨照常执行。",
+      "agentB": "Antigravity 保持 Renderer 和产品验收所有权。U01 使用 SidePanel/PlanReview/Markdown.tsx 和 compareRefs；U03 在现有 Monitor 接收权威 ETA，先用明确标注的 fixture 验证；U04 高频视觉工作移除或延期，U06/U08 延期。"
+    }
   }
 }

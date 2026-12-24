@@ -1,22 +1,24 @@
-# OmniHarness B7 最终开发路线图 · B7.1
+# OmniHarness B7 最终开发路线图 · B7.3
 
-**C01 契约已冻结，生产实施待批准。** [共享数据契约](../contracts/B7_C01_CONTRACT.md) · [IPC 状态](../contracts/B7_C01_IPC_REFERENCE.md) · [Agent 边界](../contracts/B7_C01_AGENT_BOUNDARIES.md)。 产品目标是 Understand → Align → Execute → Verify → Remember。各能力共同支撑从提出需求、修订批准、核对结果到跨对话复用项目事实的用户流程。
+**B7.3 首发范围已决定，实施待批准。** C01 v1.1 已冻结，等待 Antigravity 签收精确提交。 [范围决策](B7_3_SCOPE_REDUCTION.md)。 [共享数据契约](../contracts/B7_C01_CONTRACT.md) · [IPC 状态](../contracts/B7_C01_IPC_REFERENCE.md) · [Agent 边界](../contracts/B7_C01_AGENT_BOUNDARIES.md)。 产品目标是 Understand → Align → Execute → Verify → Remember。各能力共同支撑从提出需求、修订批准、核对结果到跨对话复用项目事实的用户流程。
 
 ## 批次与交付门槛
 
 | 批次 | 产品目标 | 退出条件 |
 | --- | --- | --- |
-| 1 | Core Product Experience | C01 冻结。隔离 Electron 完成正式 Intent Preview、纠错完整 v2、独立批准 Build、Runtime 能力披露、实时 Monitor、Diff 和安全恢复。 |
-| 2 | Cross-Runtime Intelligence & Verification | 结构化方案预览、证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收。 |
-| 3 | Advanced Experience | 更复杂的技术与视觉 Artifact 通过版本绑定和既有安全渲染评审后交付；协作偏好与后台提示按进度安排。 |
+| 1 | Core Product Experience | 隔离 Electron 完成文本优先 Intent Preview、纠错生成完整 v2、相邻版本精确比较、独立批准 Build、Runtime 能力披露、实时 Monitor（含粗略 ETA）、Diff 和安全恢复。 |
+| 2 | Cross-Runtime Intelligence & Verification | 证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收；Scope Deviation 展示事后核对。 |
+| 3 | Advanced Experience（首发后） | 首发后候选，单独批准排期。包含任意版本比较、视觉 Artifact 评审与协作偏好。 |
 | R | 独立 Runtime 验收 | Native 和 OpenCode 分别授权、实测、记录版本、配置、用量和未验证路径。Fixture 不计入 Live。 |
 
 ### 第一批推进方式
 
-- C01 先冻结既有治理与意图评阅契约、确切字段/样例和所有权。记忆及范围的详细 DTO 在批次 2 各自冻结，C01 不为未来存储或观测实现等待。
-- 首批 U01 采用既有 SidePanel/PlanReview/Markdown 做完整评阅。渲染目标、结果、主要步骤、预计文件/模块、假设和不确定性。需要视觉说明时提供冻结正文中的 GFM 表格、步骤清单、标题、文件路径或组件层级说明（当前 Markdown 无 Mermaid 渲染）。旧版与缺项通过 Markdown 显示原文及明确未知。
-- 纠正入口覆盖理解、目标、遗漏与预期结果。Native Plan 解释误解并提交完整新版本，Main 保留历史与旧批准、独立批准 v2。复杂度建议只影响引导。
-- 首批保留批准、Runtime 能力、实时 Monitor、错误与恢复。真实 Native/ACP 在 R 轨按 Runtime 单独授权和记录。批次 2 交付类型化预览、最小项目记忆、跨 Runtime 交接和事后范围核对。
+- 以 C01 v1.1 冻结契约推进。Antigravity 签收精确提交并获得用户实施批准后接线。M1/M2/S1 在批次 2 分别冻结。
+- U01 复用 SidePanel、PlanReview 和 Markdown.tsx。冻结正文覆盖通俗目标、预期最终结果、主要实施步骤、预计涉及文件和模块、技术假设、不确定性。Markdown 首发支持已有 GFM 表格、列表、标题和代码块；旧版显示原文并明确未知。
+- 四类纠错入口覆盖理解错误、目标偏差、需求遗漏、预期结果修改。Native Plan 说明误解并生成完整 v2，Main 保留不可变版本及旧批准历史，v2 独立批准并绑定版本哈希。
+- U01 通过 C01 的 proposals.compareRefs 精确比较父版本 v1 与 v2。用户可以回看历史和差异，比较失败走既有错误语义。
+- C03/U03 为现有 Monitor 增加 Main 权威的粗略 ETA：预计剩余区间、当前阶段、已执行时间、估计可信度、unknown，以及初始估计与动态更新。ETA 只提供参考。
+- 批次 2 保留 Shared Project Memory MVP、Scope Deviation 和重新授权的跨 Runtime 交接。R 轨继续分别授权并真实验收 Native 与 OpenCode。
 
 Monaco、文件树、Terminal、Git、基础 Agent 执行沿用 Galaxy Code。现有 B6.1 宿主测试是历史基线，不能作为本修订生产验收或真实 Runtime 证明。
 
@@ -53,7 +55,7 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 
 - `B7-C02`, `B7-U01`, `B7-U03`。C01 后，规划/Monitor UI 消费契约与 fixture，Codex 实现 Main。U01 与 U03 文件区分；同一个 Antigravity 分支交错推进。
 - `B7-C03`, `B7-U02`, `B7-U03`。保留原先的实现顺序和真实 IPC 验收要求。
-- `B7-U04`, `B7-C04`, `B7-R01`。完整审阅和证据接口在 I01 后可并行；R01 单独授权，可早于 I01。
+- `B7-C04`, `B7-R01`。证据接口在 I01 后推进；R01 单独授权，可早于 I01。
 - `B7-C09`, `B7-U10`。S1 冻结且 U05 完成后，Antigravity 用 fixture 开始，Main 不由 Renderer 改动。
 - `B7-C07`, `B7-C08`, `B7-U09`。M1/M2 分别冻结后 UI 分段消费。C07 和 C08 由 Codex 串行。同一 Antigravity 分支上的 TaskDetail/adapter 变更与 U10、U07 串行。
 - `B7-C06`, `B7-U09`。交接 Main 在 M2 后上手，UI 的记忆界面可同步验证；U07 统一消费。
@@ -61,10 +63,10 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 必须串行的路径
 
 - B7-C01 → B7-C02 → B7-C03 → B7-I01。原核心契约、纠错与任务状态序列。
-- B7-C01 → B7-U01 → B7-U02 → B7-I01。原共用 Renderer 文件单线开发。
+- B7-C01 → B7-U01 → B7-U02 → B7-I01。原共用 Renderer 文件单线开发。I01 同时验收 U03 与 C03 的 ETA 联调。
 - B7-C04 → B7-C09 → B7-C07 → B7-C08 → B7-C06。Codex 调度顺序。共同使用 Main IPC/manager/preload；范围与记忆本身没有彼此业务依赖，先冻结并完成范围 Core，再进入同文件的记忆与交接。
-- B7-U05 → B7-U10 → B7-U09 → B7-U07 → B7-I02。Antigravity 调度顺序。TaskDetail/adapter 有交集；U04 的方案面板要先于共改 SidePanel 的 U09 完成；交接和记忆共用目标选择。
-- B7-I02 → B7-C05 → B7-U06。高级 Artifact 不阻塞第二批交接，第三阶段单独安全核验。
+- B7-U05 → B7-U10 → B7-U09 → B7-U07 → B7-I02。Antigravity 调度顺序。TaskDetail/adapter 有交集；交接和记忆共用目标选择。
+- B7-I02 → B7-C05 → B7-U06。首发后候选顺序，待单独产品及安全评审。
 - B7-R01 → B7-R02。R02 另需 I01。Native 和 OpenCode 分别授权，不虚报已实测。
 
 ### 独立验收
@@ -84,7 +86,6 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 | `B7-U02` · 治理快捷入口与 Restricted 选择 | Antigravity | `B7-C01`, `B7-U01` | `B7-C01` |
 | `B7-U03` · 实时 Monitor 与可读证据 | Antigravity | `B7-C01` | `B7-C01` |
 | `B7-I01` · 整合首批并验收宿主闭环 | Codex | `B7-C02`, `B7-C03`, `B7-U01`, `B7-U02`, `B7-U03` | `B7-C01` |
-| `B7-U04` · 任务相关结构化预览与任意版本比较 | Antigravity | `B7-I01` | `B7-C01` |
 | `B7-C04` · 证据关联与历史任务检索接口 | Codex | `B7-I01` | `B7-C01` |
 | `B7-U05` · 跨视图证据与历史产品体验 | Antigravity | `B7-I01`, `B7-C04` | `B7-C01` |
 | `B7-C09` · 批准范围与宿主实际变化比对 | Codex | `B7-C04`, `B7-C02` | `B7-C01` |
@@ -94,10 +95,11 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 | `B7-U09` · 项目记忆检索、纠正与注入明细 | Antigravity | `B7-C01`, `B7-I01` | `B7-C01`, `M1`, `M2` |
 | `B7-C06` · 冻结交接简报与新授权 | Codex | `B7-C04`, `B7-I01`, `B7-C08` | `B7-C01`, `M1`, `M2` |
 | `B7-U07` · 用户确认跨 Runtime 交接 | Antigravity | `B7-C06`, `B7-U05`, `B7-U10`, `B7-U09` | `B7-C01`, `M1`, `M2` |
-| `B7-I02` · 跨 Runtime 记忆与核对联合验收 | Codex | `B7-C06`, `B7-C07`, `B7-C08`, `B7-C09`, `B7-U09`, `B7-U10`, `B7-U07`, `B7-U04` | `B7-C01`, `M1`, `M2`, `S1` |
-| `B7-C05` · 视觉预览版本绑定与适用规则 | Codex | `B7-U04`, `B7-I02` | `B7-C01` |
-| `B7-U06` · 可选的技术与视觉说明 | Antigravity | `B7-C05`, `B7-U04` | `B7-C01` |
-| `B7-U08` · 协作偏好和后台轻量提示 | Antigravity | `B7-U05`, `B7-U06`, `B7-U07`, `B7-I02` | `B7-C01` |
+| `B7-I02` · 跨 Runtime 记忆与核对联合验收 | Codex | `B7-C06`, `B7-C07`, `B7-C08`, `B7-C09`, `B7-U09`, `B7-U10`, `B7-U07` | `B7-C01`, `M1`, `M2`, `S1` |
+| `B7-U04` · 任意版本比较与独立技术细节（延期） | Antigravity | `B7-I01` | `B7-C01` |
+| `B7-C05` · 视觉预览版本绑定与适用规则（延期） | Codex | `B7-I02` | `B7-C01` |
+| `B7-U06` · 可选的技术与视觉说明（延期） | Antigravity | `B7-C05` | `B7-C01` |
+| `B7-U08` · 协作偏好和后台轻量提示（首发后） | Antigravity | `B7-U05`, `B7-U07`, `B7-I02` | `B7-C01` |
 | `B7-R01` · 真实 Runtime 环境准备 | Codex | 无 | 无 |
 | `B7-R02` · 两种 Runtime 分开真实验收 | Codex | `B7-R01`, `B7-I01` | `B7-C01` |
 
@@ -133,12 +135,12 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 **P0 · Codex · 复杂度 medium**
 
 - **目标** 正在做什么、批准是否仍有效和还能采取什么措施均有可信来源。
-- **实施** 复用 executionApi、TaskRepository 和 Registry。任务查询直接使用 taskId 与绑定，不调用可能捕获新草稿的 ProposalManager.review。提供可空项目/聊天/目标标签、当前能力及批准/运行绑定的历史快照摘要、脱敏原因与可用操作。保留现有分页和失败封套，首批配合有限轮询。
+- **实施** 复用 executionApi、TaskRepository 和 Registry。任务查询直接使用 taskId 与绑定，不调用可能捕获新草稿的 ProposalManager.review。提供可空项目/聊天/目标标签、当前能力及批准/运行绑定的历史快照摘要、脱敏原因与可用操作。保留现有分页和失败封套，首批配合有限轮询。 Main 负责粗略 ETA，只读使用现有时间戳、宿主事件和可比较的本地历史。若现有投影无法承载所需字段，先评审独立、可选的向后兼容投影，保持冻结 C01。
 - **工作树与分支** `worktrees/agent-a-b7-core` · `agent-a-b7-core`。最终整合 Codex。
 - **涉及文件** [manager.ts](../../galaxy-code/src/main/agent/manager.ts) · [proposalManager.ts](../../galaxy-code/src/main/omniharness/collaboration/proposalManager.ts) · [executionApi.ts](../../galaxy-code/src/main/omniharness/governance/executionApi.ts) · [taskRepository.ts](../../galaxy-code/src/main/omniharness/governance/taskRepository.ts) · [capabilityRegistry.ts](../../galaxy-code/src/main/omniharness/runtime/capabilityRegistry.ts) · [executionGovernance.ts](../../galaxy-code/src/main/omniharness/governance/executionGovernance.ts)
 - **依赖** 实施 `B7-C01`, `B7-C02`。契约 `B7-C01`。额外联调 无。
-- **测试要求** governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。。
-- **验收** 查询不写方案/批准/快照，不改变代次。历史绑定、当前准入和当前选择的策略分开返回。 当前/历史摘要只披露最小字段。已批准但已消费、撤销、被取代、工作区或 Runtime 不匹配、已失联分别有明确返回。
+- **测试要求** governance/execution、proposalIntegration、capabilityRegistry 定向测试。覆盖缺失归档、陈旧 scope、已消费批准、未知终止和跨项目。 覆盖无历史、无可信输入、可比较历史、跨任务/代次、过期估计、取消与终态。
+- **验收** 查询不写方案/批准/快照，不改变代次。历史绑定、当前准入和当前选择的策略分开返回。 当前/历史摘要只披露最小字段。已批准但已消费、撤销、被取代、工作区或 Runtime 不匹配、已失联分别有明确返回。 依据可信输入生成粗略区间，缺历史时标低可信度或在输入不足时返回 unknown；更新按 taskId/代次隔离。
 - **注意** 已知 Restricted 静态模式可禁用，连接与配置未观察时保持未知。无批次内的策略改写。
 
 #### B7-U01 · Intent Alignment 正式预览与纠错
@@ -146,12 +148,12 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 **P0 · Antigravity · 复杂度 medium-high**
 
 - **目标** 用户在执行前能读懂完整意图，随时提出纠正并单独批准修订版。
-- **实施** 复用 SidePanel 面板、现有 PlanReview、Composer 和 Markdown.tsx。可读概览覆盖通俗目标、预期结果、主要步骤、预计文件/模块、技术假设与不确定性。复杂 UI 或流程在适用时显示冻结 Markdown 中的 GFM 表格、步骤清单、标题、文件路径和组件层级说明。通过理解错误、目标偏差、需求遗漏、结果修改进入纠错。旧版缺字段保留完整正文并显示未知。避免使用原始 <pre> 弹窗承载评阅。
+- **实施** 复用 SidePanel、PlanReview、Composer 和 Markdown.tsx，以冻结 Markdown 正式渲染六项内容。首发验证 GFM 表格、列表、标题和代码块。四类纠错为理解错误、目标偏差、需求遗漏、预期结果修改。旧版缺字段时保留完整正文并显示未知。
 - **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
 - **涉及文件** [Composer.tsx](../../galaxy-code/src/renderer/src/components/Composer.tsx) · [PlanReview.tsx](../../galaxy-code/src/renderer/src/components/PlanReview.tsx) · [SidePanel.tsx](../../galaxy-code/src/renderer/src/components/SidePanel.tsx) · [Markdown.tsx](../../galaxy-code/src/renderer/src/components/Markdown.tsx) · [plan.ts](../../galaxy-code/src/renderer/src/lib/plan.ts)
 - **依赖** 实施 `B7-C01`。契约 `B7-C01`。额外联调 `B7-C02`。
 - **测试要求** Renderer 交互测试和产品内合成响应验收，覆盖可读完整文本、取消纠错和过时请求。。
-- **验收** 新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。 至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。 v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。
+- **验收** 新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。 至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。 v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。 通过 C01 compareRefs 比较相邻 v1→v2，迟到响应失效。正式渲染范围为 GFM 表格、列表、标题和代码块。
 - **注意** 使用冻结 DTO 编写界面及 fixture 可与 C02 并行，真实 IPC 验收在 C02 落地后。
 
 #### B7-U02 · 治理快捷入口与 Restricted 选择
@@ -172,12 +174,12 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 **P0 · Antigravity · 复杂度 medium**
 
 - **目标** 用户能分清两个项目的任务，及时看到进展、取消与事实来源。
-- **实施** 复用 executionStore/adapter 和现有查询；活跃态启动有界轮询，按 taskId/请求代数隔离、去重并衔接旧游标，空闲/卸载停止。显示真实阶段和耗时；修复 task.lifecycle 与 tool.Read 标签/折叠，呈现历史批准和当前状态、恢复卡与脱敏错误。在触及活动面板时仅修复阻碍读写的截断和标签。
+- **实施** 复用 executionStore/adapter 和现有查询；活跃态启动有界轮询，按 taskId/请求代数隔离、去重并衔接旧游标，空闲/卸载停止。显示真实阶段和耗时；修复 task.lifecycle 与 tool.Read 标签/折叠，呈现历史批准和当前状态、恢复卡与脱敏错误。在触及活动面板时仅修复阻碍读写的截断和标签。 复用 Monitor 展示 Main 返回的粗略区间、可信度、初始/动态标签或 unknown，保留阶段和已执行时间；真实视图由 Main 估算。
 - **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
 - **涉及文件** [adapter.ts](../../galaxy-code/src/renderer/src/execution/adapter.ts) · [executionStore.ts](../../galaxy-code/src/renderer/src/execution/executionStore.ts) · [viewModels.ts](../../galaxy-code/src/renderer/src/execution/viewModels.ts) · [ExecutionMonitorPane.tsx](../../galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx) · [TaskList.tsx](../../galaxy-code/src/renderer/src/components/execution/TaskList.tsx) · [TaskDetail.tsx](../../galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx) · [ExecutionTimeline.tsx](../../galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx) · [RuntimeStatusPanel.tsx](../../galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx) · [ProposalStatusCard.tsx](../../galaxy-code/src/renderer/src/components/execution/ProposalStatusCard.tsx)
 - **依赖** 实施 `B7-C01`。契约 `B7-C01`。额外联调 `B7-C03`。
-- **测试要求** 现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。。
-- **验收** 两项目任务身份稳定，running/cancelling 自动刷新；经终态最后重取后停止轮询。归并页面无重复和永久缺口。 Host、Agent 自报、工作区观察保留来源。旧快照缺失和历史批准不以当前绿色有效替代。
+- **测试要求** 现有 Renderer execution 套件扩充。使用假时钟与乱序响应验证重叠轮询、分页、切换、断线、终态和取消幂等。 覆盖初始低可信度、动态区间、unknown 与旧版兼容。
+- **验收** 两项目任务身份稳定，running/cancelling 自动刷新；经终态最后重取后停止轮询。归并页面无重复和永久缺口。 Host、Agent 自报、工作区观察保留来源。旧快照缺失和历史批准不以当前绿色有效替代。 展示初始估计和动态更新，旧格式、无历史、过期响应、取消及终态处理符合 ETA 边界。
 - **注意** U03 只在 Antigravity 同一分支内由一人修改 adapter 和 Monitor；与 U01 核心文件隔离，可与 C02/C03 并行使用 fixture。
 
 #### B7-I01 · 整合首批并验收宿主闭环
@@ -190,22 +192,10 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **涉及文件** [launch-execution-ui-audit.cjs](../../audit/launch-execution-ui-audit.cjs) · [ipc.ts](../../galaxy-code/src/main/ipc.ts) · [App.tsx](../../galaxy-code/src/renderer/src/App.tsx) · [PlanReview.tsx](../../galaxy-code/src/renderer/src/components/PlanReview.tsx) · [ExecutionMonitorPane.tsx](../../galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx)
 - **依赖** 实施 `B7-C02`, `B7-C03`, `B7-U01`, `B7-U02`, `B7-U03`。契约 `B7-C01`。额外联调 无。
 - **测试要求** 正常 macOS 构建环境执行 npm test、npm run typecheck、npm run build；隔离 Electron fixture 产品验收。。
-- **验收** 新用户从复杂目标→v1→纠错→完整 v2→明确批准→执行已批准内容→可见事件/Diff→安全恢复；记录撤销、错误及旧审批拒绝。 验证无未经批准的项目实施写入，受治理批准/取消不可由 UI 绕过。记录真实模型待验状态。 Native 规划演示须在正式 SidePanel 内展示六项最低内容、适用静态预览与明确纠正入口。跨 Runtime 真实成功仍在 R 轨，不计入 fixture。
+- **验收** 新用户从复杂目标→v1→纠错→完整 v2→明确批准→执行已批准内容→可见事件/Diff→安全恢复；记录撤销、错误及旧审批拒绝。 验证无未经批准的项目实施写入，受治理批准/取消不可由 UI 绕过。记录真实模型待验状态。 Native 规划演示须在正式 SidePanel 内展示六项最低内容、适用静态预览与明确纠正入口。跨 Runtime 真实成功仍在 R 轨，不计入 fixture。 由真实 Electron IPC 验证粗略 ETA 的初始、动态、unknown 与取消终态，证据按 fixture 和 live 区分。
 
 
 ### 批次 2 · Cross-Runtime Intelligence & Verification
-
-#### B7-U04 · 任务相关结构化预览与任意版本比较
-
-**P1 · Antigravity · 复杂度 medium**
-
-- **目标** 长方案可审阅，多次修订可直接比对。
-- **实施** 复用既有 SidePanel、Markdown 和 proposals.compare。UI 需求给出布局和组件说明，流程给出步骤/关系示意，重构给出预计文件变化。以 Main 的冻结版本为输入，通俗概览与可展开技术细节均同源。无需动态 Artifact 即可验收。
-- **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
-- **涉及文件** [PlanReview.tsx](../../galaxy-code/src/renderer/src/components/PlanReview.tsx) · [SidePanel.tsx](../../galaxy-code/src/renderer/src/components/SidePanel.tsx) · [Markdown.tsx](../../galaxy-code/src/renderer/src/components/Markdown.tsx) · [plan.ts](../../galaxy-code/src/renderer/src/lib/plan.ts)
-- **依赖** 实施 `B7-I01`。契约 `B7-C01`。额外联调 无。
-- **测试要求** 组件测试与隔离 Electron 长方案、v1/v3、窄栏及无结构旧数据。。
-- **验收** UI、流程和重构分别显示同一冻结版本中的合适结构，信息不足时仍显示完整正文。 可比较 v1 与 v3；技术层、结构化预览和批准按钮指向同一版本。预览是计划表达，使用既有只读渲染。
 
 #### B7-C04 · 证据关联与历史任务检索接口
 
@@ -326,14 +316,26 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **实施** 用隔离 profile、两个无敏感 Git 项目、合成 Native/ACP 通过真实 Electron IPC 串联验证。先做验证与记忆，再做经审阅交接；独立记录真正 OpenCode 或 Provider 未验的部分。
 - **工作树与分支** `worktrees/phase-b7-product` · `integration/phase-b7-product`。最终整合 Codex。
 - **涉及文件** [launch-execution-ui-audit.cjs](../../audit/launch-execution-ui-audit.cjs) · [executionApi.ts](../../galaxy-code/src/main/omniharness/governance/executionApi.ts) · [TaskDetail.tsx](../../galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx)
-- **依赖** 实施 `B7-C06`, `B7-C07`, `B7-C08`, `B7-C09`, `B7-U09`, `B7-U10`, `B7-U07`, `B7-U04`。契约 `B7-C01`, `M1`, `M2`, `S1`。额外联调 无。
+- **依赖** 实施 `B7-C06`, `B7-C07`, `B7-C08`, `B7-C09`, `B7-U09`, `B7-U10`, `B7-U07`。契约 `B7-C01`, `M1`, `M2`, `S1`。额外联调 无。
 - **测试要求** 正常 macOS 执行 npm test、typecheck、build；专项覆盖 restart、project move、conflict、missing evidence、permission denial、old approval 与 no Context 不越权。。
 - **验收** 用户读到批准范围和四类观察，接续时预览记忆和新授权，第二项目无法读取第一项目。 Fixture 验证结果带标签。真实交接与模型实际行为需要 R02 之后另行授权实测。
 
 
-### 批次 3 · Advanced Experience
+### 批次 3 · Advanced Experience（首发后，待批准）
 
-#### B7-C05 · 视觉预览版本绑定与适用规则
+#### B7-U04 · 任意版本比较与独立技术细节（延期）
+
+**P1 · Antigravity · 复杂度 medium**
+
+- **目标** 长方案可审阅，多次修订可直接比对。
+- **实施** 首发后评审长方案的独立技术细节视图和任意版本选择（例如 v1→v3）。拟复用 proposals.compareRefs 与冻结 Markdown。按任务类型定制独立预览的工作已删除。
+- **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
+- **涉及文件** [PlanReview.tsx](../../galaxy-code/src/renderer/src/components/PlanReview.tsx) · [SidePanel.tsx](../../galaxy-code/src/renderer/src/components/SidePanel.tsx) · [Markdown.tsx](../../galaxy-code/src/renderer/src/components/Markdown.tsx) · [plan.ts](../../galaxy-code/src/renderer/src/lib/plan.ts)
+- **依赖** 实施 `B7-I01`。契约 `B7-C01`。额外联调 无。
+- **测试要求** 隔离 Electron 验证长方案、v1/v3、窄栏与旧数据。
+- **验收** 非相邻版本可独立选择，Main 校验两端完整引用。技术细节与冻结版本一致，旧版缺项标为未知。
+
+#### B7-C05 · 视觉预览版本绑定与适用规则（延期）
 
 **P1 · Codex · 复杂度 medium**
 
@@ -341,12 +343,12 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **实施** 优先复用冻结 Markdown 内文本/图示。若引用 artifact，将不可变 ID、内容哈希和当前 chat/project 绑定到 Main 认可的版本；评阅时核验并对篡改或未知格式安全回退。先验证既有渲染边界。文本/配置任务可省略。
 - **工作树与分支** `worktrees/agent-a-b7-core` · `agent-a-b7-core`。最终整合 Codex。
 - **涉及文件** [prompt.ts](../../galaxy-code/src/main/agent/prompt.ts) · [proposalManager.ts](../../galaxy-code/src/main/omniharness/collaboration/proposalManager.ts) · [proposalModel.ts](../../galaxy-code/src/main/omniharness/collaboration/proposalModel.ts) · [proposals.ts](../../galaxy-code/src/shared/proposals.ts)
-- **依赖** 实施 `B7-U04`, `B7-I02`。契约 `B7-C01`。额外联调 无。
+- **依赖** 实施 `B7-I02`。契约 `B7-C01`。额外联调 无。
 - **测试要求** 哈希/引用变更、旧版预览、安全拒绝、无预览回退、四类任务适配测试。。
 - **验收** 预览与指定冻结版本严格对应，旧版本或变化内容不自动进入新批准。 现有渲染路径若无法受控展示不可信内容，保留静态 Markdown/文件清单。
 - **注意** 是否需要将外部 artifact 纳入批准语义以及安全渲染范围，需为本任务独立评审。
 
-#### B7-U06 · 可选的技术与视觉说明
+#### B7-U06 · 可选的技术与视觉说明（延期）
 
 **P1 · Antigravity · 复杂度 medium**
 
@@ -354,11 +356,11 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **实施** 在 PlanReview 内复用 Markdown 和现有 VisualView 入口，以明确版本的模拟预览展示。重构显示文件变化摘要；无安全预览则显示完整方案。
 - **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
 - **涉及文件** [PlanReview.tsx](../../galaxy-code/src/renderer/src/components/PlanReview.tsx) · [SidePanel.tsx](../../galaxy-code/src/renderer/src/components/SidePanel.tsx) · [Markdown.tsx](../../galaxy-code/src/renderer/src/components/Markdown.tsx) · [VisualView.tsx](../../galaxy-code/src/renderer/src/components/VisualView.tsx)
-- **依赖** 实施 `B7-C05`, `B7-U04`。契约 `B7-C01`。额外联调 无。
+- **依赖** 实施 `B7-C05`。契约 `B7-C01`。额外联调 无。
 - **测试要求** 隔离 Electron 检查预览版本切换、无样本回退、简单任务不强塞预览与技术详情。。
 - **验收** 检查工作区与 artifact 归属，哈希/版本失配或安全渲染不可用时回退到静态方案。 通过现有受约束 VisualView/Markdown 验证至少一种安全交互示意，无网络、脚本或高权限能力的扩张；最终依现有渲染能力和单独安全评审核验。
 
-#### B7-U08 · 协作偏好和后台轻量提示
+#### B7-U08 · 协作偏好和后台轻量提示（首发后）
 
 **P2 · Antigravity · 复杂度 low**
 
@@ -366,10 +368,10 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **实施** 仅使用已存在的设置和宿主状态，偏好不能控制审批权限。以真实事件显示后台计数，重叠提示只针对能证实的共享目录或路径。
 - **工作树与分支** `worktrees/agent-b-b7-product` · `agent-b-b7-product`。最终整合 Codex。
 - **涉及文件** [Settings.tsx](../../galaxy-code/src/renderer/src/components/Settings.tsx) · [Sidebar.tsx](../../galaxy-code/src/renderer/src/components/Sidebar.tsx) · [TaskList.tsx](../../galaxy-code/src/renderer/src/components/execution/TaskList.tsx) · [executionStore.ts](../../galaxy-code/src/renderer/src/execution/executionStore.ts)
-- **依赖** 实施 `B7-U05`, `B7-U06`, `B7-U07`, `B7-I02`。契约 `B7-C01`。额外联调 无。
+- **依赖** 实施 `B7-U05`, `B7-U07`, `B7-I02`。契约 `B7-C01`。额外联调 无。
 - **测试要求** 设置默认和兼容性、状态切换、两个项目共享身份、关闭 Monitor 的显示。。
-- **验收** 提示跟同一数据源一致；无 ETA 数据采集，协作设置不改变批准策略。
-- **注意** 依赖 U06/U07 属同一 Agent 的批次文件调度，可经所有者审阅调整。
+- **验收** 提示跟现有状态数据一致，协作设置保持既有批准策略。
+- **注意** 首发后由所有者安排，复用 U05/U07 的状态和导航。
 
 
 ### 批次 R · 独立 Runtime 验收
@@ -397,14 +399,21 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - **涉及文件** [native.ts](../../galaxy-code/src/main/engines/native.ts) · [acp.ts](../../galaxy-code/src/main/engines/acp.ts) · [executionGovernance.ts](../../galaxy-code/src/main/omniharness/governance/executionGovernance.ts) · [capabilityRegistry.ts](../../galaxy-code/src/main/omniharness/runtime/capabilityRegistry.ts)
 - **依赖** 实施 `B7-R01`, `B7-I01`。契约 `B7-C01`。额外联调 无。
 - **测试要求** 对具体版本、配置、路径和外部副作用作实测，先验证宿主再看实际外部表现。。
-- **验收** Native 与 OpenCode 分别给出用量、事件与 Host/Runtime 边界；只将匹配实测路径标 live-tested。 若一条 Runtime 路径被阻塞，记录尚未验收，另一条可独立验收。
+- **验收** Native 与 OpenCode 分别给出用量、事件与 Host/Runtime 边界；只将匹配实测路径标 live-tested。 若一条 Runtime 路径被阻塞，记录尚未验收，另一条可独立验收。 有条件时记录真实运行中的阶段、耗时和粗略 ETA；证据不足时验证 unknown。
 - **注意** 所列文件仅备查。终止、工作树外行为和硬费用上限不能从宿主通过推断。
 
 ## C01 落地的产品约束
 
-- **U01** 复用正式 SidePanel/Markdown，显示六项内容和四类纠错。相邻 v1→v2 比较调用现有 proposals.compare；旧版缺项显示未知，简单任务无需复杂预览。静态说明只用 GFM，禁止将 Mermaid 代码当作已渲染图。
+- **U01** 复用正式 SidePanel/Markdown，显示六项内容和四类纠错。相邻 v1→v2 比较调用 C01 的 proposals.compareRefs；旧版缺项显示未知，简单任务无需复杂预览。静态说明使用现有 GFM 表格、列表、标题和代码块。
 - **M1/M2** 项目 Runtime 分享白名单默认拒绝。Native 保存任务提炼候选记忆要用户确认；条目状态、修订或授权变化时重新核验。Restricted ACP 只读接收明确授权的投影，保留现有读写与 Bridge 边界，并审计实际附送内容。
 - **S1** C02 要求在批准正文尽量列相对文件路径，并标未知。只从批准版本对照宿主观察，证据不足显示“暂时无法判断”。界面用中文解释事后范围核对，不展示内部字段名或承诺拦截。
+
+## B7.3 范围、排期与 ETA
+
+- **删除** U04 独立结构化预览、I02 对 U04 的门禁及 U08 对 U06 的调度依赖。自动架构图生成与独立视觉生成引擎不进入首发。
+- **延期** 任意非相邻版本比较、独立技术细节、Artifact 绑定、Mermaid、自动架构图、HTML Artifact、交互预览与 U08，详见范围决策。
+- **简化** U01 用同一冻结版本完成文本评阅和相邻差异；C03/U03 在现有 Monitor 加入 Main 权威的粗略 ETA，I01 验证。已有时间戳和阶段证据继续使用。无历史时估计标为粗略、低可信度，证据不足时显示 unknown。
+- **排期** 视觉工作预计释放 3–5.5 人日，粗略 ETA 预计投入 1–1.5 人日，净释放约 1.5–4.5 人日。19 天是课程交付窗口。估算依据、Agent 分工与验收详见 [范围决策](B7_3_SCOPE_REDUCTION.md)。
 
 ## 安全与未决事项
 
@@ -423,11 +432,11 @@ C01 只冻结第一批接口。M1、M2、S1 在批次 2 由同一 Main 权威分
 - 用户是否批准 Batch 1 及 R 轨的独立环境、模型、OpenCode 路径、预算、数据出站。C01 双方签收精确类型后才开始共享实现。
 - Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。
 - 范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。
-- Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。
+- 首发后评审外部 Artifact 的批准绑定与安全渲染。Python 迁移与硬范围拦截另议。
 
 延期
 
-- `AFTER-B7-ETA`。继续只显示已核对的阶段和耗时。ETA 及高级历史检索等低优先级增强各自等待授权和证据，不占三个产品能力的交付。
+- `AFTER-B7-ETA-CALIBRATION`。更精细的历史校准与预测模型等待足够样本；首发交付粗略区间。
 - `AFTER-B7-ENFORCEMENT`。强制文件范围门禁需要独立安全设计。B7-C09/U10 只做事后核对。
 
 [产品价值修订与设计细节](B7_1_PRODUCT_VALUE_REVISION.md) · [机器可读路线图](B7_FINAL_ROADMAP.json)
