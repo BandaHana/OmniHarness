@@ -78,7 +78,7 @@ function appendVersion(current: ProposalDocument | null, context: ProposalContex
 export class ProposalManager {
   constructor(
     private readonly repository: ProposalRepository,
-    private readonly invalidated: (chatId: string) => void = () => {},
+    private readonly invalidated: (chatId: string) => void | Promise<void> = () => {},
     private readonly readDraft: (chatId: string) => Promise<string | null> = readPlanDraft
   ) {}
 
@@ -99,7 +99,7 @@ export class ProposalManager {
         document = await save(appendVersion(existing, context, draft, {
           createdByRuntime: existing ? 'user' : 'legacy', taskContext: { sourceUserItemId: null, userGoal: '' }
         }))
-        if (existing) this.invalidated(context.chatId)
+        if (existing) await this.invalidated(context.chatId)
       }
       if (!document) return null
       const record = latestApproval(document)
@@ -127,7 +127,7 @@ export class ProposalManager {
       }
       if (next && next !== existing) {
         next = await save(next)
-        this.invalidated(context.chatId)
+        await this.invalidated(context.chatId)
       }
       return next
     })
@@ -139,7 +139,7 @@ export class ProposalManager {
       const draft = await this.readDraft(context.chatId)
       if (draft === null) throw new Error('Plan draft is missing.')
       const next = await save(appendVersion(current, context, draft, origin))
-      if (current) this.invalidated(context.chatId)
+      if (current) await this.invalidated(context.chatId)
       return latestVersion(next)
     })
   }
@@ -162,7 +162,7 @@ export class ProposalManager {
       }
       const entry = approval(latestVersion(current), input.decision, input.scope, prior, 'local-user')
       await save({ ...current, proposal: { ...current.proposal, status: entry.status }, approvals: [...current.approvals, entry] })
-      if (prior?.status === 'approved') this.invalidated(context.chatId)
+      if (prior?.status === 'approved') await this.invalidated(context.chatId)
       return freezeSnapshot(entry)
     })
   }
@@ -190,8 +190,8 @@ export class ProposalManager {
     })
   }
 
-  /** Invoke admission synchronously while the per-chat transaction is held. Return an object
-   * containing any started engine promise, so the lock is released before the engine completes. */
+  /** Validate and reserve admission while the per-chat transaction is held. Return an object
+   * containing a started engine promise so the lock is released before the engine completes. */
   async withApproved<T>(context: ProposalContext, request: ProposalBuildRequest, admit: (build: ApprovedBuild) => T): Promise<T> {
     return this.repository.transaction(context.chatId, async (current) => {
       if (!current) throw new Error('Build requires a saved proposal and approval.')

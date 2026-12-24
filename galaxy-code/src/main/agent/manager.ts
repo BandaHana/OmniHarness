@@ -25,7 +25,7 @@ import {
   type WorktreeStatus,
   type AgentRunPatch
 } from '@shared/types'
-import { disposeAcp, runAcp } from '../engines/acp'
+import { acpAgent, disposeAcp, runAcp } from '../engines/acp'
 import { compactClaude, runClaude } from '../engines/claude'
 import { disposeCodex } from '../engines/codex'
 import { compactChat, runNative } from '../engines/native'
@@ -48,14 +48,21 @@ import { join } from 'node:path'
 import { Session, type Turn } from './session'
 import type { PendingEvent } from '../tools/events'
 import { AgentTeam } from './team'
-import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
+import { observeRuntimeCapabilities, runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import type { RuntimeId } from '@shared/omniharness'
-import type { ProposalBuildRequest, ProposalDecisionInput } from '@shared/proposals'
+import type { ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput } from '@shared/proposals'
 import { ProposalManager, type ApprovedBuild, type ProposalContext } from '../omniharness/collaboration/proposalManager'
 import { ProposalRepository } from '../omniharness/collaboration/proposalRepository'
 import { assertPlanPath, planDraftPath } from '../omniharness/collaboration/planDraft'
 import { sameScope } from '../omniharness/collaboration/proposalModel'
 import { runningNowBlock } from './prompt'
+import { ExecutionGovernance, captureWorkspace, verifyTaskWorkspace } from '../omniharness/governance/executionGovernance'
+import { createExecutionApi } from '../omniharness/governance/executionApi'
+import { ExecutionTaskRepository, isTerminalTask } from '../omniharness/governance/taskRepository'
+import { opaqueFingerprint } from '../omniharness/runtime/capabilityModel'
+import { ALL_TOOLS, mcpTools } from '../tools'
+import { restrictedBridgeTools, RESTRICTED_OPENCODE_CONFIG } from '../omniharness/runtime/restrictedPolicy'
+import type { ExecutionTask } from '@shared/execution'
 
 /** Told to the agent, never shown in the chat, when the user presses Start Multitasking while it works. */
 const MULTITASK_STARTED = `<multitask_started>
@@ -71,17 +78,15 @@ function engineModelId(model: { id: string; subscription: string }): string {
 
 class ChatManager {
   private sessions = new Map<string, Session>()
-  private readonly activeBuilds = new Map<string, { controller: AbortController; authorization: AbortController }>()
+  private readonly governance = new ExecutionGovernance(
+    new ExecutionTaskRepository(() => join(store.dataDir, 'omniharness', 'tasks')), runtimeCapabilityRegistry)
+  readonly execution = createExecutionApi(this.governance.repository, (taskId) => this.cancelExecutionTask(taskId))
+  private readonly activeBuilds = new Map<string, { taskId: string; controller: AbortController; authorization: AbortController; cancel?: Promise<void>; cancelDeadline?: ReturnType<typeof setTimeout> }>()
   private readonly proposals = new ProposalManager(
     new ProposalRepository(() => join(store.dataDir, 'omniharness', 'proposals')),
-    (chatId) => {
+    async (chatId) => {
       const active = this.activeBuilds.get(chatId)
-      if (!active) return
-      active.authorization.abort()
-      active.controller.abort()
-      const session = this.sessions.get(chatId)
-      session?.team?.abort()
-      session?.cancelPending()
+      if (active) await this.cancelActive(chatId, 'Proposal approval was revoked or superseded.')
     }
   )
   private emitChat: (event: ChatEvent) => void = () => {}
@@ -119,6 +124,111 @@ class ChatManager {
     return null
   }
 
+  private configurationFingerprint(session: Session, runtimeId: RuntimeId): string {
+    const settings = store.settings
+    return opaqueFingerprint({
+      runtimeId, model: session.chat.modelKey, project: session.projectPath,
+      permission: session.chat.permissionMode, sessionAllow: session.doc.engine.sessionAllow ?? [],
+      accounts: settings.accounts, acpEnabled: settings.acpEnabled, acpConfig: session.chat.acpConfig ?? {},
+      acpAgent: runtimeId === 'opencode-acp' ? acpAgent('opencode') : null,
+      restrictedPolicy: RESTRICTED_OPENCODE_CONFIG,
+      mcp: settings.mcpServers, tools: runtimeId === 'galaxy-native' ? [...ALL_TOOLS, ...mcpTools()].map(({ name, kind }) => [name, kind]) :
+        restrictedBridgeTools(ALL_TOOLS).map(({ name, kind }) => [name, kind]),
+      computer: settings.computerUse, browser: settings.browserAgentControl, chrome: settings.browserChromeControl,
+      autoApproval: settings.autoApprovalModelId, disabledProviders: settings.disabledProviders, autoRouter: settings.autoRouter
+    })
+  }
+
+  private admissionContext(session: Session, binding: ProposalBuildBinding): ProposalContext {
+    const context = this.proposalContext(session)
+    const approved = binding.approvalScope
+    const actual = context.scope
+    return approved.worktreeId === null && actual?.worktreeId && approved.workspace === 'worktree' &&
+      sameScope(approved, { ...actual, worktreeId: null })
+      ? { ...context, scope: { ...actual, worktreeId: null } } : context
+  }
+
+  private async cancelExecutionTask(taskId: string): Promise<ExecutionTask> {
+    const task = await this.governance.repository.get(taskId)
+    if (isTerminalTask(task) || task.status === 'cancelling') return task
+    const session = this.sessions.get(task.chatId)
+    if (this.activeBuilds.get(task.chatId)?.taskId === taskId) {
+      await this.cancelActive(task.chatId, 'Cancelled by user.')
+      return this.governance.repository.get(taskId)
+    }
+    if (session?.chat.queued.some((entry) => entry.taskId === taskId)) {
+      session.patchChat({ queued: session.chat.queued.filter((entry) => entry.taskId !== taskId) })
+    }
+    if (task.status === 'starting' || task.status === 'running') {
+      await this.governance.cancelTask(taskId, 'Cancelled by user.')
+      return this.governance.finish(taskId, false, true, true, 'No live host handle can confirm runtime termination.')
+    }
+    return this.cancelQueued(taskId, 'Cancelled by user.')
+  }
+
+  async recoverTasks(): Promise<void> {
+    await this.governance.recoverTasks(async (task) => {
+      const issues: string[] = []
+      const chat = store.chats.get(task.chatId)
+      if (!chat) return ['Chat or runtime session is unavailable.']
+      const session = this.session(chat.id)
+      if (task.workspace) {
+        const scope = this.proposalContext(session).scope
+        if (scope?.workspace === 'worktree' && scope.worktreeId !== task.workspace.workspaceId) issues.push('Workspace binding no longer matches the chat.')
+        try {
+          const boundPath = chat.worktree?.path ?? session.projectPath
+          if (boundPath) await verifyTaskWorkspace(task.workspace, boundPath)
+          else if (task.projectId || chat.worktree) throw new Error('Missing workspace.')
+          if (task.runtimeId === 'opencode-acp') {
+            const project = store.project(task.projectId)
+            if (!project || !chat.worktree) throw new Error('Missing worktree.')
+            await verifyRestrictedWorktree(project, chat.id, chat.worktree)
+          }
+        } catch { issues.push('Workspace or Git worktree no longer validates.') }
+      }
+      try {
+        const context = this.proposalContext(session)
+        const approved = task.proposal.approvalScope
+        if (!context.scope || !sameScope(approved, { ...context.scope,
+          worktreeId: approved.worktreeId ?? null, configurationFingerprint: approved.configurationFingerprint })) throw new Error('Scope changed.')
+        // Check the historical approval against its saved scope for diagnosis only.
+        await this.proposals.withApproved({ ...context, scope: approved }, task.proposal, () => {})
+      } catch { issues.push('Approval or current configuration no longer validates.') }
+      if (task.runtimeSessionId) issues.push('Stored runtime session has no live host authorization.')
+      return issues
+    })
+  }
+
+  private async cancelActive(chatId: string, reason: string): Promise<void> {
+    const active = this.activeBuilds.get(chatId)
+    if (!active) return
+    active.authorization.abort()
+    active.cancel ??= (async () => {
+      try {
+        const pending = await this.governance.cancelTask(active.taskId, reason)
+        if (!isTerminalTask(pending)) active.cancelDeadline = setTimeout(() => {
+          if (this.activeBuilds.get(chatId) !== active) return
+          void this.governance.finish(active.taskId, false, true, true, 'Cancellation timed out before termination could be confirmed.')
+            .catch(() => this.sessions.get(chatId)?.notice('error', 'Cancellation recovery state could not be saved.'))
+        }, 10_000).unref()
+      }
+      finally {
+        active.controller.abort()
+        const session = this.sessions.get(chatId)
+        if (this.activeBuilds.get(chatId) === active) {
+          session?.team?.abort()
+          session?.cancelPending()
+        }
+      }
+    })()
+    await active.cancel
+  }
+
+  private async cancelQueued(taskId: string, reason: string): Promise<ExecutionTask> {
+    await this.governance.cancelTask(taskId, reason)
+    return this.governance.finish(taskId, false, true, false, reason)
+  }
+
   private proposalContext(session: Session): ProposalContext {
     const { chat } = session
     const runtimeId = this.runtimeId(findModel(this.models(), chat.modelKey))
@@ -127,7 +237,8 @@ class ChatManager {
       scope: runtimeId ? {
         runtimeId, chatId: chat.id, projectId: chat.projectId,
         workspace: runtimeId === 'opencode-acp' || chat.worktree || chat.workspace === 'worktree' ? 'worktree' : 'local',
-        worktreeId: chat.worktree?.restricted?.workspaceId ?? chat.worktree?.branch ?? null
+        worktreeId: chat.worktree?.restricted?.workspaceId ?? chat.worktree?.branch ?? null,
+        configurationFingerprint: this.configurationFingerprint(session, runtimeId)
       } : null
     }
   }
@@ -137,6 +248,9 @@ class ChatManager {
     assertPlanPath(chatId, path)
     const review = await this.proposals.review(this.proposalContext(session), () => !session.running || this.activeBuilds.has(chatId))
     if (review && !session.chat.proposalId) session.patchChat({ proposalId: review.document.proposal.proposalId })
+    if (review?.latestApproval && (await this.governance.repository.list({ chatId })).some((task) => task.proposal.approvalId === review.latestApproval!.approvalId)) {
+      return { ...review, canBuild: false }
+    }
     return review
   }
 
@@ -281,6 +395,7 @@ class ChatManager {
     const session = this.session(chatId)
     const allowed: Partial<Chat> = {}
     if (patch.title !== undefined) allowed.title = patch.title.trim().slice(0, 120) || session.chat.title
+    if (this.activeBuilds.has(chatId) && (patch.permissionMode !== undefined || patch.modelKey !== undefined || patch.acpConfig !== undefined || patch.projectId !== undefined)) throw new Error('Cancel the execution task before changing runtime settings.')
     if (patch.permissionMode !== undefined) allowed.permissionMode = patch.permissionMode
     if (patch.unread !== undefined) allowed.unread = patch.unread
     if (patch.pinned !== undefined) allowed.pinned = patch.pinned
@@ -322,7 +437,7 @@ class ChatManager {
    * hands the new harness the whole conversation so far: messages, tool calls with their results, and file changes.
    */
   private switchHarness(session: Session, from: string): void {
-    Object.assign(session.doc.engine, { history: undefined, claudeSessionId: undefined, codexThreadId: undefined, acpSessionId: undefined, acpAccount: undefined, forkClaude: undefined, replay: { from } })
+    Object.assign(session.doc.engine, { history: undefined, claudeSessionId: undefined, codexThreadId: undefined, acpSessionId: undefined, acpAccount: undefined, forkClaude: undefined, replay: { from }, sessionAllow: undefined })
     disposeCodex(session.id)
     disposeAcp(session.id)
     store.flushDocs()
@@ -371,7 +486,7 @@ class ChatManager {
   /** A model, effort or speed picked on one subagent's message box: it applies to that subagent only, from its next step. */
   setAgentRun(chatId: string, agentId: string, patch: AgentRunPatch): boolean {
     const session = this.sessions.get(chatId)
-    if (!session) return false
+    if (!session || this.activeBuilds.has(chatId)) return false
     const next: Partial<Pick<Turn, 'model' | 'effort' | 'fast' | 'ultrafast' | 'ultra' | 'permissionMode'>> = {}
     if (patch.modelKey) {
       const model = findModel(this.models(), patch.modelKey)
@@ -394,7 +509,7 @@ class ChatManager {
   }
 
   approve(chatId: string, approvalId: string, decision: 'allow' | 'allow-session' | 'deny', note?: string): void {
-    this.sessions.get(chatId)?.resolveApproval(approvalId, decision, note)
+    this.sessions.get(chatId)?.resolveApproval(approvalId, this.activeBuilds.has(chatId) && decision === 'allow-session' ? 'allow' : decision, note)
   }
 
   answer(chatId: string, itemId: string, answers: Record<string, string> | null): void {
@@ -429,9 +544,11 @@ class ChatManager {
     void this.runTurn(session, `<user_control_returned>\nThe user used the tab you handed over in ${where} and pressed Continue. Take a snapshot to see its current state. If they filled something in or solved a CAPTCHA and the page still waits for a Confirm, Verify or Continue press, press it right away without asking. Then carry on with the task.\n</user_control_returned>`, [], undefined, { event: 'Continue', mode: asked?.mode })
   }
 
-  unqueue(chatId: string, messageId: string): void {
+  async unqueue(chatId: string, messageId: string): Promise<void> {
     const session = this.session(chatId)
+    const taskId = session.chat.queued.find((m) => m.id === messageId)?.taskId
     session.patchChat({ queued: session.chat.queued.filter((m) => m.id !== messageId) })
+    if (taskId) await this.cancelQueued(taskId, 'Removed from queue.')
   }
 
   async stop(chatId: string): Promise<void> {
@@ -439,11 +556,19 @@ class ChatManager {
     // Stopping a run stops the main agent only: subagents keep running and their events stay set.
     // With no run in flight, it cancels the events and the subagents.
     if (session && !session.controller) this.stopListening(session)
-    if (!session?.controller) return
+    if (!session) return
     // Stopping also drops anything waiting behind the current turn.
-    if (session.chat.queued.length) session.patchChat({ queued: [] })
-    session.controller.abort()
+    const queued = session.chat.queued
+    if (queued.length) session.patchChat({ queued: [] })
+    const active = this.activeBuilds.get(chatId)
+    if (active) {
+      await this.cancelActive(chatId, 'Cancelled by user.')
+      await Promise.all(queued.flatMap((entry) => entry.taskId ? [this.cancelQueued(entry.taskId, 'Cancelled by user.')] : []))
+      return
+    }
+    session.controller?.abort()
     session.cancelPending()
+    await Promise.all(queued.flatMap((entry) => entry.taskId ? [this.cancelQueued(entry.taskId, 'Cancelled by user.')] : []))
     // The user sees it stop now, and the computer is let go now, even if a tool takes a moment to notice.
     computer.finishRun(chatId)
     session.patchChat({ status: 'idle' })
@@ -453,12 +578,23 @@ class ChatManager {
     const session = this.session(input.chatId)
     let text = input.text.trim()
     let proposal: ProposalBuildRequest | undefined
+    let taskId: string | undefined
     if (input.plan !== undefined || input.proposal !== undefined) {
       if (!input.plan || !input.proposal || input.mode || input.attachments.length || input.mentions || input.multitaskStart) {
         throw new Error('Build requires an exact approved proposal reference and no additional task instructions.')
       }
       assertPlanPath(session.id, input.plan)
-      const build = await this.proposals.withApproved(this.proposalContext(session), input.proposal, (entry) => entry)
+      const build = await this.proposals.withApproved(this.proposalContext(session), input.proposal, async (entry) => {
+        const runtime = entry.binding.approvalScope.runtimeId
+        const snapshot = runtimeCapabilityRegistry.observe(runtime, {
+          session, turn: { permissionMode: runtime === 'opencode-acp' ? 'ask' : session.chat.permissionMode },
+          cwd: session.chat.worktree?.path ?? session.projectPath ?? '',
+          tools: runtime === 'galaxy-native' ? [...ALL_TOOLS, ...mcpTools()] : restrictedBridgeTools(ALL_TOOLS)
+        })
+        const task = await this.governance.createTask(entry.binding, snapshot)
+        taskId = task.taskId
+        return entry
+      })
       const { proposalId, version, contentHash, approvalId } = build.binding
       proposal = { proposalId, version, contentHash, approvalId }
       text = this.buildText(build)
@@ -471,22 +607,51 @@ class ChatManager {
       delete session.doc.engine.undone
       session.patchChat({ reverted: null })
     }
+    if (session.running && taskId) await this.governance.transition(taskId, 'queued')
+    if (session.removed) {
+      if (taskId) await this.cancelQueued(taskId, 'Chat removed before launch.')
+      throw new Error('Chat was removed before launch.')
+    }
     if (session.running) {
-      const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(proposal ? { proposal } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
+      const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(proposal ? { proposal, taskId } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
       session.patchChat({ queued: input.steer ? [queued, ...session.chat.queued] : [...session.chat.queued, queued] })
       if (input.steer) {
-        session.controller?.abort()
-        session.cancelPending()
+        if (this.activeBuilds.has(session.id)) await this.cancelActive(session.id, 'Superseded by user message.')
+        else { session.controller?.abort(); session.cancelPending() }
       }
       return
     }
-    void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, proposal, multitaskStart: input.multitaskStart })
+    void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, proposal, taskId, multitaskStart: input.multitaskStart })
+  }
+
+  private async recordWorkspaceEvidence(taskId: string, session: Session, mark?: { before: string; after?: string }): Promise<void> {
+    const task = await this.governance.repository.get(taskId)
+    if (!task.workspace || isTerminalTask(task)) return
+    let paths: string[] | null = null
+    try {
+      await verifyTaskWorkspace(task.workspace, await session.cwd())
+      if (mark?.after) paths = await changedFiles(session.id, mark.before, mark.after)
+    } catch { /* The workspace or snapshot could not be observed. */ }
+    if (!paths) {
+      await this.governance.repository.append(taskId, [{ eventType: 'HostExecutionEvent', source: 'host',
+        evidence: 'host-recorded', operation: 'workspace.diff', status: 'unavailable', result: null, filePath: null, metadata: {} }])
+      return
+    }
+    const limit = 500
+    await this.governance.repository.append(taskId, [
+      { eventType: 'WorkspaceChangeEvent', source: 'workspace-checkpoint', evidence: 'observed',
+        operation: 'workspace.diff', status: 'observed', result: null, filePath: null, metadata: { changedCount: paths.length, truncated: paths.length > limit, beforeSnapshotId: mark!.before, afterSnapshotId: mark!.after! } },
+      ...paths.slice(0, limit).map((filePath) => ({
+        eventType: 'WorkspaceChangeEvent' as const, source: 'workspace-checkpoint' as const, evidence: 'observed' as const,
+        operation: 'workspace.diff', status: 'changed', result: null, filePath, metadata: {}
+      }))
+    ])
   }
 
   /** Snapshot of the chat's folder, or null when it cannot be taken. */
-  private async checkpoint(session: Session): Promise<string | null> {
+  private async checkpoint(session: Session, fresh = false): Promise<string | null> {
     try {
-      return await snapshot(session.id, await session.cwd())
+      return await snapshot(session.id, await session.cwd(), fresh)
     } catch {
       return null
     }
@@ -779,7 +944,7 @@ class ChatManager {
     session.pendingResumes = []
   }
 
-  private async runTurn(session: Session, text: string, attachments: SendInput['attachments'], mentions: PromptMentions = { skills: [], files: [], chats: [], browser: false, tools: [] }, extra: { mode?: AgentMode; plan?: string; proposal?: ProposalBuildRequest; event?: string; multitaskStart?: boolean } = {}): Promise<void> {
+  private async runTurn(session: Session, text: string, attachments: SendInput['attachments'], mentions: PromptMentions = { skills: [], files: [], chats: [], browser: false, tools: [] }, extra: { mode?: AgentMode; plan?: string; proposal?: ProposalBuildRequest; taskId?: string; event?: string; multitaskStart?: boolean } = {}): Promise<void> {
     const chat = session.chat
     // Galaxy Code's own tools enforce every mode, also for Claude Code. ACP agents switch to their own Ask or Plan mode, and multitask with Galaxy's Agent tool.
     const subscription = findModel(this.models(), chat.modelKey)?.subscription
@@ -805,13 +970,24 @@ class ChatManager {
     if (isFirst) void this.nameChat(session, text || attachments[0]?.name || '')
 
     let failed = false
+    let failureReason: string | null = null
+    let enteredEngine = false
+    let delegatedEffects = false
+    let runtimeExitUnconfirmed = false
     const protectedBuild = extra.plan !== undefined || extra.proposal !== undefined
+    const authorization = new AbortController()
+    if (protectedBuild && extra.taskId) {
+      this.activeBuilds.set(session.id, { taskId: extra.taskId, controller, authorization })
+      controller.signal.addEventListener('abort', () => authorization.abort(), { once: true })
+    }
     try {
       const initialContext = this.proposalContext(session)
       let initialBuild: ApprovedBuild | undefined
       if (protectedBuild) {
-        if (!extra.plan || !extra.proposal || mode || attachments.length || extra.event || extra.multitaskStart) throw new Error('Build requires a valid proposal reference.')
+        if (!extra.plan || !extra.proposal || !extra.taskId || mode || attachments.length || extra.event || extra.multitaskStart) throw new Error('Build requires a valid proposal reference.')
         assertPlanPath(session.id, extra.plan)
+        await this.governance.transition(extra.taskId, 'validating')
+        if ([...session.background].some((team) => team.hasRunning())) throw new Error('Stop existing background agents before building this proposal.')
         initialBuild = await this.proposals.withApproved(initialContext, extra.proposal, (entry) => entry)
         text = this.buildText(initialBuild)
         session.lastUserText = text
@@ -835,8 +1011,9 @@ class ChatManager {
         })
         throw err
       }
-      if (controller.signal.aborted) return
-      const before = await this.checkpoint(session)
+      if (controller.signal.aborted || authorization.signal.aborted) return
+      if (initialBuild?.binding.approvalScope.workspace === 'worktree' && !session.chat.worktree) throw new Error('Approved worktree creation failed.')
+      const before = await this.checkpoint(session, protectedBuild)
       if (before) {
         session.doc.engine.checkpoints = { ...session.doc.engine.checkpoints, [userItem.id]: { before } }
         session.update<UserItem>(userItem.id, { revertible: true })
@@ -861,29 +1038,40 @@ class ChatManager {
         signal: controller.signal
       }
       const startEngine = (): Promise<void> => {
-        if (controller.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
+        if (controller.signal.aborted || authorization.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
         session.team = new AgentTeam(session, turn, (worker, workerTurn) => this.runEngine(worker, workerTurn))
         return this.runEngine(session, turn)
       }
       if (initialBuild && extra.proposal) {
+        const workspace = await captureWorkspace(session)
         const actualContext = this.proposalContext(session)
-        const approvedScope = initialBuild.binding.approvalScope
-        // A newly prepared worktree is the only permitted change during admission.
-        const actualScope = actualContext.scope
-        const admission = approvedScope.worktreeId === null && actualScope?.worktreeId && approvedScope.workspace === 'worktree' &&
-          sameScope(approvedScope, { ...actualScope, worktreeId: null })
-          ? { ...actualContext, scope: { ...actualScope, worktreeId: null } } : actualContext
-        const started = await this.proposals.withApproved(admission, extra.proposal, (build) => {
-          if (controller.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
-          const authorization = new AbortController()
-          if (controller.signal.aborted) authorization.abort()
-          else controller.signal.addEventListener('abort', () => authorization.abort(), { once: true })
-          const binding = Object.freeze({ ...build.binding, executionWorktreeId: actualScope?.worktreeId ?? null })
+        const admission = this.admissionContext(session, initialBuild.binding)
+        const started = await this.proposals.withApproved(admission, extra.proposal, async (build) => {
+          if (controller.signal.aborted || authorization.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
+          const binding = Object.freeze({ ...build.binding, executionWorktreeId: actualContext.scope?.worktreeId ?? null })
+          const task = await this.governance.prepare(extra.taskId!, workspace, binding)
+          if (authorization.signal.aborted) throw new Error('Execution stopped before launch.')
           turn.proposalBinding = binding
           turn.proposalSignal = authorization.signal
+          turn.execution = this.governance.open(task, authorization.signal, async () => {
+            if (session.removed || (this.proposalContext(session).scope?.worktreeId ?? null) !== binding.executionWorktreeId) {
+              throw new Error('Execution workspace binding changed.')
+            }
+            await verifyTaskWorkspace(workspace, await session.cwd())
+            await this.proposals.withApproved(this.admissionContext(session, binding), binding, () => {
+              const current = this.admissionContext(session, binding).scope
+              if (!current || !sameScope(binding.approvalScope, current)) throw new Error('Execution configuration changed.')
+            })
+          }, () => {
+            void this.cancelActive(session.id, 'Task authorization no longer validates.')
+              .catch(() => session.notice('error', 'Task cancellation could not be saved.'))
+          })
+          turn.noteDelegatedEffect = () => { delegatedEffects = true }
+          turn.executionSessionId = userItem.id
+          turn.noteRuntimeExit = (closed) => { runtimeExitUnconfirmed = !closed }
           turn.text = this.buildText(build)
-          session.update<UserItem>(userItem.id, { text: turn.text, proposal: binding })
-          this.activeBuilds.set(session.id, { controller, authorization })
+          session.update<UserItem>(userItem.id, { text: turn.text, proposal: binding, taskId: task.taskId })
+          enteredEngine = true
           return { promise: startEngine() }
         })
         await started.promise
@@ -894,8 +1082,9 @@ class ChatManager {
       // Subagents an event waits for may outlive the turn, and so do they when the turn is stopped.
       if (session.team && !session.events.some((event) => event.keepsTeam)) await Promise.race([session.team.wait(), new Promise((resolve) => controller.signal.addEventListener('abort', resolve, { once: true }))])
     } catch (err) {
-      if (!controller.signal.aborted && !isAbortError(err)) {
+      if (!controller.signal.aborted && !authorization.signal.aborted && (!isAbortError(err) || protectedBuild)) {
         failed = true
+        failureReason = enteredEngine ? 'The runtime failed during execution.' : 'Build admission or workspace preparation failed.'
         const message = err instanceof MissingKeyError ? err.message : errorMessage(err)
         session.patchChat({ error: message })
       }
@@ -906,10 +1095,16 @@ class ChatManager {
       const team = session.team
       if (protectedBuild) {
         this.activeBuilds.get(session.id)?.authorization.abort()
-        if (team?.hasRunning()) team.abort()
-        this.activeBuilds.delete(session.id)
+        if (team?.hasRunning()) {
+          team.abort()
+          let timer: ReturnType<typeof setTimeout> | undefined
+          try {
+            await Promise.race([team.wait(), new Promise<void>((resolve) => { timer = setTimeout(resolve, 2000) })])
+          } finally { clearTimeout(timer) }
+        }
+        // Keep the cancellation handle until the durable terminal transition.
       }
-      const background = !!team && team.hasRunning() && (controller.signal.aborted || events.some((event) => event.keepsTeam))
+      const background = !!team && team.hasRunning() && (protectedBuild || controller.signal.aborted || events.some((event) => event.keepsTeam))
       if (!background) await team?.wait()
       browser.finishRun(session.id)
       computer.finishRun(session.id)
@@ -922,16 +1117,38 @@ class ChatManager {
       }
       else team?.close()
       session.team = null
-      const interrupted = controller.signal.aborted
+      const interrupted = controller.signal.aborted || (protectedBuild && authorization.signal.aborted && !!this.activeBuilds.get(session.id)?.cancel)
       session.cancelPending()
       // Subagents still running keep their items live, including those an earlier turn left in the background.
       const running = new Set([...session.background].flatMap((entry) => [...entry.runningIds()]))
       session.settle(interrupted, (item) => running.has(item.id) || !!item.parentId && running.has(item.parentId))
       const mark = session.doc.engine.checkpoints?.[userItem.id]
       if (mark) {
-        const after = await this.checkpoint(session)
+        const after = await this.checkpoint(session, protectedBuild)
         if (after) mark.after = after
         else delete session.doc.engine.checkpoints![userItem.id]
+      }
+      if (protectedBuild && extra.taskId) {
+        try {
+          if (enteredEngine) await this.recordWorkspaceEvidence(extra.taskId, session, mark)
+        } catch {
+          failed = true
+          failureReason = 'Workspace evidence could not be persisted.'
+        }
+        try {
+          const active = this.activeBuilds.get(session.id)
+          await active?.cancel
+          const cancelled = controller.signal.aborted || !!active?.cancel
+          const uncertain = runtimeExitUnconfirmed || background || !!(cancelled && enteredEngine && (subscription !== 'Default' && subscription !== 'Codex' || background || delegatedEffects))
+          await this.governance.finish(extra.taskId, failed, cancelled, uncertain,
+            uncertain ? 'Runtime or delegated work termination could not be confirmed.' : failureReason)
+        } catch (err) {
+          failed = true
+          session.patchChat({ error: errorMessage(err) })
+        } finally {
+          clearTimeout(this.activeBuilds.get(session.id)?.cancelDeadline)
+          this.activeBuilds.delete(session.id)
+        }
       }
       // A plan written or revised this turn ends the turn as a Created Plan or Updated Plan card under its name. It does not open by itself.
       if ((mode === 'plan' || mode === 'ask') && !failed && !interrupted) {
@@ -965,7 +1182,12 @@ class ChatManager {
       if (next && (next.steer || (!interrupted && !failed))) {
         session.patchChat({ queued: session.chat.queued.slice(1) })
         if (resume) session.pendingResumes.unshift(resume)
-        void this.runTurn(session, next.text, next.attachments, next.mentions, { mode: next.mode, plan: next.plan, proposal: next.proposal, multitaskStart: next.multitaskStart })
+        void this.runTurn(session, next.text, next.attachments, next.mentions, { mode: next.mode, plan: next.plan, proposal: next.proposal, taskId: next.taskId, multitaskStart: next.multitaskStart })
+      } else if (next && (interrupted || failed)) {
+        const dropped = session.chat.queued.filter((entry) => entry.taskId)
+        session.patchChat({ queued: session.chat.queued.filter((entry) => !entry.taskId) })
+        await Promise.all(dropped.map((entry) => this.cancelQueued(entry.taskId!, 'Previous turn ended before queued task started.')
+          .catch((err) => session.notice('error', errorMessage(err)))))
       } else if (resume) {
         void this.runTurn(session, resume.text, [], undefined, { event: resume.label, mode: resume.mode })
       }
@@ -995,6 +1217,7 @@ class ChatManager {
   }
 
   stopAll(): void {
+    for (const active of this.activeBuilds.values()) active.authorization.abort()
     for (const session of this.sessions.values()) {
       session.controller?.abort()
       session.cancelPending()

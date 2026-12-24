@@ -36,13 +36,13 @@ async function readManifest(chatId: string, id: string): Promise<Manifest> {
 const lastManifest = new Map<string, Manifest>()
 
 /** Records the folder's current state and returns the snapshot id, or null when it is too large to track. */
-export async function snapshot(chatId: string, root: string): Promise<string | null> {
+export async function snapshot(chatId: string, root: string, fresh = false): Promise<string | null> {
   const files = await fg('**/*', { cwd: root, dot: true, onlyFiles: true, followSymbolicLinks: false, ignore: SKIPPED, suppressErrors: true, stats: true })
   if (files.length > MAX_FILES) return null
   const base = dir(chatId)
   await mkdir(join(base, 'blobs'), { recursive: true })
   await mkdir(join(base, 'snapshots'), { recursive: true })
-  const previous = lastManifest.get(chatId) ?? {}
+  const previous = fresh ? {} : lastManifest.get(chatId) ?? {}
   const manifest: Manifest = {}
   for (const file of files) {
     const size = file.stats?.size ?? 0

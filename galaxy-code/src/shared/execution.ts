@@ -1,4 +1,5 @@
 import type { RuntimeId } from './omniharness'
+import type { ProposalBuildBinding } from './proposals'
 
 export type TaskStatus = 'created' | 'validating' | 'queued' | 'starting' | 'running' | 'cancelling' |
   'cancelled' | 'completed' | 'failed' | 'interrupted' | 'recovery_required'
@@ -61,4 +62,36 @@ export interface ExecutionApi {
   getTask(taskId: string): Promise<ExecutionResult<TaskDetail>>
   listEvents(taskId: string, query?: ExecutionPageQuery): Promise<ExecutionResult<ExecutionPage<ExecutionEventDTO>>>
   cancelTask(taskId: string): Promise<ExecutionResult<TaskDetail>>
+}
+export interface TaskWorkspace {
+  readonly workspaceId: string
+  readonly worktreePath: string
+  readonly baseCommit: string | null
+  readonly device: string
+  readonly inode: string
+}
+
+export interface ExecutionTask {
+  readonly taskId: string
+  readonly projectId: string | null
+  readonly chatId: string
+  readonly proposal: ProposalBuildBinding
+  readonly runtimeId: RuntimeId
+  readonly runtimeType: 'native' | 'acp'
+  readonly capabilitySnapshotId: string
+  readonly capabilityFingerprint: string
+  readonly executionCapabilitySnapshotId: string | null
+  readonly executionCapabilityFingerprint: string | null
+  readonly runtimeSessionId: string | null
+  readonly workspace: TaskWorkspace | null
+  readonly status: TaskStatus
+  readonly executionGeneration: number
+  readonly revision: number
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly startedAt: string | null
+  readonly completedAt: string | null
+  readonly cancellationReason: string | null
+  readonly failureReason: string | null
+  readonly history: readonly { status: TaskStatus; at: string; generation: number; reason: string | null }[]
 }

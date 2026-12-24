@@ -1,3 +1,4 @@
+import type { ExecutionApi } from './execution'
 import type { ProviderId } from './catalog'
 import type { CorePing, CoreStatus } from './pythonCore'
 import type { ProposalDecisionInput, ProposalReview, ApprovalRecord } from './proposals'
@@ -64,6 +65,7 @@ export interface Rect {
 
 /** Everything the renderer can ask the main process to do. */
 export interface GalaxyApi {
+  execution: ExecutionApi
   pythonCore: { status(): Promise<CoreStatus>; ping(): Promise<CorePing> }
   bootstrap(): Promise<Bootstrap>
 

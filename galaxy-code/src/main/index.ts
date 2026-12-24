@@ -178,6 +178,8 @@ if (!gotLock) {
     await hydrateShellPath()
     if (coreQuitStarted) return
     store.init()
+    await manager.recoverTasks().catch(() => console.error('Execution recovery could not read or update the task store.'))
+    if (coreQuitStarted) return
     void pythonCore.start().catch((error) => console.error('Python Core startup failed', error instanceof Error ? error.message : 'Unknown error'))
     if (process.platform === 'darwin' && isDev) app.dock?.setIcon(nativeImage.createFromPath(iconPath))
 

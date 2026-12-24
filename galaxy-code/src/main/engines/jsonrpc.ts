@@ -30,6 +30,8 @@ export class RpcProcess {
   private buffer = ''
   private stderrTail: string[] = []
   private closed = false
+  private readonly closeResult: Promise<void>
+  private closeObserved = false
   private exitListeners = new Set<(reason: string) => void>()
 
   onNotification: (method: string, params: unknown) => void = () => {}
@@ -52,6 +54,7 @@ export class RpcProcess {
       if (this.stderrTail.length > 30) this.stderrTail.shift()
     })
     this.child.on('error', (err) => this.fail(`Could not start ${options.command}: ${err.message}`))
+    this.closeResult = new Promise((resolve) => this.child.once('close', () => { this.closeObserved = true; resolve() }))
     this.child.on('close', (code, signal) => {
       const detail = this.stderr()
       this.fail(`${options.command} exited${code !== null ? ` with code ${code}` : signal ? ` (${signal})` : ''}${detail ? `: ${detail}` : ''}`)
@@ -162,6 +165,17 @@ export class RpcProcess {
     this.write({ method, ...(params !== undefined ? { params } : {}) })
   }
 
+  async waitForClose(timeoutMs: number): Promise<boolean> {
+    if (this.closeObserved) return true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        this.closeResult.then(() => true),
+        new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), timeoutMs) })
+      ])
+    } finally { clearTimeout(timer) }
+  }
+
   kill(): void {
     if (this.closed) return
     try {
@@ -172,11 +186,11 @@ export class RpcProcess {
     }
     setTimeout(() => {
       try {
-        if (this.child.exitCode === null) this.child.kill('SIGKILL')
+        if (this.child.exitCode === null && this.child.signalCode === null) this.child.kill('SIGKILL')
       } catch {
         // already gone
       }
-    }, 2000)
+    }, 2000).unref()
     this.fail('Process stopped')
   }
 }

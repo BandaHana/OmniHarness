@@ -9,6 +9,7 @@ export interface RestrictedBridgePolicy {
   readonly runtimeId: 'opencode-acp'
   readonly taskId: string
   readonly workspaceId: string
+  readonly execution?: { readonly taskId: string; readonly generation: number }
   readonly isActive: () => boolean
 }
 
@@ -21,6 +22,9 @@ export async function assertRestrictedBridgeCall(policy: RestrictedBridgePolicy,
   const { session } = env
   const worktree = session.chat.worktree
   const binding = worktree?.restricted
+  if (policy.execution?.taskId !== env.execution?.taskId || policy.execution?.generation !== env.execution?.generation) {
+    throw new Error('Restricted ACP Bridge execution binding is invalid.')
+  }
   if (policy.runtimeId !== 'opencode-acp' || !binding || binding.runtimeId !== policy.runtimeId ||
       session.id !== policy.taskId || session.agentId !== 'main' || binding.taskId !== policy.taskId ||
       binding.workspaceId !== policy.workspaceId || binding.projectId !== session.chat.projectId ||
@@ -31,5 +35,6 @@ export async function assertRestrictedBridgeCall(policy: RestrictedBridgePolicy,
     throw new Error('Restricted ACP Bridge tool is not allowed in this active connection.')
   }
   await verifyReadBoundary({ root: worktree.path, device: binding.rootDevice, inode: binding.rootInode })
-  if (env.signal.aborted || (name !== undefined && !policy.isActive())) throw new Error('Restricted ACP Bridge connection stopped.')
+  if (name !== undefined && env.execution) await env.execution.validate(session, env.cwd, 'opencode-acp')
+  if (env.signal.aborted || env.proposalSignal?.aborted || (name !== undefined && !policy.isActive())) throw new Error('Restricted ACP Bridge connection stopped.')
 }

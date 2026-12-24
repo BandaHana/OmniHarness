@@ -19,7 +19,7 @@ const time = z.iso.datetime()
 const status = z.enum(['approved', 'rejected', 'revoked', 'superseded'])
 const ref = { proposalId: id, version, contentHash: hash }
 const scopeSchema = z.strictObject({
-  projectId: id.nullable(), chatId: id, runtimeId: runtime, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable()
+  projectId: id.nullable(), chatId: id, runtimeId: runtime, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable(), configurationFingerprint: hash.optional()
 })
 const documentSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -46,7 +46,7 @@ export function sameRef(a: ProposalRef, b: ProposalRef): boolean {
 
 export function sameScope(a: ApprovalScope, b: ApprovalScope): boolean {
   return a.projectId === b?.projectId && a.chatId === b.chatId && a.runtimeId === b.runtimeId &&
-    a.workspace === b.workspace && a.worktreeId === b.worktreeId
+    a.workspace === b.workspace && a.worktreeId === b.worktreeId && a.configurationFingerprint === b.configurationFingerprint
 }
 
 export function latestVersion(document: ProposalDocument): ProposalVersion {

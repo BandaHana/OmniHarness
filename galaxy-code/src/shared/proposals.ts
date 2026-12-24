@@ -37,6 +37,7 @@ export interface ApprovalScope {
   readonly runtimeId: RuntimeId
   readonly workspace: 'local' | 'worktree'
   readonly worktreeId: string | null
+  readonly configurationFingerprint?: string
 }
 
 export interface ApprovalRecord extends ProposalRef {
