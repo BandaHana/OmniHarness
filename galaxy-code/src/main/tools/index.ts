@@ -1,3 +1,4 @@
+import { hostExecutionEvent } from '../omniharness/governance/events'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -342,8 +343,31 @@ export async function runTool(
     return { itemId: item.id, result: { text: message, isError: true }, finish }
   }
 
+  const execution = env.execution
+  const operation = tool.kind === 'mcp' ? 'tool.mcp' : `tool.${tool.name}`
+  const metadata = { itemId: item.id, agentId: session.agentId }
+  let invoked = false
+  const authorize = async (): Promise<boolean> => {
+    try {
+      if (env.proposalSignal?.aborted) throw new Error('Proposal authorization ended.')
+      if (execution) {
+        if (!env.runtimeId) throw new Error('Missing operation runtime.')
+        await execution.validate(session, env.cwd, env.runtimeId)
+        execution.assertActive()
+        if (env.signal.aborted) throw new Error('Operation stopped.')
+      }
+      return true
+    } catch {
+      await execution?.record(hostExecutionEvent(operation, 'denied', { ...metadata, reason: 'task-authorization' }), true).catch(() => {})
+      return false
+    }
+  }
   try {
-    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
+    if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
+    if (execution && env.runtimeId === 'galaxy-native') {
+      await execution.record({ eventType: 'AgentActivity', source: 'native-agent', evidence: 'reported',
+        operation, status: 'requested', result: null, filePath: null, metadata })
+    }
     if (session.agentId !== 'main' && tool.kind === 'ask') return fail('Subagents cannot ask the user. Use Message to contact the parent agent.')
     const context = {
       ...env,
@@ -354,18 +378,28 @@ export async function runTool(
     let runInput = input
     let approval = tool.approval?.(input, env)
     if (approval && tool.beforeApproval) {
+      if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
+      execution?.assertActive()
       runInput = await tool.beforeApproval(input, context)
+      await execution?.record(hostExecutionEvent(operation, 'prepared', metadata), true)
       if (runInput !== input) approval = tool.approval?.(runInput, env)
     }
     if (approval) {
+      if (execution && !await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
       const verdict = await gate(session, env.permissionMode, { ...approval, itemId: item.id, kind: tool.kind })
+      await execution?.record(hostExecutionEvent(operation, verdict.allowed ? 'allowed' : 'denied', { ...metadata, gate: true }), true)
       if (!verdict.allowed) return fail(verdict.message, 'denied')
       if (env.signal.aborted) return fail('Stopped')
       session.update<ToolItem>(item.id, { status: 'running' })
     }
 
-    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
+    if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
+    execution?.assertActive()
+    if (['Bash', 'Lint', 'CreateRepo', 'Computer', 'Browser', 'AwaitShell'].includes(tool.name) || tool.kind === 'mcp') env.noteDelegatedEffect?.()
+    invoked = true
     const result = await tool.execute(runInput, context)
+    invoked = false
+    await execution?.record(hostExecutionEvent(operation, result.pending ? 'pending' : result.isError ? 'failed' : 'completed', metadata), true)
 
     const current = session.item<ToolItem>(item.id)
     if (result.pending) return { itemId: item.id, result }
@@ -386,6 +420,7 @@ export async function runTool(
     })
     return { itemId: item.id, result, finish }
   } catch (err) {
+    if (invoked) await execution?.record(hostExecutionEvent(operation, 'failed', metadata), true).catch(() => {})
     if (isAbortError(err) || env.signal.aborted) return fail('Stopped')
     const message = err instanceof ToolInputError ? `Invalid input: ${err.message}` : errorMessage(err)
     return fail(message)

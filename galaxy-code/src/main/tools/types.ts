@@ -1,5 +1,7 @@
 import type { PermissionMode, SkillInfo, ToolKind, ToolMeta } from '@shared/types'
 import type { GateRequest } from '../agent/approval'
+import type { TaskExecution } from '../omniharness/governance/executionGovernance'
+import type { RuntimeId } from '@shared/omniharness'
 import type { Session } from '../agent/session'
 
 export interface ToolImage {
@@ -30,6 +32,10 @@ export interface ToolContext {
   cwd: string
   signal: AbortSignal
   proposalSignal?: AbortSignal
+  execution?: TaskExecution
+  runtimeId?: RuntimeId
+  noteDelegatedEffect?: () => void
+  noteRuntimeExit?: (closed: boolean) => void
   permissionMode: PermissionMode
   /** Timeline item of this call. */
   itemId: string

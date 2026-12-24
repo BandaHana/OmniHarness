@@ -523,6 +523,7 @@ export interface QueuedMessage {
   mode?: AgentMode
   plan?: string
   proposal?: ProposalBuildRequest
+  taskId?: string
   /** Set when the user pressed Start Multitasking: the agent is told, without the chat showing it. */
   multitaskStart?: boolean
 }
@@ -741,6 +742,7 @@ export interface UserItem extends ItemBase {
   mode?: AgentMode
   /** Set when the message was sent by Build: the plan file it carries out. Shown as a card instead of the text. */
   plan?: string
+  taskId?: string
   proposal?: ProposalBuildBinding
 }
 

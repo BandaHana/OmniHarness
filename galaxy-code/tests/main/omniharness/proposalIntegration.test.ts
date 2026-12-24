@@ -144,6 +144,18 @@ function gate() {
   return { blocked, release, hook: async () => { arrived(); await wait } }
 }
 
+async function tasks(chat: Chat) {
+  const result = await manager.execution.listTasks({ chatId: chat.id })
+  if (!result.ok) throw new Error(result.error.message)
+  return result.data.items
+}
+
+async function taskEvents(taskId: string) {
+  const result = await manager.execution.listEvents(taskId, { limit: 100 })
+  if (!result.ok) throw new Error(result.error.message)
+  return result.data.items
+}
+
 describe('Plan / Build through actual ChatManager and engines', () => {
   it('captures a Native Plan and admits only the approved frozen full content', async () => {
     const chat = createChat()
@@ -165,6 +177,83 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(fixture.prompts.at(-1)).not.toContain('UNAPPROVED RENDERER')
     const item = manager.items(chat.id).findLast((entry) => entry.kind === 'user')
     expect(item?.kind === 'user' && item.proposal).toMatchObject({ proposalId: v1.proposalId, version: 1, contentHash: v1.contentHash, approvalId: a1.approvalId })
+  })
+
+  it('binds an actual Native edit to a task and stores separate evidence, while preventing duplicate Build', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const approved = await approve(chat, review)
+    edit('*** Begin Patch\n*** Add File: governed-edit.txt\n+approved bytes\n*** End Patch')
+    await manager.send(build(chat, latest(review), approved.approvalId))
+    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+    const [task] = await tasks(chat)
+    expect(task).toMatchObject({ status: 'running', runtimeId: 'galaxy-native', proposalVersion: 1 })
+    const decision = manager.items(chat.id).findLast((item) => item.kind === 'tool' && item.approval)
+    if (decision?.kind !== 'tool' || !decision.approval) throw new Error('Missing host approval')
+    manager.approve(chat.id, decision.approval.id, 'allow')
+    await idle(chat)
+    expect(await readFile(join(workspace, 'governed-edit.txt'), 'utf8')).toContain('approved bytes')
+    expect((await tasks(chat))[0]).toMatchObject({ taskId: task.taskId, status: 'completed' })
+    expect(await manager.execution.getTask(task.taskId)).toMatchObject({ ok: true, data: {
+      approvalId: approved.approvalId, proposalContentHash: latest(review).contentHash, runtimeSessionId: expect.any(String),
+      workspaceId: expect.any(String), baseCommit: expect.any(String)
+    } })
+    const events = await taskEvents(task.taskId)
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventType: 'AgentActivity', source: 'native-agent', operation: 'tool.Edit', status: 'requested' }),
+      expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'allowed' }),
+      expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'completed' }),
+      expect.objectContaining({ eventType: 'WorkspaceChangeEvent', filePath: 'governed-edit.txt', status: 'changed' })
+    ]))
+    await expect(manager.send(build(chat, latest(review), approved.approvalId))).rejects.toThrow('already has')
+    const again = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+    expect(again.canBuild).toBe(false)
+    const second = await approve(chat, again)
+    await manager.send(build(chat, latest(again), second.approvalId))
+    await idle(chat)
+    expect(new Set((await tasks(chat)).map(({ taskId }) => taskId)).size).toBe(2)
+  })
+
+  it('cancels a queued task through the typed API without making a runtime call', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const approved = await approve(chat, review)
+    const stream = gate()
+    fixture.beforeStream = stream.hook
+    await manager.send({ chatId: chat.id, text: 'Read-only blocker', attachments: [], mode: 'ask' })
+    await stream.blocked
+    const before = fixture.prompts.length
+    try {
+      await manager.send(build(chat, latest(review), approved.approvalId))
+      const [task] = await tasks(chat)
+      expect(task.status).toBe('queued')
+      expect(await manager.execution.cancelTask(task.taskId)).toMatchObject({ ok: true, data: {
+        status: 'cancelled', startedAt: null, executionGeneration: expect.any(Number)
+      } })
+      expect(chat.queued).toEqual([])
+    } finally { stream.release() }
+    await idle(chat)
+    expect(fixture.prompts).toHaveLength(before)
+  })
+
+  it('rejects a waiting tool when the approved draft changes before the host operation', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const approved = await approve(chat, review)
+    edit('*** Begin Patch\n*** Add File: stale-operation.txt\n+should never appear\n*** End Patch')
+    await manager.send(build(chat, latest(review), approved.approvalId))
+    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+    const decision = manager.items(chat.id).findLast((item) => item.kind === 'tool' && item.approval)
+    if (decision?.kind !== 'tool' || !decision.approval) throw new Error('Missing host approval')
+    await writeFile(planDraftPath(chat.id), 'Draft revised while tool is waiting')
+    manager.approve(chat.id, decision.approval.id, 'allow')
+    await idle(chat)
+    await expect(readFile(join(workspace, 'stale-operation.txt'))).rejects.toThrow('ENOENT')
+    const [task] = await tasks(chat)
+    expect(task.status).toBe('cancelled')
+    expect(await taskEvents(task.taskId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'denied', metadata: expect.objectContaining({ reason: 'task-authorization' }) })
+    ]))
   })
 
   it('creates a new full version through an actual Native Plan correction and rejects the old approval', async () => {
@@ -233,6 +322,9 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     })
     await idle(chat)
     await expect(readFile(join(workspace, 'revoked.txt'))).rejects.toThrow()
+    const [cancelled] = await tasks(chat)
+    expect(cancelled.status).toBe('cancelled')
+    expect(await manager.execution.getTask(cancelled.taskId)).toMatchObject({ ok: true, data: { executionGeneration: 3 } })
     await expect(manager.send(build(chat, v, a1.approvalId))).rejects.toThrow('active approval')
   })
 
@@ -344,4 +436,69 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       store.settings.accounts.opencode.binaryPath = binary
     }
   }, 15_000)
+  it('revokes a governed ACP Bridge connection and records uncertainty after a cancellation timeout', async () => {
+    const chat = createChat()
+    await plan(chat)
+    const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
+    const originalArgs = agent.Args
+    const originalBinary = store.settings.accounts.opencode.binaryPath
+    const urlFile = join(fixture.root, 'task-bridge-fixture.txt')
+    const cancelFile = join(fixture.root, 'task-cancel-fixture.txt')
+    agent.Args = ['-e', `
+      const fs = require('node:fs')
+      const rl = require('node:readline').createInterface({input: process.stdin})
+      const reply = (data) => process.stdout.write(JSON.stringify({jsonrpc:'2.0', ...data}) + '\\n')
+      let bridge
+      rl.on('line', (line) => {
+        const m = JSON.parse(line)
+        if (m.method === 'initialize') reply({id:m.id,result:{protocolVersion:1,agentCapabilities:{mcpCapabilities:{http:true}}}})
+        if (m.method === 'session/new') {
+          bridge = m.params.mcpServers[0].url
+          reply({id:m.id,result:{sessionId:'cancel-fixture'}})
+        }
+        if (m.method === 'session/prompt') {
+          fs.writeFileSync(${JSON.stringify(urlFile)}, bridge)
+          reply({method:'session/update',params:{sessionId:'cancel-fixture',update:{sessionUpdate:'tool_call',toolCallId:'reported-1',kind:'edit',status:'completed'}}})
+        }
+        if (m.method === 'session/cancel') fs.writeFileSync(${JSON.stringify(cancelFile)}, 'cancel observed')
+      })
+    `]
+    store.settings.accounts.opencode.binaryPath = process.execPath
+    try {
+      manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
+      const review = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+      const approved = await approve(chat, review)
+      await manager.send(build(chat, latest(review), approved.approvalId))
+      let url = ''
+      await vi.waitFor(async () => {
+        url = await readFile(urlFile, 'utf8')
+        expect(url).toMatch(/^http:/)
+      }, { timeout: 10_000 })
+      const [task] = await tasks(chat)
+      const call = (name: string) => fetch(url, {
+        method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { todos: [] } } })
+      })
+      const allowed = await call('TodoWrite')
+      expect(await allowed.text()).toContain('"isError":false')
+      const forbidden = await call('Edit')
+      expect(await forbidden.text()).toContain('"isError":true')
+      expect(await manager.execution.cancelTask(task.taskId)).toMatchObject({ ok: true, data: { status: 'cancelling' } })
+      await vi.waitFor(async () => expect(await readFile(cancelFile, 'utf8')).toBe('cancel observed'))
+      const stale = await call('TodoWrite')
+      expect(stale.status === 404 || (await stale.text()).includes('"isError":true')).toBe(true)
+      await idle(chat)
+      expect((await tasks(chat))[0]).toMatchObject({ status: 'recovery_required' })
+      expect(await taskEvents(task.taskId)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ eventType: 'AgentActivity', source: 'acp-runtime', operation: 'acp.tool.edit' }),
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.cancel', status: 'timeout' }),
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.process', status: 'closed' })
+      ]))
+    } finally {
+      disposeAllAcp()
+      agent.Args = originalArgs
+      store.settings.accounts.opencode.binaryPath = originalBinary
+    }
+  }, 20_000)
+
 })
