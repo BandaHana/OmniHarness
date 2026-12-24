@@ -1,0 +1,265 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b7-1-product-value-revision-01",
+  "status": "completed",
+  "progress": {
+    "context_review": "completed",
+    "roadmap_revision": "completed",
+    "validation": "completed",
+    "handoff": "completed",
+    "implementation": "not_started"
+  },
+  "summary": "B7.1 只修订计划。保留全部 17 个旧任务 ID，15 个批次不变。新增 6 项，首批完善正式 Intent Alignment，批次 2 纳入项目记忆和只读范围核对。",
+  "deliverables": [
+    "OMNIHARNESS_ARCHITECTURE.md",
+    "ROADMAP.md",
+    "TECHNICAL_DECISIONS.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_1_CHANGELOG.md",
+    "reports/integration/B7_1_PRODUCT_VALUE_REVISION.json",
+    "reports/integration/B7_1_PRODUCT_VALUE_REVISION.md",
+    "reports/handoffs/B7-1-ROADMAP-REVISION/HANDOFF.md",
+    "reports/handoffs/B7-1-ROADMAP-REVISION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-1-product-value-revision-01.json"
+  ],
+  "changed_files": [
+    "OMNIHARNESS_ARCHITECTURE.md",
+    "ROADMAP.md",
+    "TECHNICAL_DECISIONS.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_1_CHANGELOG.md",
+    "reports/integration/B7_1_PRODUCT_VALUE_REVISION.json",
+    "reports/integration/B7_1_PRODUCT_VALUE_REVISION.md",
+    "reports/handoffs/B7-1-ROADMAP-REVISION/HANDOFF.md",
+    "reports/handoffs/B7-1-ROADMAP-REVISION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-1-product-value-revision-01.json"
+  ],
+  "tests": [
+    {
+      "kind": "document_validation",
+      "command": "python3 /tmp/omniharness-b71-check.py",
+      "status": "passed",
+      "detail": "Structurally validated both JSON plans, 23 tasks, dependency graph, local links, observed source paths and preserved B6 files."
+    },
+    {
+      "kind": "git_validation",
+      "command": "git diff --check; git diff --name-only <B6.2> -- galaxy-code AGENTS.md reports/product-audit",
+      "status": "passed",
+      "detail": "Only intended planning documents changed."
+    },
+    {
+      "kind": "product_test_typecheck_build",
+      "command": "npm test / npm run typecheck / npm run build",
+      "status": "not_run",
+      "reason": "Planning phase only."
+    },
+    {
+      "kind": "live_runtime",
+      "status": "not_run",
+      "reason": "Model requests and real Runtime run out of scope."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b7-1-roadmap",
+    "worktree": "worktrees/phase-b7-1-roadmap",
+    "commit": "ed4f2e3fd95571a2c27539aa66d7d50302734626",
+    "commit_scope": "Clean planning checkpoint before publishing this handoff",
+    "baseline_commit": "3b6b5cff485bb5847dc3a1706e190e9d6f6c8b20",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "integrated_into_main": false,
+    "pushed": false,
+    "main_existing_changes": [
+      "AGENTS.md"
+    ]
+  },
+  "blockers": [
+    "用户是否批准 Batch 1 及 R 轨的独立环境、模型、OpenCode 路径、预算、数据出站。C01 双方签收精确类型后才开始共享实现。",
+    "Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。",
+    "范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。",
+    "Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。"
+  ],
+  "risks": [
+    {
+      "id": "AUTHORITY",
+      "constraint": "TypeScript Main 唯一审批与任务权威，保持 Runtime Adapter 和 typed Electron IPC；无 FastAPI、Python Memory 和新持久化权威。"
+    },
+    {
+      "id": "IMMUTABILITY",
+      "constraint": "ProposalVersion 不可变，批准绑定版本哈希；新版本与目标 Runtime 要独立批准。"
+    },
+    {
+      "id": "GATE",
+      "constraint": "Memory、预览和范围观察不能发放权限、绕过宿主 Gate 或恢复旧 executionGeneration。"
+    },
+    {
+      "id": "ACP",
+      "constraint": "Restricted ACP 保留宿主写入硬拒绝、工作树受限读、Ask/TodoWrite 白名单。OpenCode 自有工具和 OS 边界不变。"
+    },
+    {
+      "id": "TOCTOU",
+      "constraint": "CORE-01 路径创建/删除竞态仍存在。"
+    },
+    {
+      "id": "PARTIAL_PATCH",
+      "constraint": "Native 多文件补丁可能部分应用。"
+    },
+    {
+      "id": "DELEGATED",
+      "constraint": "Native 子进程/委托操作及停止程度仍受外部能力限制。"
+    },
+    {
+      "id": "LIVE",
+      "constraint": "Fixture 与 Live 分别验收，真实用量、费用上限及运行时能力仍需独立核验。"
+    }
+  ],
+  "next_action": "暂停，等待用户正式批准 Batch 1 或独立 R 轨准备。先签收 C01，再开始共享实施。",
+  "decisions": [
+    {
+      "id": "A",
+      "title": "Intent Alignment 首批产品标准",
+      "batch": "1",
+      "tasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-I01",
+        "B7-U04",
+        "B7-C05",
+        "B7-U06"
+      ],
+      "dependsOn": [
+        "B7-C01"
+      ]
+    },
+    {
+      "id": "B",
+      "title": "Shared Project Memory MVP 返回主干",
+      "batch": "2",
+      "tasks": [
+        "B7-C07",
+        "B7-C08",
+        "B7-U09",
+        "B7-C06",
+        "B7-U07",
+        "B7-I02"
+      ],
+      "dependsOn": [
+        "B7-I01",
+        "M1",
+        "M2"
+      ]
+    },
+    {
+      "id": "C",
+      "title": "Scope Deviation 事后只读核对",
+      "batch": "2",
+      "tasks": [
+        "B7-C09",
+        "B7-U10",
+        "B7-I02"
+      ],
+      "dependsOn": [
+        "B7-C04",
+        "S1"
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "id": "1",
+      "title": "Core Product Experience",
+      "exit": "C01 冻结。隔离 Electron 完成正式 Intent Preview、纠错完整 v2、独立批准 Build、Runtime 能力披露、实时 Monitor、Diff 和安全恢复。"
+    },
+    {
+      "id": "2",
+      "title": "Cross-Runtime Intelligence & Verification",
+      "exit": "结构化方案预览、证据比对、项目隔离 Memory MVP、可审计投影、重新授权的结构化 Runtime 交接通过联合宿主验收。"
+    },
+    {
+      "id": "3",
+      "title": "Advanced Experience",
+      "exit": "更复杂的技术与视觉 Artifact 通过版本绑定和既有安全渲染评审后交付；协作偏好与后台提示按进度安排。"
+    },
+    {
+      "id": "R",
+      "title": "独立 Runtime 验收",
+      "exit": "Native 和 OpenCode 分别授权、实测、记录版本、配置、用量和未验证路径。Fixture 不计入 Live。"
+    }
+  ],
+  "implementationAuthorized": false,
+  "read_order": [
+    "AGENTS.md",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/handoffs/B7-1-ROADMAP-REVISION/HANDOFF.md",
+    "Specific source for selected task"
+  ],
+  "roadmap": "reports/integration/B7_FINAL_ROADMAP.json",
+  "preservation": {
+    "originalTaskCount": 17,
+    "retainedTaskIds": [
+      "B7-C01",
+      "B7-C02",
+      "B7-C03",
+      "B7-U01",
+      "B7-U02",
+      "B7-U03",
+      "B7-I01",
+      "B7-U04",
+      "B7-C04",
+      "B7-U05",
+      "B7-C05",
+      "B7-U06",
+      "B7-C06",
+      "B7-U07",
+      "B7-U08",
+      "B7-R01",
+      "B7-R02"
+    ],
+    "retainedInOriginalBatch": [
+      "B7-C01",
+      "B7-C02",
+      "B7-C03",
+      "B7-U01",
+      "B7-U02",
+      "B7-U03",
+      "B7-I01",
+      "B7-U04",
+      "B7-C04",
+      "B7-U05",
+      "B7-C05",
+      "B7-U06",
+      "B7-U08",
+      "B7-R01",
+      "B7-R02"
+    ],
+    "movedTasks": {
+      "B7-C06": [
+        "3",
+        "2"
+      ],
+      "B7-U07": [
+        "3",
+        "2"
+      ]
+    },
+    "newTaskIds": [
+      "B7-C09",
+      "B7-U10",
+      "B7-C07",
+      "B7-C08",
+      "B7-U09",
+      "B7-I02"
+    ],
+    "unchangedFoundations": [
+      "三批产品轨及 R 验收轨",
+      "C01 先行和分阶段后续契约",
+      "原 Batch 1 七个任务 ID",
+      "TypeScript Main、Electron IPC、原 Adapter、安全与冻结版本审批",
+      "两 Agent 所有权和独立 worktree"
+    ]
+  },
+  "report_type": "handoff"
+}
