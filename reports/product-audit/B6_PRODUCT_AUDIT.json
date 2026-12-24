@@ -1,0 +1,907 @@
+{
+  "schema_version": "1.0",
+  "phase": "B6-PRODUCT-AUDIT",
+  "status": "completed",
+  "audit_date": "2026-12-24",
+  "auditor": "agent-b",
+  "git_baseline": {
+    "source_branch": "integration/phase-b4-b5",
+    "base_commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "audit_branch": "agent-b-b6-product-audit"
+  },
+  "evidence_boundaries": {
+    "source_reviewed": {
+      "status": "completed",
+      "scope": "galaxy-code/src/renderer/** and galaxy-code/src/main/** at commit 7d10db1"
+    },
+    "electron_screenshot_verified": {
+      "status": "completed",
+      "note": "Visual review of 4 Electron screenshots captured with synthetic local model stream responses during B4/B5 integration acceptance.",
+      "artifacts": [
+        "reports/integration/screenshots/execution-timeline.png",
+        "reports/integration/screenshots/ipc-error.png",
+        "reports/integration/screenshots/task-cancelled.png",
+        "reports/integration/screenshots/task-workspace-diff.png"
+      ]
+    },
+    "fixture_path_reviewed": {
+      "status": "completed",
+      "scope": "galaxy-code/src/renderer/src/execution/fixtures.ts and VITE_EXECUTION_FIXTURES=1 isolation path"
+    },
+    "live_runtime": {
+      "status": "not_run",
+      "reason": "B6 audit restrictions prohibit real API requests, live OpenCode ACP prompts, and user config modifications."
+    }
+  },
+  "audited_modules": [
+    {
+      "id": "agent-interaction",
+      "name": "Agent Interaction",
+      "subcomponents": [
+        "Agent Chat",
+        "User Input (Composer)",
+        "Plan Review",
+        "Proposal Revision",
+        "Approval",
+        "Build"
+      ],
+      "key_files": [
+        "galaxy-code/src/renderer/src/components/Composer.tsx",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/lib/plan.ts",
+        "galaxy-code/src/renderer/src/components/ApprovalPrompt.tsx",
+        "galaxy-code/src/main/agent/prompt.ts",
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts"
+      ],
+      "finding_ids": ["GAP-01", "GAP-02", "GAP-10", "GAP-13", "GAP-16", "GAP-18"],
+      "verdict": "Versioned approval gating exists in Main, but the human-facing Intent Alignment loop (triage, structured dual-layer preview, misunderstanding correction, flexible version comparison) is incomplete and ordinary-turn action chips break on governed chats."
+    },
+    {
+      "id": "execution-monitor",
+      "name": "Execution Monitor",
+      "subcomponents": [
+        "Task List",
+        "Task Detail",
+        "Execution Timeline",
+        "Runtime Status",
+        "Proposal Status",
+        "Progress",
+        "ETA",
+        "Cancellation",
+        "Workspace Changes"
+      ],
+      "key_files": [
+        "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+        "galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx",
+        "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+        "galaxy-code/src/renderer/src/components/execution/ProposalStatusCard.tsx",
+        "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx",
+        "galaxy-code/src/renderer/src/execution/adapter.ts",
+        "galaxy-code/src/renderer/src/execution/viewModels.ts",
+        "galaxy-code/src/main/omniharness/governance/executionApi.ts"
+      ],
+      "finding_ids": ["GAP-03", "GAP-06", "GAP-09", "GAP-10", "GAP-11", "GAP-14", "GAP-19", "GAP-20"],
+      "verdict": "Strong three-source evidence separation inside Monitor, but live IPC drops capability snapshots and proposal status, active tasks lack auto-refresh and human-readable titles, and timeline operation mapping has bugs."
+    },
+    {
+      "id": "multi-runtime-experience",
+      "name": "Multi-Runtime Experience",
+      "subcomponents": [
+        "Runtime Selection",
+        "Capability Transparency",
+        "Permission Differences",
+        "Cross-Runtime Handoff",
+        "Task Distinction"
+      ],
+      "key_files": [
+        "galaxy-code/src/renderer/src/components/SubscriptionPicker.tsx",
+        "galaxy-code/src/renderer/src/components/AcpOptions.tsx",
+        "galaxy-code/src/renderer/src/components/ModelPicker.tsx",
+        "galaxy-code/src/main/agent/manager.ts"
+      ],
+      "finding_ids": ["GAP-03", "GAP-04", "GAP-07", "GAP-08", "GAP-17"],
+      "verdict": "Runtime picker conflates billing subscriptions with external runtimes, exposes unsupported modes and misleading permission choices for Restricted OpenCode ACP, and drops replay context during governed handoffs."
+    },
+    {
+      "id": "failure-and-recovery",
+      "name": "Failure and Recovery",
+      "subcomponents": [
+        "Agent Misunderstanding",
+        "API Failure",
+        "Runtime Disconnect",
+        "User Cancellation",
+        "Approval Rejection",
+        "Task Recovery",
+        "File Modification Conflict"
+      ],
+      "key_files": [
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+        "galaxy-code/src/renderer/src/components/PythonCoreNotice.tsx",
+        "galaxy-code/src/renderer/src/App.tsx",
+        "galaxy-code/src/main/omniharness/governance/executionGovernance.ts"
+      ],
+      "finding_ids": ["GAP-01", "GAP-05", "GAP-12"],
+      "verdict": "Safe fail-closed cancellation exists, but recovery lacks actionable CTAs, consumed approvals show misleading scope-changed errors, failure reasons are overwritten with generic strings, and raw IPC errors leak into the UI."
+    },
+    {
+      "id": "visual-design",
+      "name": "Visual Design",
+      "subcomponents": [
+        "Information Hierarchy",
+        "Page Layout",
+        "Visual Consistency",
+        "Status Colors",
+        "Icons",
+        "Information Density",
+        "Empty States",
+        "Error States",
+        "Responsive Layout"
+      ],
+      "key_files": [
+        "galaxy-code/src/renderer/src/styles.css",
+        "galaxy-code/src/renderer/src/components/execution/statusStyles.ts",
+        "galaxy-code/src/renderer/src/components/timeline/Timeline.tsx",
+        "galaxy-code/src/renderer/src/App.tsx"
+      ],
+      "finding_ids": ["GAP-09", "GAP-14", "GAP-15", "GAP-17"],
+      "verdict": "Reusing Galaxy Code's shell keeps visual restraint intact, but light-mode card flatness, wide @2xl split threshold, silent side-panel auto-close, YAML frontmatter leakage, and unavailable ProgressPanel clutter degrade polish."
+    }
+  ],
+  "severity": {
+    "P0": 6,
+    "P1": 7,
+    "P2": 4,
+    "P3": 3,
+    "total": 20,
+    "by_level": {
+      "P0": ["GAP-01", "GAP-02", "GAP-03", "GAP-04", "GAP-05", "GAP-06"],
+      "P1": ["GAP-07", "GAP-08", "GAP-09", "GAP-10", "GAP-11", "GAP-12", "GAP-13"],
+      "P2": ["GAP-14", "GAP-15", "GAP-16", "GAP-17"],
+      "P3": ["GAP-18", "GAP-19", "GAP-20"]
+    }
+  },
+  "usability_findings": [
+    {
+      "id": "GAP-01",
+      "title": "Action chips and ordinary follow-ups error on proposal-governed chats",
+      "module": "agent-interaction, failure-and-recovery",
+      "severity": "P0",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "Composer.tsx:1744-1748 (Continue chip visible in task-cancelled.png)",
+        "SidePanel.tsx:1003 (WorktreeBar.askAgent)",
+        "App.tsx:266 (fixWithAgent)",
+        "manager.ts:269-277 (guardOrdinaryTurn)"
+      ],
+      "current_behavior": "Any ordinary message (without mode 'plan' or 'ask' on galaxy-native) throws 'This chat has a versioned proposal. Use Galaxy Native Plan to revise it or Build an approved version.'",
+      "user_impact": "Clicking built-in recovery/follow-up actions after cancel, error, or conflict leads straight to an unexpected governance rejection."
+    },
+    {
+      "id": "GAP-02",
+      "title": "Incomplete pre-execution Intent Alignment loop and cramped raw Markdown review popover",
+      "module": "agent-interaction",
+      "severity": "P0",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "PlanReview.tsx:13-118",
+        "Composer.tsx:730,1514-1526",
+        "prompt.ts:248-267",
+        "proposalManager.ts:135-146"
+      ],
+      "current_behavior": "Plan pill disappears after turn 1; planMode prompt lacks plain-language vs technical layering and misunderstanding restatement; BuildButton popover displays raw Markdown + YAML frontmatter in a 38vh <pre> box; Reject provides no correction input box.",
+      "user_impact": "Non-expert users cannot easily catch misunderstandings before execution or smoothly submit corrections to regenerate a complete revised proposal."
+    },
+    {
+      "id": "GAP-03",
+      "title": "Live IPC adapter drops Runtime Capability Snapshots and Proposal Status",
+      "module": "execution-monitor, multi-runtime-experience",
+      "severity": "P0",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "execution/adapter.ts:134-156",
+        "executionApi.ts:62-70",
+        "RuntimeStatusPanel.tsx:114-121",
+        "ProposalStatusCard.tsx:16-79",
+        "viewModels.ts:471-530",
+        "reports/integration/screenshots/execution-timeline.png"
+      ],
+      "current_behavior": "IpcExecutionDataAdapter.listRuntimes() hardcodes capabilitySnapshot: null and status: 'unverified' for Galaxy Native. getProposalStatus() always returns null, falling back to green 'Bound to Approval' with userGoal: null and approvedWorkspace: null.",
+      "user_impact": "Users cannot verify real runtime capabilities and may mistake a revoked or superseded proposal for an actively bound approval."
+    },
+    {
+      "id": "GAP-04",
+      "title": "Runtime and Permission pickers misrepresent Restricted OpenCode ACP capabilities",
+      "module": "multi-runtime-experience",
+      "severity": "P0",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "SubscriptionPicker.tsx:11-85",
+        "Composer.tsx:58-92,730",
+        "manager.ts:588,1007"
+      ],
+      "current_behavior": "Switcher labeled 'Subscription' mixes billing accounts with external runtimes. When OpenCode ACP is selected, Composer still enables Ask/Plan/Multitask (throwing at runtime) and PermissionPicker still shows Full Access / Accept Edits.",
+      "user_impact": "Users may falsely believe OpenCode ACP enforces host-side Full/Accept-Edits controls or supports planning modes, causing runtime errors and security confusion."
+    },
+    {
+      "id": "GAP-05",
+      "title": "Task recovery dead-end, misleading re-approval error, and stripped failure reasons",
+      "module": "failure-and-recovery",
+      "severity": "P0",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "manager.ts:249-251,1077",
+        "PlanReview.tsx:95-100",
+        "TaskDetail.tsx:180-200",
+        "executionGovernance.ts:212-234"
+      ],
+      "current_behavior": "Consumed approval returns canBuild: false which PlanReview misreports as 'Runtime or workspace changed.' TaskDetail recovery banner has no CTA buttons. manager.ts:1077 overwrites root failure details with generic text.",
+      "user_impact": "Users hit a dead-end after crashes, disconnects, or API errors with misleading guidance and no one-click recovery path."
+    },
+    {
+      "id": "GAP-06",
+      "title": "Execution Monitor lacks live updates for active tasks and human-readable task identity",
+      "module": "execution-monitor",
+      "severity": "P0",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "ExecutionMonitorPane.tsx:314-318",
+        "executionApi.ts:25-35",
+        "viewModels.ts:311-319",
+        "reports/integration/screenshots/execution-timeline.png",
+        "reports/integration/screenshots/task-workspace-diff.png"
+      ],
+      "current_behavior": "Polling runs only when status === 'cancelling'; active tasks and elapsed time freeze until manual refresh. Live tasks all render as 'Galaxy Native · Proposal v1' with no projectName, chatTitle, or userGoal.",
+      "user_impact": "Users cannot track live progress reliably or distinguish concurrent tasks across projects."
+    },
+    {
+      "id": "GAP-07",
+      "title": "Cross-runtime handoff silently drops replay on governed builds and lacks structured handoff UI",
+      "module": "multi-runtime-experience",
+      "severity": "P1",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "manager.ts:448-455,1030-1033,1274-1280",
+        "SubscriptionPicker.tsx:26-27",
+        "ChatMenu.tsx"
+      ],
+      "current_behavior": "Switching runtime queues replay, but manager.ts:1030-1033 deletes and ignores it when protectedBuild is true. No UI lets users review transferred context or understand that permissions do not transfer.",
+      "user_impact": "Continuing an unfinished task on a different runtime loses context silently and forces manual reconstruction."
+    },
+    {
+      "id": "GAP-08",
+      "title": "Global-only MEMORY.md causes cross-project contamination and ACP memory blindness",
+      "module": "multi-runtime-experience",
+      "severity": "P1",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "services/memory.ts:5-8",
+        "prompt.ts:62",
+        "Settings.tsx:1941,2037-2045"
+      ],
+      "current_behavior": "memoryPath() ignores projectPath; Restricted ACP skips readMemory() completely. No provenance, verification status, staleness handling, or in-workspace Memory UI exists.",
+      "user_impact": "Native chats leak notes between unrelated projects while OpenCode ACP loses all shared project knowledge."
+    },
+    {
+      "id": "GAP-09",
+      "title": "Timeline operation-mapping bugs and developer jargon overload",
+      "module": "execution-monitor, visual-design",
+      "severity": "P1",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "viewModels.ts:249-290,378-395",
+        "ExecutionTimeline.tsx:55-80",
+        "TaskDetail.tsx:148-158",
+        "statusStyles.ts:44-53",
+        "reports/integration/screenshots/execution-timeline.png",
+        "reports/integration/screenshots/task-cancelled.png"
+      ],
+      "current_behavior": "task.lifecycle is unmapped (4 raw cards at top of timeline); tool.Read fails lowercase match in OPERATION_LABELS and FOLDABLE_AGENT_OPERATIONS. Primary UI exposes Gen 2, SHA-256, UTC timestamps, and internal cancellation wording.",
+      "user_impact": "Timeline noise and jargon obscure what the agent is actually doing."
+    },
+    {
+      "id": "GAP-10",
+      "title": "Chat timeline lacks provenance cues; Changes tab has tracked/untracked contradiction and no scope-deviation alert",
+      "module": "execution-monitor, agent-interaction",
+      "severity": "P1",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "Timeline.tsx:190-270",
+        "TaskDetail.tsx:346-423",
+        "ExecutionMonitorPane.tsx:396-409",
+        "reports/integration/phase-b4-b5-integration.json"
+      ],
+      "current_behavior": "Main Chat Timeline renders all tool cards identically with no Host-Verified vs Runtime-Managed badge. Workspace-Observed Changes includes untracked files while Open Git Diff shows only tracked paths. No UI flags files edited outside approved proposal scope.",
+      "user_impact": "Users lose evidence distinction outside the Monitor pane and may miss untracked changes or out-of-scope edits."
+    },
+    {
+      "id": "GAP-11",
+      "title": "No cross-conversation search or project filtering for historical tasks and proposals",
+      "module": "execution-monitor",
+      "severity": "P1",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "Sidebar.tsx:249-256",
+        "TaskList.tsx:82-104",
+        "viewModels.ts:413-432"
+      ],
+      "current_behavior": "Sidebar searches only chat.title; TaskList has no project filter and cannot search proposal goals or modified files.",
+      "user_impact": "Users cannot quickly retrieve past tasks or proposals across conversations."
+    },
+    {
+      "id": "GAP-12",
+      "title": "Raw Electron IPC errors and bare Python Core failure notice lack actionable guidance",
+      "module": "failure-and-recovery",
+      "severity": "P1",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "execution/adapter.ts:62-68,139",
+        "TaskList.tsx:111-121",
+        "PythonCoreNotice.tsx:23-26",
+        "reports/integration/screenshots/ipc-error.png"
+      ],
+      "current_behavior": "ipc-error.png displays 'UNAVAILABLE: Error invoking remote method galaxy:invoke...'; PythonCoreNotice outputs raw error without impact explanation or retry.",
+      "user_impact": "Users cannot tell whether core workflows are still safe to use or what action fixes the error."
+    },
+    {
+      "id": "GAP-13",
+      "title": "Proposal version comparison limited to adjacent versions inside raw popover",
+      "module": "agent-interaction",
+      "severity": "P1",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "PlanReview.tsx:48-55,96-98",
+        "proposalManager.ts:171-180"
+      ],
+      "current_behavior": "Backend supports comparing any two versions, but UI only exposes parentVersion -> version in a small raw <pre> diff.",
+      "user_impact": "After multiple revisions users cannot compare the latest proposal directly against v1 or inspect a clear revision summary."
+    },
+    {
+      "id": "GAP-14",
+      "title": "ProgressPanel occupies top of Task Detail Overview with permanent Unavailable placeholders",
+      "module": "execution-monitor, visual-design",
+      "severity": "P2",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "ProgressPanel.tsx:1-92",
+        "executionApi.ts:28",
+        "ExecutionMonitorPane.tsx:161"
+      ],
+      "current_behavior": "In live IPC mode, progress is null and historical samples are empty, leaving three permanent placeholder boxes at the top of Overview.",
+      "user_impact": "Visual clutter pushes useful proposal and workspace context down."
+    },
+    {
+      "id": "GAP-15",
+      "title": "Light-mode card flatness, wide @2xl split breakpoint, silent side-panel close, and YAML frontmatter leak",
+      "module": "visual-design",
+      "severity": "P2",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "styles.css:113-116",
+        "App.tsx:161,214-217",
+        "ExecutionMonitorPane.tsx:231",
+        "Timeline.tsx:42-45,109-123"
+      ],
+      "current_behavior": "Light theme sets --bg-elev: var(--bg) inside .chat-surface; split layout waits for 672px; side panel closes silently below ~1052px viewport; Build v1 card displays raw YAML frontmatter.",
+      "user_impact": "Reduced visual hierarchy, unexpected panel disappearance on narrower windows, and messy metadata in chat cards."
+    },
+    {
+      "id": "GAP-16",
+      "title": "Missing User Collaboration Profile in Settings",
+      "module": "agent-interaction",
+      "severity": "P2",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "Settings.tsx (no Collaboration section)",
+        "PROJECT_BRIEF.md Section 3.9"
+      ],
+      "current_behavior": "No setting controls explanation depth, auto-plan threshold, or default confirmation style.",
+      "user_impact": "Users cannot tailor how collaborative or concise the agent behaves across projects."
+    },
+    {
+      "id": "GAP-17",
+      "title": "Empty TaskList lacks guided CTA and RuntimeStatusPanel lacks side-by-side comparison matrix",
+      "module": "visual-design, multi-runtime-experience",
+      "severity": "P2",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "TaskList.tsx:128-137",
+        "RuntimeStatusPanel.tsx:46-64",
+        "App.tsx:135-156"
+      ],
+      "current_behavior": "Empty TaskList shows static copy only; RuntimeStatusPanel lists stacked cards without a side-by-side capability matrix.",
+      "user_impact": "First-time users lack an obvious entry point and cannot quickly compare Native vs OpenCode ACP."
+    },
+    {
+      "id": "GAP-18",
+      "title": "No task-type-adapted visual previews bound to immutable proposal versions",
+      "module": "agent-interaction",
+      "severity": "P3",
+      "reuse_category": "reuse_galaxy_code",
+      "evidence": [
+        "prompt.ts:276-296",
+        "VisualView.tsx",
+        "PROJECT_BRIEF.md Section 3.4"
+      ],
+      "current_behavior": "Proposals remain plain Markdown even for UI, data-flow, or schema tasks.",
+      "user_impact": "Non-technical users have to imagine visual or structural outcomes from text."
+    },
+    {
+      "id": "GAP-19",
+      "title": "No persisted historical duration samples or stage progress emitters for live ETA",
+      "module": "execution-monitor",
+      "severity": "P3",
+      "reuse_category": "build_in_omniharness",
+      "evidence": [
+        "ProgressPanel.tsx",
+        "viewModels.ts:554-614",
+        "PROJECT_BRIEF.md Section 9 P2"
+      ],
+      "current_behavior": "ETA works only with fixture duration samples.",
+      "user_impact": "Users have no rough remaining-time estimate during longer tasks."
+    },
+    {
+      "id": "GAP-20",
+      "title": "Sidebar Execution Monitor button lacks live badge and concurrent project-task overlap warning",
+      "module": "execution-monitor",
+      "severity": "P3",
+      "reuse_category": "modify_existing",
+      "evidence": [
+        "Sidebar.tsx:346-352",
+        "ExecutionMonitorPane.tsx:177-182"
+      ],
+      "current_behavior": "Closed side panel hides running/failed task states; overlapping tasks in the same project show no indicator.",
+      "user_impact": "Users may miss failed or recovery-required tasks while focusing on chat."
+    }
+  ],
+  "product_gaps": {
+    "focus_questions": [
+      {
+        "question": "Can users catch Agent misunderstandings before execution?",
+        "verdict": "Partially / Weak",
+        "gap_ids": ["GAP-02", "GAP-18"],
+        "summary": "No complexity triage or structured plain-language vs technical Intent Preview; proposals appear inside a narrow raw Markdown popover."
+      },
+      {
+        "question": "Can users effectively correct proposals?",
+        "verdict": "No / Broken workflow",
+        "gap_ids": ["GAP-01", "GAP-02", "GAP-13"],
+        "summary": "Reject has no correction input, ordinary follow-ups error under guardOrdinaryTurn, and version comparison is limited to adjacent raw diffs."
+      },
+      {
+        "question": "Can users understand task execution status?",
+        "verdict": "Partially",
+        "gap_ids": ["GAP-06", "GAP-09", "GAP-14", "GAP-19", "GAP-20"],
+        "summary": "Monitor shows status badges clearly, but active tasks do not auto-refresh, lack goal/project titles, bury tool events beneath raw task.lifecycle cards, and display jargon and empty ETA boxes."
+      },
+      {
+        "question": "Can users distinguish Agent self-report from host-verified facts?",
+        "verdict": "Yes in Monitor, No globally",
+        "gap_ids": ["GAP-03", "GAP-10"],
+        "summary": "Execution Monitor cleanly separates Host Verified, Workspace Observed, and Agent Report. Main Chat Timeline lacks these cues, and Changes has tracked/untracked discrepancy plus no scope-deviation banner."
+      },
+      {
+        "question": "Can users compare different Runtimes?",
+        "verdict": "No",
+        "gap_ids": ["GAP-03", "GAP-04", "GAP-17"],
+        "summary": "SubscriptionPicker mixes billing and runtimes, live IPC drops capability snapshots, ACP allows unsupported modes/permissions, and no side-by-side matrix exists."
+      },
+      {
+        "question": "Can users find historical tasks across conversations?",
+        "verdict": "No",
+        "gap_ids": ["GAP-11", "GAP-06"],
+        "summary": "Sidebar only searches chat.title; TaskList lacks project filter and searchable proposal/goal metadata."
+      },
+      {
+        "question": "What UX problems stem from missing Shared Project Memory?",
+        "verdict": "Significant cross-project and multi-runtime friction",
+        "gap_ids": ["GAP-08", "GAP-07"],
+        "summary": "Global MEMORY.md contaminates unrelated projects in Native while Restricted ACP skips memory entirely, with no provenance, staleness rules, or in-workspace Memory UI."
+      }
+    ],
+    "by_priority": {
+      "P0": ["GAP-01", "GAP-02", "GAP-03", "GAP-04", "GAP-05", "GAP-06"],
+      "P1": ["GAP-07", "GAP-08", "GAP-09", "GAP-10", "GAP-11", "GAP-12", "GAP-13"],
+      "P2": ["GAP-14", "GAP-15", "GAP-16", "GAP-17"],
+      "P3": ["GAP-18", "GAP-19", "GAP-20"]
+    }
+  },
+  "recommendations": [
+    {
+      "id": "GAP-01",
+      "title": "Make action chips and follow-up flows proposal-aware",
+      "problem": "Continue, Ask the agent to resolve, Fix with Agent, and normal follow-ups fail with governance errors on proposal-governed chats.",
+      "current_behavior": "guardOrdinaryTurn rejects ordinary messages while UI still renders ordinary-send buttons.",
+      "user_impact": "Users hit unexpected errors after clicking built-in recovery buttons.",
+      "proposed_solution": "Replace Continue on governed chats with Revise Proposal in Plan Mode / Re-review & Build; route follow-up corrections to Native Plan mode; add governed conflict-resolution flow.",
+      "implementation_complexity": "medium",
+      "dependencies": ["ProposalManager", "ChatManager.guardOrdinaryTurn", "Composer.tsx", "SidePanel.tsx", "App.tsx"],
+      "priority": "P0",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/Composer.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+        "galaxy-code/src/renderer/src/App.tsx",
+        "galaxy-code/src/main/agent/manager.ts"
+      ]
+    },
+    {
+      "id": "GAP-02",
+      "title": "Build Intent Alignment Engine and full-height Proposal Review tab",
+      "problem": "Missing complexity triage, structured dual-layer Intent Preview, and guided misunderstanding-correction workflow.",
+      "current_behavior": "Manual Plan mode discovery, 480px raw <pre> popover, no Reject correction input.",
+      "user_impact": "Users cannot reliably catch and fix misunderstandings before execution.",
+      "proposed_solution": "Add Level 1/2/3 triage, full-height SidePanel Intent Preview (plain-language vs technical toggle) reusing Markdown.tsx, and a Correct Misunderstanding form prompting full v(N+1) regeneration.",
+      "implementation_complexity": "high",
+      "dependencies": ["Structured ProposalVersion schema (Python P1 or TS B3 extension)", "prompt.ts", "PlanReview.tsx", "SidePanel.tsx"],
+      "priority": "P0",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+        "galaxy-code/src/main/agent/prompt.ts",
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts"
+      ]
+    },
+    {
+      "id": "GAP-03",
+      "title": "Expose live Capability Snapshots and Proposal Status over Electron IPC",
+      "problem": "IpcExecutionDataAdapter drops capability snapshots and proposal status.",
+      "current_behavior": "Galaxy Native renders Unverified; ProposalStatusCard falls back to green Bound to Approval without userGoal or live status.",
+      "user_impact": "Misleading capability and approval state display.",
+      "proposed_solution": "Expose real CapabilitySnapshot routes/summaries and live ProposalStatusRecord through executionApi and render plain-language capability summaries.",
+      "implementation_complexity": "medium",
+      "dependencies": ["Agent A B6 Runtime Readiness Audit", "executionApi.ts", "capabilityRegistry.ts", "execution/adapter.ts"],
+      "priority": "P0",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/main/omniharness/governance/executionApi.ts",
+        "galaxy-code/src/renderer/src/execution/adapter.ts",
+        "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+        "galaxy-code/src/renderer/src/components/execution/ProposalStatusCard.tsx"
+      ]
+    },
+    {
+      "id": "GAP-04",
+      "title": "Add honest Runtime capability badges and restrict ACP modes/permissions in UI",
+      "problem": "Runtime and permission pickers misrepresent Restricted OpenCode ACP capabilities.",
+      "current_behavior": "SubscriptionPicker mixes billing and runtimes; Composer allows unsupported Ask/Plan/Multitask and Full Access / Accept Edits on OpenCode ACP.",
+      "user_impact": "Runtime errors and false sense of host-side permission enforcement.",
+      "proposed_solution": "Show Host-Managed vs Restricted ACP badges and boundary banner; disable unsupported modes with tooltip; show read-only honest permission disclosure for Restricted ACP.",
+      "implementation_complexity": "medium",
+      "dependencies": ["GAP-03", "SubscriptionPicker.tsx", "Composer.tsx"],
+      "priority": "P0",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/SubscriptionPicker.tsx",
+        "galaxy-code/src/renderer/src/components/Composer.tsx"
+      ]
+    },
+    {
+      "id": "GAP-05",
+      "title": "Fix recovery dead-end, consumed-approval error copy, and root failure reasons",
+      "problem": "Recovery banner lacks actions, consumed approvals report scope change, and root errors are overwritten.",
+      "current_behavior": "No CTAs on recovery_required; misleading PlanReview copy; generic task.failureReason strings.",
+      "user_impact": "Users cannot diagnose failures or initiate safe recovery.",
+      "proposed_solution": "Add approvalAlreadyConsumed vs scopeChanged distinction; add Inspect Changes / Review & Re-approve / Revise Proposal CTAs; preserve sanitized root error code and next step.",
+      "implementation_complexity": "medium",
+      "dependencies": ["ProposalReview contract", "executionGovernance.ts", "PlanReview.tsx", "TaskDetail.tsx"],
+      "priority": "P0",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/main/agent/manager.ts",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx"
+      ]
+    },
+    {
+      "id": "GAP-06",
+      "title": "Push live task updates and enrich TaskSummary with project, chat, and goal identity",
+      "problem": "Active tasks stay frozen until manual refresh and share identical generic titles.",
+      "current_behavior": "Only cancelling status polls; TaskSummary lacks projectName, chatTitle, and userGoal.",
+      "user_impact": "Poor real-time visibility and confusion between concurrent tasks.",
+      "proposed_solution": "Add Main-to-Renderer execution push notifications (with active-state polling fallback), live elapsed timer, and enriched TaskSummary/TaskDetail identity fields.",
+      "implementation_complexity": "medium",
+      "dependencies": ["executionApi.ts", "ipc.ts", "executionStore.ts", "ExecutionMonitorPane.tsx", "TaskList.tsx"],
+      "priority": "P0",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/main/omniharness/governance/executionApi.ts",
+        "galaxy-code/src/main/ipc.ts",
+        "galaxy-code/src/renderer/src/execution/executionStore.ts",
+        "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx"
+      ]
+    },
+    {
+      "id": "GAP-07",
+      "title": "Implement structured Cross-Runtime Handoff workflow",
+      "problem": "Switching runtime on governed builds silently drops replay context with no handoff preview.",
+      "current_behavior": "manager.ts:1030-1033 clears replay for protectedBuild; no handoff UI exists.",
+      "user_impact": "Users must manually rebuild context when changing runtimes.",
+      "proposed_solution": "Add explicit Hand Off to Another Runtime action generating a previewable brief (goal, approved proposal, completed/pending steps, observed diffs, new runtime boundaries, fresh approval requirement).",
+      "implementation_complexity": "high",
+      "dependencies": ["ExecutionTask evidence summary", "Shared Project Memory (optional)", "manager.ts"],
+      "priority": "P1",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/main/agent/manager.ts",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx"
+      ]
+    },
+    {
+      "id": "GAP-08",
+      "title": "Build project-scoped Shared Project Memory in dedicated phase",
+      "problem": "Global ~/.galaxy/MEMORY.md leaks across projects and Restricted ACP skips memory.",
+      "current_behavior": "memoryPath() ignores projectPath; no provenance or staleness tracking.",
+      "user_impact": "Cross-project contamination in Native and zero shared memory in ACP.",
+      "proposed_solution": "Implement project-isolated Shared Project Memory with provenance, verification status, staleness rules, read-only ACP projection, and lightweight SidePanel Memory drawer in dedicated later phase.",
+      "implementation_complexity": "high",
+      "dependencies": ["Dedicated Shared Project Memory phase (ROADMAP P4)", "Python Core or local JSON persistence"],
+      "priority": "P1",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/main/services/memory.ts",
+        "galaxy-code/src/main/agent/prompt.ts",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx"
+      ]
+    },
+    {
+      "id": "GAP-09",
+      "title": "Fix timeline operation mapping/folding and de-jargonize UI copy",
+      "problem": "task.lifecycle unmapped, tool.Read case mismatch, jargon and UTC timestamps on primary surfaces.",
+      "current_behavior": "Four raw task.lifecycle cards dominate timeline; tool.Read fails to fold; Gen/SHA-256/UTC exposed prominently.",
+      "user_impact": "Cluttered timeline that is hard for non-engineers to read.",
+      "proposed_solution": "Case-insensitive operation mapping, map and fold startup task.lifecycle entries, localize timestamps, simplify cancellation copy, move audit IDs into collapsible Audit Details.",
+      "implementation_complexity": "low",
+      "dependencies": ["viewModels.ts", "ExecutionTimeline.tsx", "TaskDetail.tsx", "statusStyles.ts"],
+      "priority": "P1",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/execution/viewModels.ts",
+        "galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+        "galaxy-code/src/renderer/src/components/execution/statusStyles.ts"
+      ]
+    },
+    {
+      "id": "GAP-10",
+      "title": "Add Chat Timeline provenance badges, untracked Diff parity, and scope-deviation alerts",
+      "problem": "Provenance cues stop at Monitor; Changes mixes tracked/untracked expectations; no scope-deviation alert.",
+      "current_behavior": "Main chat hides evidence origin; Open Git Diff omits untracked files seen in checkpoints.",
+      "user_impact": "Inconsistent trust signals and missed out-of-scope edits.",
+      "proposed_solution": "Add compact Host Verified / Runtime Managed badges in Chat Timeline for governed/ACP turns; clarify or preview untracked files in reviewWorkspace; flag edits outside approved proposal scope.",
+      "implementation_complexity": "medium",
+      "dependencies": ["Timeline.tsx", "Tools.tsx", "review.ts", "TaskDetail.tsx", "GAP-02"],
+      "priority": "P1",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/timeline/Timeline.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+        "galaxy-code/src/main/services/review.ts"
+      ]
+    },
+    {
+      "id": "GAP-11",
+      "title": "Add Project filter and goal/file search to TaskList",
+      "problem": "Users cannot find past tasks or proposals across conversations.",
+      "current_behavior": "Sidebar searches chat.title only; TaskList lacks project filter and goal search.",
+      "user_impact": "Hard to locate historical tasks in multi-project workspaces.",
+      "proposed_solution": "Add Project dropdown (All / Current Project) and index proposalTitle/userGoal/chatTitle in task search.",
+      "implementation_complexity": "low",
+      "dependencies": ["GAP-06"],
+      "priority": "P1",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+        "galaxy-code/src/renderer/src/execution/viewModels.ts"
+      ]
+    },
+    {
+      "id": "GAP-12",
+      "title": "Sanitize IPC errors and upgrade PythonCoreNotice with impact & retry",
+      "problem": "Raw Electron invoke errors and bare Python Core notice leak internal strings.",
+      "current_behavior": "ipc-error.png shows raw 'galaxy:invoke' message; PythonCoreNotice lacks impact info or retry.",
+      "user_impact": "Alarming and unhelpful error feedback.",
+      "proposed_solution": "Apply cleanError() formatting, map codes to plain explanations + Retry + collapsible details; explain impact in PythonCoreNotice.",
+      "implementation_complexity": "low",
+      "dependencies": ["execution/adapter.ts", "TaskList.tsx", "TaskDetail.tsx", "PythonCoreNotice.tsx"],
+      "priority": "P1",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/execution/adapter.ts",
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+        "galaxy-code/src/renderer/src/components/PythonCoreNotice.tsx"
+      ]
+    },
+    {
+      "id": "GAP-13",
+      "title": "Add flexible v[from] vs v[to] Proposal comparator in SidePanel",
+      "problem": "Version diff is fixed to adjacent versions in a small raw popover.",
+      "current_behavior": "UI uses parentVersion -> version only, ignoring backend arbitrary-pair compare support.",
+      "user_impact": "Difficult to review cumulative changes across v1->v2->v3.",
+      "proposed_solution": "Provide two-dropdown version comparator inside a full-height SidePanel Proposal Review tab with rendered Markdown and revision notes.",
+      "implementation_complexity": "medium",
+      "dependencies": ["PlanReview.tsx", "SidePanel.tsx", "proposals.compare IPC"],
+      "priority": "P1",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx"
+      ]
+    },
+    {
+      "id": "GAP-14",
+      "title": "Collapse unavailable ETA/progress placeholders into a compact status line",
+      "problem": "ProgressPanel permanently shows Unavailable / Insufficient data cards in live IPC mode.",
+      "current_behavior": "Three full cards render even when progress and samples are null/empty.",
+      "user_impact": "Unnecessary visual noise at the top of Overview.",
+      "proposed_solution": "Show a compact Elapsed · Stage line when progress/ETA are unavailable; expand full cards only when real samples exist.",
+      "implementation_complexity": "low",
+      "dependencies": ["ProgressPanel.tsx", "viewModels.ts"],
+      "priority": "P2",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx"
+      ]
+    },
+    {
+      "id": "GAP-15",
+      "title": "Improve light-theme card contrast, split breakpoint, panel-close feedback, and strip YAML frontmatter",
+      "problem": "Flat light-mode cards, wide @2xl breakpoint, silent SidePanel auto-close, raw frontmatter in Build v1 card.",
+      "current_behavior": "--bg-elev equals --bg in light .chat-surface; split needs 672px; panel hides silently below ~1052px; planBody() keeps YAML frontmatter.",
+      "user_impact": "Reduced readability and polish across desktop window sizes.",
+      "proposed_solution": "Adjust light-mode Monitor card surface contrast, lower split threshold or add toggle, show subtle panel-hidden notice, and call parseFrontMatter() in Timeline.tsx:planBody().",
+      "implementation_complexity": "low",
+      "dependencies": ["styles.css", "ExecutionMonitorPane.tsx", "Timeline.tsx", "App.tsx"],
+      "priority": "P2",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/styles.css",
+        "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+        "galaxy-code/src/renderer/src/components/timeline/Timeline.tsx",
+        "galaxy-code/src/renderer/src/App.tsx"
+      ]
+    },
+    {
+      "id": "GAP-16",
+      "title": "Add User Collaboration Profile section in Settings",
+      "problem": "No user-facing setting for collaboration preferences.",
+      "current_behavior": "Settings.tsx has no Collaboration section.",
+      "user_impact": "Cannot tune explanation depth or confirmation style.",
+      "proposed_solution": "Add concise Collaboration preferences in Settings.tsx and inject into prompt.ts.",
+      "implementation_complexity": "medium",
+      "dependencies": ["Settings.tsx", "store.ts", "prompt.ts"],
+      "priority": "P2",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/Settings.tsx",
+        "galaxy-code/src/main/agent/prompt.ts"
+      ]
+    },
+    {
+      "id": "GAP-17",
+      "title": "Add TaskList empty-state CTA and Runtime side-by-side comparison matrix",
+      "problem": "Empty TaskList gives no action; RuntimeStatusPanel lacks side-by-side comparison.",
+      "current_behavior": "Static empty message and stacked runtime cards only.",
+      "user_impact": "Slower onboarding and harder runtime comparison.",
+      "proposed_solution": "Add Start in Plan Mode shortcut in empty TaskList and compact 5-row comparison matrix in RuntimeStatusPanel.",
+      "implementation_complexity": "low",
+      "dependencies": ["GAP-03", "TaskList.tsx", "RuntimeStatusPanel.tsx"],
+      "priority": "P2",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+        "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx"
+      ]
+    },
+    {
+      "id": "GAP-18",
+      "title": "Add Adaptive Visual Previews bound to ProposalVersion hashes",
+      "problem": "Proposals lack visual mockups, data-flow, or schema previews.",
+      "current_behavior": "Markdown-only proposals despite existing VisualView capability.",
+      "user_impact": "Harder to review visual/architectural changes from text alone.",
+      "proposed_solution": "Reuse VisualView via Strategy pattern with 'Simulated Preview — Not Implemented' label and previewRefs hash binding.",
+      "implementation_complexity": "high",
+      "dependencies": ["GAP-02", "VisualView.tsx"],
+      "priority": "P3",
+      "reuse_category": "reuse_galaxy_code",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/VisualView.tsx",
+        "galaxy-code/src/main/agent/prompt.ts"
+      ]
+    },
+    {
+      "id": "GAP-19",
+      "title": "Persist anonymized duration samples and stage milestones for live ETA",
+      "problem": "Live ETA and measured progress lack backend history.",
+      "current_behavior": "ETA only activates with fixture samples.",
+      "user_impact": "No rough remaining-time estimate for longer tasks.",
+      "proposed_solution": "Record per-runtime/size duration samples and stage milestones after core workflows stabilize; display conservative ranges.",
+      "implementation_complexity": "medium",
+      "dependencies": ["GAP-06", "GAP-14"],
+      "priority": "P3",
+      "reuse_category": "build_in_omniharness",
+      "target_files": [
+        "galaxy-code/src/main/omniharness/governance/executionGovernance.ts",
+        "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx"
+      ]
+    },
+    {
+      "id": "GAP-20",
+      "title": "Add Sidebar running/attention badge and concurrent project-task overlap warning",
+      "problem": "No passive task status indicator when SidePanel is closed.",
+      "current_behavior": "Sidebar Execution Monitor button is static.",
+      "user_impact": "Easy to miss background failures or recovery-required tasks.",
+      "proposed_solution": "Show compact running/attention count pill on Sidebar item and highlight overlapping active tasks in TaskList.",
+      "implementation_complexity": "low",
+      "dependencies": ["GAP-06"],
+      "priority": "P3",
+      "reuse_category": "modify_existing",
+      "target_files": [
+        "galaxy-code/src/renderer/src/components/Sidebar.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskList.tsx"
+      ]
+    }
+  ],
+  "implementation_complexity": {
+    "low": {
+      "count": 7,
+      "ids": ["GAP-09", "GAP-11", "GAP-12", "GAP-14", "GAP-15", "GAP-17", "GAP-20"]
+    },
+    "medium": {
+      "count": 9,
+      "ids": ["GAP-01", "GAP-03", "GAP-04", "GAP-05", "GAP-06", "GAP-10", "GAP-13", "GAP-16", "GAP-19"]
+    },
+    "high": {
+      "count": 4,
+      "ids": ["GAP-02", "GAP-07", "GAP-08", "GAP-18"]
+    }
+  },
+  "dependencies": {
+    "agent_a_b6_runtime_readiness_audit": {
+      "unblocks": ["GAP-03", "GAP-04", "GAP-07"],
+      "notes": "Requires verified CapabilitySnapshot schema and Restricted OpenCode ACP live-capability findings before surfacing verified badges in UI."
+    },
+    "python_core_and_proposal_schema": {
+      "unblocks": ["GAP-02", "GAP-10", "GAP-18"],
+      "notes": "Structured ProposalVersion fields (plain-language summary, affectedFiles/allowPaths, previewRefs) enable full Intent Preview, scope-deviation alerts, and adaptive previews."
+    },
+    "shared_project_memory_phase": {
+      "unblocks": ["GAP-08", "GAP-07"],
+      "notes": "Must be developed as its own authorized phase (not inside B6). Provides project-isolated context and provenance for cross-runtime handoff."
+    },
+    "internal_ui_sequencing": {
+      "GAP-06_before": ["GAP-11", "GAP-19", "GAP-20"],
+      "GAP-03_before": ["GAP-04", "GAP-17"],
+      "GAP-02_before": ["GAP-10", "GAP-18"]
+    }
+  },
+  "reuse_classification": {
+    "reuse_galaxy_code": {
+      "infrastructure_preserved": [
+        "Electron app shell, React + TypeScript architecture, three-pane layout",
+        "Monaco Editor / SourceView / DiffView",
+        "File Explorer, Integrated Terminal, Git integration",
+        "Markdown / LiveMarkdown / VisualView renderers",
+        "ApprovalPrompt for operation-level approvals"
+      ],
+      "gap_ids": ["GAP-18"]
+    },
+    "modify_existing": {
+      "gap_ids": ["GAP-01", "GAP-03", "GAP-05", "GAP-06", "GAP-09", "GAP-10", "GAP-11", "GAP-12", "GAP-13", "GAP-14", "GAP-15", "GAP-17", "GAP-20"]
+    },
+    "build_in_omniharness": {
+      "gap_ids": ["GAP-02", "GAP-04", "GAP-07", "GAP-08", "GAP-16", "GAP-19"]
+    }
+  },
+  "next_actions": [
+    "Review and merge B6 Product Experience Audit findings alongside Agent A's B6 Runtime Readiness Audit.",
+    "Approve Wave 1 scope (GAP-01, GAP-03, GAP-04, GAP-05, GAP-06, plus low-cost GAP-09, GAP-12, GAP-15 frontmatter fix) before starting code changes.",
+    "Align structured ProposalVersion schema (for GAP-02, GAP-10, GAP-13) with the Python Core P1/P2 plan.",
+    "Keep Shared Project Memory (GAP-08) and Cross-Runtime Handoff (GAP-07) scoped to their own authorized phase with live OpenCode verification."
+  ]
+}
