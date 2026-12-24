@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-b",
+  "task_id": "b6-product-audit-01",
+  "report_type": "phase_completion",
+  "status": "completed",
+  "progress": {
+    "git_isolation": "complete",
+    "context_loading": "complete",
+    "product_audit": "complete",
+    "roadmap_recommendations": "complete",
+    "handoff": "complete"
+  },
+  "summary": "Delivered the B6 Product Experience & Usability Audit (Markdown, structured JSON, and roadmap recommendations) plus phase handoff documents on branch agent-b-b6-product-audit with zero modifications to production code.",
+  "deliverables": [
+    "reports/product-audit/B6_PRODUCT_AUDIT.md",
+    "reports/product-audit/B6_PRODUCT_AUDIT.json",
+    "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+    "reports/agents/agent-b/b6-product-audit.json"
+  ],
+  "changed_files": [
+    "reports/product-audit/B6_PRODUCT_AUDIT.md",
+    "reports/product-audit/B6_PRODUCT_AUDIT.json",
+    "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+    "reports/agents/agent-b/b6-product-audit.json"
+  ],
+  "tests": {
+    "passed": [
+      "B6_PRODUCT_AUDIT.json validated for required schema keys, 20 findings/recommendations, and P0-P3 counts (6/7/4/3).",
+      "Git worktree isolation verified: branched from integration/phase-b4-b5 (7d10db1), changes limited strictly to reports/."
+    ],
+    "failed": [],
+    "skipped": [
+      "Code tests, typecheck, and build skipped because this phase is documentation/audit only."
+    ],
+    "not_run": [
+      "Live model API and live OpenCode ACP runtime execution."
+    ]
+  },
+  "git": {
+    "branch": "agent-b-b6-product-audit",
+    "base_commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "commit": "3db77c7435fcdb0512d271d7526322603a3d1b3a",
+    "commit_note": "Audit deliverables commit 3db77c7; handoff/report commit follows immediately.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "blockers": [],
+  "risks": [
+    "Live external runtime verification remains not_run; synthetic model stream screenshots must not be treated as live OpenCode acceptance.",
+    "Structured ProposalVersion schema ownership (TS vs Python Core) must be confirmed prior to implementing GAP-02/10/13."
+  ],
+  "next_action": "Stop after handoff and await user confirmation before starting a fresh session for product improvements."
+}
