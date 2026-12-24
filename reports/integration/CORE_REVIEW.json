@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0",
+  "report_type": "core_review",
+  "status": "blocked",
+  "source_commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+  "core_merge_commit": "f0b54767b2f9bd3de534f698e18903b431662614",
+  "scope": [
+    {
+      "area": "Admission and identity",
+      "result": "source_reviewed and fixture_tested",
+      "evidence": "ChatManager.send/runTurn, ProposalManager.withApproved, ExecutionGovernance.prepare/open, ExecutionTaskRepository. UUID, frozen version/hash, approval, scope, runtime and workspace checks are present."
+    },
+    {
+      "area": "Native host tools",
+      "result": "blocked",
+      "evidence": "Task generation check is present. Native artifact paths have an operation approval exception without equivalent target verification. See CORE-01. Full Shell/Git and other host-path sign-off was stopped on the finding."
+    },
+    {
+      "area": "Restricted ACP host services",
+      "result": "source_reviewed and fixture_tested",
+      "evidence": "promptAcpTurn denies direct host writes; scopes reads through readRestrictedText and active binding checks. Bridge validates worktree, active token context and task identity; allowlist is Ask and TodoWrite. Coverage uses the synthetic ACP peer."
+    },
+    {
+      "area": "Cancellation and recovery",
+      "result": "source_reviewed and fixture_tested",
+      "evidence": "ChatManager.cancelActive, ExecutionGovernance.cancelTask/recoverTasks and proposalIntegration.test.ts cover authorization invalidation, one stale Bridge path, timeout and recovery without launch. Additional requested Electron restart scenarios were deferred."
+    },
+    {
+      "area": "Repository, events and IPC",
+      "result": "source_reviewed and fixture_tested",
+      "evidence": "Atomic task record, durable snapshots, typed query handlers and preload exposure inspected. Core suite checks event source distinctions and paging. Integrated Renderer IPC remains unverified."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CORE-01",
+      "status": "blocked",
+      "title": "Native artifact edits can skip approval for targets outside the artifact boundary",
+      "verification": "source_reviewed",
+      "runtime_reproduction": "not_run",
+      "scope": "Native Edit in Main, including the mixed artifact patch preparation and the Ask/Plan artifact wrapper",
+      "impact": "A path classified as an artifact can refer to a file outside the current chat artifact directory. The host can modify that file without the operation approval required for an ordinary edit. A mixed patch can perform that write before presenting approval for the remaining changes.",
+      "evidence": [
+        {
+          "file": "galaxy-code/src/shared/artifacts.ts",
+          "line": 4,
+          "detail": "Artifact recognition matches a path string. It does not validate current-chat ownership or the physical file."
+        },
+        {
+          "file": "galaxy-code/src/main/tools/fs.ts",
+          "line": 271,
+          "detail": "isFreeArtifact uses the path string and home prefix. The Edit approval callback returns null for an all-artifact patch, and beforeApproval invokes the artifact write directly."
+        },
+        {
+          "file": "galaxy-code/src/main/tools/index.ts",
+          "line": 148,
+          "detail": "artifactOnly checks the textual parent and extension, removes the operation approval callback and calls Edit."
+        },
+        {
+          "file": "galaxy-code/src/main/tools/index.ts",
+          "line": 380,
+          "detail": "runTool checks the execution generation before beforeApproval. The existing operation gate runs after that hook. The task check does not inspect concrete patch targets."
+        },
+        {
+          "file": "galaxy-code/src/main/tools/patch.ts",
+          "line": 81,
+          "detail": "applyEditPatch applies writes by pathname with Node writeFile and does not enforce the physical artifact boundary."
+        }
+      ],
+      "resolution_required": "Constrain automatic artifact writes to a verified current-chat store at the final mutation boundary. Reject ambiguous paths and file identities. Preserve operation approval for ordinary targets and ensure mixed-patch preparation cannot mutate them. Add regression coverage in an isolated test directory before lifting the integration hold."
+    }
+  ],
+  "blockers": [
+    "CORE-01"
+  ],
+  "next_action": "Keep the integration branch on hold. Review and fix CORE-01, verify the actual host mutation boundary in an isolated regression, then resume the planned Core review and Agent B merge."
+}

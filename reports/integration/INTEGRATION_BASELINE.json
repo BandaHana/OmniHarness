@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "report_type": "integration_baseline",
+  "status": "completed",
+  "repository_root": "/Users/mirrorjiang/Projects/OmniHarness",
+  "main": {
+    "head": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+    "working_tree_clean": false,
+    "uncommitted_changes": ["M AGENTS.md"],
+    "preservation": "Left unstaged in the original worktree. The integration worktree was created from the committed main HEAD.",
+    "agents_md_sha256": "3658cba9d6b232fefa058b639ca38ab12fe45dc6dd03e65e92d4cbf52a5739bc"
+  },
+  "agent_a": {
+    "branch": "agent-a-core",
+    "worktree": "worktrees/agent-a-core",
+    "head": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+    "contract_commit": "a7321117fab9fafb0953939fba1c4faf4ef68741",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "safety_ref": "refs/safety/integration/phase-b4-b5/agent-a"
+  },
+  "agent_b": {
+    "branch": "agent-b-ui",
+    "worktree": "worktrees/agent-b-ui",
+    "head": "563934b8e753e54921d6a77695539f892795461b",
+    "ui_commit": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "safety_ref": "refs/safety/integration/phase-b4-b5/agent-b"
+  },
+  "galaxy_code_upstream": "47344ad9096980f50543dabc753f827c2ba9a0d3",
+  "galaxy_code_import": "6530d9dce31b0f1ebc517637b24f7ed9b1fedd07",
+  "integration_branch": "integration/phase-b4-b5",
+  "integration_worktree": "worktrees/phase-b4-b5-integration",
+  "blockers": []
+}

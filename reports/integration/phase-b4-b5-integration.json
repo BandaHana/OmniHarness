@@ -1,0 +1,249 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b4-b5-integration-01",
+  "report_type": "integration",
+  "phase": "B4/B5",
+  "status": "blocked",
+  "progress": {
+    "baseline": "completed",
+    "core_merge": "completed",
+    "core_review": "blocked",
+    "ui_merge": "pending",
+    "end_to_end_acceptance": "pending"
+  },
+  "summary": "Both source tips were verified and protected. Core was merged and its suite passed. Integration stopped at a Native host permission boundary defect. Agent B was not merged.",
+  "source_commits": {
+    "agent_a_contract": "a7321117fab9fafb0953939fba1c4faf4ef68741",
+    "agent_a_core": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+    "agent_b_ui": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+    "agent_b_report": "563934b8e753e54921d6a77695539f892795461b"
+  },
+  "integration_branch": "integration/phase-b4-b5",
+  "integration_commit": null,
+  "core_merge_commit": "f0b54767b2f9bd3de534f698e18903b431662614",
+  "contract_status": "pending",
+  "ipc_connected": false,
+  "fixture_mode_available": false,
+  "fixture_mode_source": "Present in Agent B's source commit only. Not merged or executed during integration.",
+  "deliverables": [
+    "reports/integration/INTEGRATION_BASELINE.json",
+    "reports/integration/INTEGRATION_BASELINE.md",
+    "reports/integration/CORE_REVIEW.json",
+    "reports/integration/SECURITY_REGRESSION_REPORT.json",
+    "reports/integration/phase-b4-b5-integration.json",
+    "reports/integration/INTEGRATION_FINAL_REPORT.md",
+    "reports/agents/codex-integration/phase-b4-b5-integration-01.json"
+  ],
+  "changed_files": {
+    "integration_added": [
+      "reports/integration/INTEGRATION_BASELINE.json",
+      "reports/integration/INTEGRATION_BASELINE.md",
+      "reports/integration/CORE_REVIEW.json",
+      "reports/integration/SECURITY_REGRESSION_REPORT.json",
+      "reports/integration/phase-b4-b5-integration.json",
+      "reports/integration/INTEGRATION_FINAL_REPORT.md",
+      "reports/agents/codex-integration/phase-b4-b5-integration-01.json"
+    ],
+    "integration_code_edits": [],
+    "core_merge_manifest": "git diff --name-status f0b54767b2f9bd3de534f698e18903b431662614^1 f0b54767b2f9bd3de534f698e18903b431662614",
+    "core_merge": [
+      {
+        "status": "A",
+        "path": "B4_B5_CORE_TEST_REPORT.md"
+      },
+      {
+        "status": "A",
+        "path": "CANCELLATION_AND_RECOVERY.md"
+      },
+      {
+        "status": "A",
+        "path": "EXECUTION_EVENT_MODEL.md"
+      },
+      {
+        "status": "A",
+        "path": "EXECUTION_GOVERNANCE_DESIGN.md"
+      },
+      {
+        "status": "A",
+        "path": "EXECUTION_TASK_SCHEMA.md"
+      },
+      {
+        "status": "A",
+        "path": "TASK_LIFECYCLE.md"
+      },
+      {
+        "status": "A",
+        "path": "audit/launch-execution-audit.cjs"
+      },
+      {
+        "status": "A",
+        "path": "docs/contracts/EXECUTION_UI_CONTRACT.md"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/agent/manager.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/agent/session.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/engines/acp.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/engines/jsonrpc.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/engines/native.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/index.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/ipc.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/omniharness/collaboration/proposalModel.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/omniharness/governance/events.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/omniharness/governance/executionApi.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/omniharness/governance/executionGovernance.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/omniharness/governance/taskRepository.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/omniharness/runtime/capabilityRegistry.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/omniharness/runtime/capabilityRepository.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/omniharness/runtime/restrictedPolicy.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/services/checkpoints.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/index.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/types.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/preload/index.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/shared/api.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/shared/execution.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/shared/proposals.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/shared/types.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/tests/main/omniharness/governance/execution.test.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts"
+      }
+    ]
+  },
+  "tests": {
+    "automated_core": {
+      "command": "cd worktrees/phase-b4-b5-integration/galaxy-code && npm test",
+      "kind": "unit_and_integration",
+      "exit_code": 0,
+      "files_passed": 16,
+      "passed": 120,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "notes": "Executed after the Agent A merge. The suite drives a synthetic Native model, an ACP fixture peer, temporary Git repositories, and real local Python subprocesses. It does not cover the physical artifact boundary finding."
+    },
+    "not_run": [
+      "Agent B UI and combined branch regression",
+      "Integrated Electron IPC and end-to-end flow",
+      "Targeted artifact boundary verification",
+      "Live Native model and OpenCode runs",
+      "Integrated TypeScript typecheck",
+      "Integrated Electron build",
+      "Electron UI acceptance and screenshot capture"
+    ]
+  },
+  "security": {
+    "status": "blocked",
+    "findings": [
+      "CORE-01"
+    ],
+    "report": "reports/integration/SECURITY_REGRESSION_REPORT.json"
+  },
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "f0b54767b2f9bd3de534f698e18903b431662614",
+    "commit_scope": "Core merge tested before the report-only commit",
+    "working_tree_clean": false,
+    "uncommitted_changes": [
+      "reports/integration/INTEGRATION_BASELINE.json",
+      "reports/integration/INTEGRATION_BASELINE.md",
+      "reports/integration/CORE_REVIEW.json",
+      "reports/integration/SECURITY_REGRESSION_REPORT.json",
+      "reports/integration/phase-b4-b5-integration.json",
+      "reports/integration/INTEGRATION_FINAL_REPORT.md",
+      "reports/agents/codex-integration/phase-b4-b5-integration-01.json"
+    ],
+    "status_scope": "Report preparation snapshot before recording the audit artifacts",
+    "main_uncommitted_changes_preserved": [
+      "AGENTS.md"
+    ],
+    "pushed": false,
+    "merged_to_main": false
+  },
+  "blockers": [
+    "CORE-01"
+  ],
+  "risks": [
+    "The operation-level approval gap remains open in the merged Core.",
+    "ACP-owned tools and descendants have external side effects the host cannot independently prevent or confirm. A Git worktree only separates checkout paths.",
+    "Existing passing tests are limited to the pre-UI merge, and do not close the review finding."
+  ],
+  "screenshots": [],
+  "next_action": "Keep the integration branch on hold. Review and fix CORE-01, verify the actual host mutation boundary in an isolated regression, then resume the planned Core review and Agent B merge."
+}
