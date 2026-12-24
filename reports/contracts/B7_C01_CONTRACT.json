@@ -1,0 +1,1860 @@
+{
+  "schema_version": "1.0",
+  "contractId": "B7-C01",
+  "revision": "B7.2",
+  "status": "review_required",
+  "scope": "contract_freeze_only",
+  "implementationAuthorized": false,
+  "typescript": "galaxy-code/src/shared/b7C01.ts",
+  "sharedTypes": [
+    {
+      "name": "ProposalRef",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "冻结版本引用或 Renderer 提交的期望值",
+      "trust": "保存的引用是事实；传入引用只是比较条件",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "proposalId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "version",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "contentHash",
+          "type": "string，64 个小写十六进制字符",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "IntentProposal",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "现有 proposal document 的 proposal",
+      "trust": "经存储校验的方案身份及当前状态",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "proposalId / chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "projectId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无项目"
+        },
+        {
+          "field": "createdAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "latestVersion",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "status",
+          "type": "ProposalStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ProposalVersion",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "版本库中冻结的正文字节与引用",
+      "trust": "经 schema 与哈希校验；正文的主张仍是 Agent 或用户陈述",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "ProposalRef",
+          "type": "ProposalRef 三字段",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "content",
+          "type": "string，现有 UTF-8 Markdown，CRLF/CR 转 LF",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "parentVersion",
+          "type": "number | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为初版"
+        },
+        {
+          "field": "createdAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "createdByRuntime",
+          "type": "RuntimeId | 'user' | 'legacy'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "taskContext.sourceUserItemId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未关联消息"
+        },
+        {
+          "field": "taskContext.userGoal",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空字符串为缺少历史目标"
+        }
+      ]
+    },
+    {
+      "name": "ProposalDocument",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "每聊天 schema v1 聚合",
+      "trust": "经版本链、批准链和 hash 校验",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "schemaVersion",
+          "type": "1",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "proposal",
+          "type": "IntentProposal",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "versions",
+          "type": "readonly ProposalVersion[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvals",
+          "type": "readonly ApprovalRecord[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空数组为无决策"
+        }
+      ]
+    },
+    {
+      "name": "ProposalReview",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "既有 proposals.review 返回；可能捕获合法草稿",
+      "trust": "Main 判断仅表示该次查询时状态",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "document",
+          "type": "ProposalDocument",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空；整个响应可 null"
+        },
+        {
+          "field": "scope",
+          "type": "ApprovalScope | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为所选配置无有效 scope"
+        },
+        {
+          "field": "draftMatches / canBuild",
+          "type": "boolean",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "draftError",
+          "type": "string",
+          "required": "可选",
+          "nullable": false,
+          "nullMeaning": "省略为无草稿检查错误"
+        },
+        {
+          "field": "latestApproval",
+          "type": "ApprovalRecord | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为当前版本无决策"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalScope",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "运行时、聊天和项目的批准范围",
+      "trust": "以 Main 当前配置重新核验；来自 Renderer 的回传不授予权限",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "projectId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无项目"
+        },
+        {
+          "field": "chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "runtimeId",
+          "type": "RuntimeId",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "workspace",
+          "type": "'local' | 'worktree'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "worktreeId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无已绑定工作树"
+        },
+        {
+          "field": "configurationFingerprint",
+          "type": "string 哈希",
+          "required": "可选",
+          "nullable": false,
+          "nullMeaning": "缺省为旧记录"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalRecord",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "版本聚合内追加式审批决定",
+      "trust": "保存批准事实；当前能否使用另由 Main 重验",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "ProposalRef",
+          "type": "ProposalRef 三字段",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvalId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "proposalVersion",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "既有别名，必须等于 version"
+        },
+        {
+          "field": "decision",
+          "type": "'approve' | 'reject' | 'revoke' | 'supersede'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "status",
+          "type": "ApprovalStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "decidedAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvedAt",
+          "type": "ISO UTC string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为非批准决定"
+        },
+        {
+          "field": "approvedBy",
+          "type": "'local-user' | 'system'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvalScope",
+          "type": "ApprovalScope",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "previousApprovalId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无前序决策"
+        }
+      ]
+    },
+    {
+      "name": "ApprovalStatus / ProposalStatus",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "历史决策与聚合状态",
+      "trust": "历史状态与当前准入分开",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "ApprovalStatus",
+          "type": "'approved' | 'rejected' | 'revoked' | 'superseded'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "ProposalStatus",
+          "type": "ApprovalStatus | 'awaiting-approval'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ProposalDecisionInput",
+      "kind": "request",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "Renderer 转达用户对明确版本的决定",
+      "trust": "整个请求不可信；Main 检查最新版本、所有者、前次批准、草稿及 scope",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "proposal",
+          "type": "ProposalRef",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "decision",
+          "type": "'approve' | 'reject' | 'revoke'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "expectedApprovalId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 表示用户确认时没有前一批准"
+        },
+        {
+          "field": "scope",
+          "type": "ApprovalScope",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ProposalBuildRequest / ProposalBuildBinding",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "前者为 Renderer 经 chats.send 提交的请求；后者由 Main 派发",
+      "trust": "请求不可信；Main 发出的 binding 是受管任务绑定",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "ProposalRef",
+          "type": "ProposalRef 三字段",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvalId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "approvalScope",
+          "type": "ApprovalScope",
+          "required": "绑定必填",
+          "nullable": false,
+          "nullMeaning": "不可空；请求不接受该字段"
+        },
+        {
+          "field": "executionWorktreeId",
+          "type": "string | null",
+          "required": "绑定可选",
+          "nullable": true,
+          "nullMeaning": "null 为无单独绑定；请求不接受该字段"
+        }
+      ],
+      "rendererEditableFields": [
+        "proposalId",
+        "version",
+        "contentHash",
+        "approvalId"
+      ],
+      "rendererCanModifyBinding": false
+    },
+    {
+      "name": "ProposalComparison",
+      "kind": "复用",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "既有 proposals.compare 按 from 与 to 的冻结正文逐行比较",
+      "trust": "比对结果是内容差异；不授予执行权限",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "item.type",
+          "type": "'removed' | 'added' | 'unchanged'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "item.text",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "IntentSummary",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "从同一冻结 content 的指定标题段确定性提取",
+      "trust": "展示数据；无审批权威与范围完整性声明",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "C01 v1 展示投影；旧版始终返回存在的字段或 null。",
+      "fields": [
+        {
+          "field": "goal / expectedOutcome",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未声明或无法解释"
+        },
+        {
+          "field": "steps",
+          "type": "readonly string[] | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未知，[] 为明确无步骤"
+        },
+        {
+          "field": "expectedFiles",
+          "type": "readonly ExpectedFile[] | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未知，[] 为明确未预计文件"
+        },
+        {
+          "field": "assumptions / uncertainties",
+          "type": "readonly string[] | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未知，[] 为明确无此项"
+        }
+      ]
+    },
+    {
+      "name": "ExpectedFile",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "冻结正文预计文件段的单项",
+      "trust": "仅为计划预测；不证明读写、覆盖或权限",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "C01 v1 可判别联合。",
+      "fields": [
+        {
+          "field": "kind",
+          "type": "'path' | 'module' | 'unknown'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "relativePath",
+          "type": "string，项目相对路径",
+          "required": "kind=path 时必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "label",
+          "type": "string",
+          "required": "kind=module 时必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "reason",
+          "type": "string",
+          "required": "kind=unknown 时必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "IntentPreview",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "proposals.getPreview 读取已有版本，不运行模型",
+      "trust": "正文和身份源于版本库；摘要与预览为其只读投影",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "新 route；缺接口不能由旧 UI 假设已接通。",
+      "fields": [
+        {
+          "field": "version",
+          "type": "ProposalVersion",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "summary",
+          "type": "IntentSummary",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "previewMarkdown",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为没有可安全展示的静态说明"
+        }
+      ]
+    },
+    {
+      "name": "CorrectionRequest / CorrectionReceipt",
+      "kind": "request",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "用户明确选择纠正，Main 确认接收",
+      "trust": "输入不可信；ack 不是已生成版本或批准",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "新 route；版本、Runtime 与忙状态由 Main 检查。",
+      "fields": [
+        {
+          "field": "chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "expected",
+          "type": "ProposalRef",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "category",
+          "type": "CorrectionCategory",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "text",
+          "type": "string，去首尾空白后 1–4000 字符",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "accepted",
+          "type": "true",
+          "required": "仅成功回执必填",
+          "nullable": false,
+          "nullMeaning": "不可空；Renderer 不能作为请求提交"
+        }
+      ],
+      "rendererEditableFields": [
+        "chatId",
+        "expected",
+        "category",
+        "text"
+      ],
+      "rendererCanModifyReceipt": false
+    },
+    {
+      "name": "CorrectionCategory",
+      "kind": "request",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "Renderer 选项与 Main 白名单一致",
+      "trust": "用户意图分类，不授权",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "C01 v1 枚举；扩展须同步前后端。",
+      "fields": [
+        {
+          "field": "value",
+          "type": "'misunderstanding' | 'goal-mismatch' | 'missing-requirement' | 'outcome-change'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ProposalReviewState",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "proposals.getReviewState 的无副作用查询",
+      "trust": "Main 当时的提示；Build 仍经实时准入",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "新增只读 route；不替代 review 生成历史初次捕获。",
+      "fields": [
+        {
+          "field": "governed",
+          "type": "boolean",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空；可能无最新版本仍受治理"
+        },
+        {
+          "field": "latest",
+          "type": "{ref: ProposalRef, status: ProposalStatus, buildBlocker: BuildBlocker | null} | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无最新版本；blocker null 为未发现方案级阻塞"
+        },
+        {
+          "field": "correctionMode",
+          "type": "'native-plan' | 'switch-to-native' | 'unavailable'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "BuildBlocker",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ProposalManager + ProposalRepository",
+      "source": "Main 汇总的当前阻塞原因",
+      "trust": "用户提示，不是批准或拒绝记录",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "C01 v1，遇未知字段或未来值应退回未知状态。",
+      "fields": [
+        {
+          "field": "value",
+          "type": "'approval-required' | 'approval-consumed' | 'rejected' | 'revoked' | 'superseded' | 'scope-changed' | 'draft-changed' | 'busy' | 'unknown'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "枚举不可空；由 latest.buildBlocker 容器用 null"
+        }
+      ]
+    },
+    {
+      "name": "ExecutionTask",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "受管 Build 的 TaskRepository v1 记录",
+      "trust": "Main 存储审计事实；历史记录无法重建活跃授权",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "不改 v1 持久化格式；只暴露任务投影。",
+      "fields": [
+        {
+          "field": "taskId / chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "projectId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无项目"
+        },
+        {
+          "field": "proposal",
+          "type": "ProposalBuildBinding",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空，引用批准版本与 approvalId"
+        },
+        {
+          "field": "runtimeId",
+          "type": "RuntimeId",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "runtimeType",
+          "type": "'native' | 'acp'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "capabilitySnapshotId / capabilityFingerprint",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空，创建时快照与配置指纹"
+        },
+        {
+          "field": "executionCapabilitySnapshotId / executionCapabilityFingerprint / runtimeSessionId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为尚无对应启动绑定"
+        },
+        {
+          "field": "workspace",
+          "type": "TaskWorkspace | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为尚未准备"
+        },
+        {
+          "field": "status",
+          "type": "TaskStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "executionGeneration / revision",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "createdAt / updatedAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "startedAt / completedAt",
+          "type": "ISO UTC string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未启动或未达终态"
+        },
+        {
+          "field": "cancellationReason / failureReason",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无记录原因"
+        },
+        {
+          "field": "history",
+          "type": "readonly {status, at: ISO UTC string, generation: number, reason: string | null}[]",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "reason null 为无记录原因"
+        }
+      ]
+    },
+    {
+      "name": "TaskWorkspace",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "经复核的 Main 任务目录身份和基准",
+      "trust": "供 Main 验证，不接受 Renderer 指定为信任根",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "workspaceId / worktreePath / device / inode",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "baseCommit",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无已知 Git 基准"
+        }
+      ]
+    },
+    {
+      "name": "TaskStatus",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "TaskRepository 状态迁移",
+      "trust": "宿主任务状态；不能推断进程树终止或预算",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "value",
+          "type": "'created' | 'validating' | 'queued' | 'starting' | 'running' | 'cancelling' | 'cancelled' | 'completed' | 'failed' | 'interrupted' | 'recovery_required'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "TaskSummary / TaskDetail",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "executionApi 对 TaskRepository 的查询投影",
+      "trust": "可信记录投影，字段不是 Renderer 写入入口",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "summary.taskId / chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "summary.projectId",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无项目"
+        },
+        {
+          "field": "summary.proposalVersion",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "summary.runtimeId / status",
+          "type": "RuntimeId / TaskStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "summary.progress",
+          "type": "number | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "当前 null，未提供进度百分比"
+        },
+        {
+          "field": "summary.createdAt / updatedAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "summary.startedAt / completedAt",
+          "type": "ISO UTC string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "未启动或未达终态"
+        },
+        {
+          "field": "summary.failureReason",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "无原因可显示"
+        },
+        {
+          "field": "detail.proposalId / proposalContentHash / approvalId / capabilitySnapshotId",
+          "type": "string",
+          "required": "详情必填",
+          "nullable": false,
+          "nullMeaning": "不可空；capabilitySnapshotId 是创建时快照"
+        },
+        {
+          "field": "detail.runtimeSessionId / workspaceId / worktreePath / baseCommit / cancellationReason",
+          "type": "string | null",
+          "required": "详情必填",
+          "nullable": true,
+          "nullMeaning": "无会话、目录、基准或原因的对应值"
+        },
+        {
+          "field": "detail.executionGeneration",
+          "type": "number 正整数",
+          "required": "详情必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ExecutionTaskSummaryView / ExecutionTaskDetailView",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "现有任务投影及项目/历史/恢复查询",
+      "trust": "UI 标签及历史证据可读，能力/恢复对象无授权",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "旧 ExecutionApi 应答可直接读；可选增强不改分页、返回封套或既有字段。",
+      "fields": [
+        {
+          "field": "TaskSummary / TaskDetail",
+          "type": "既有完整对应字段",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "按现有 TaskSummary / TaskDetail"
+        },
+        {
+          "field": "projectName / chatTitle / userGoal",
+          "type": "string | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "null 为已读未找到；省略为旧 host 未提供"
+        },
+        {
+          "field": "proposalState",
+          "type": "{boundApproval: confirmed|unavailable, versionRelation: current|superseded|unknown, currentStateForBoundVersion: ProposalStatus | null} | null",
+          "required": "详情可选",
+          "nullable": true,
+          "nullMeaning": "null 无法核对；嵌套状态 null 无版本状态证据"
+        },
+        {
+          "field": "executionCapabilitySnapshotId",
+          "type": "CapabilitySnapshotReference | null",
+          "required": "详情可选",
+          "nullable": true,
+          "nullMeaning": "null 为尚无实际启动快照引用"
+        },
+        {
+          "field": "admissionCapability / executionCapability",
+          "type": "CapabilityObservation | null",
+          "required": "详情可选",
+          "nullable": true,
+          "nullMeaning": "null 为缺对应可核验归档；关联 ID 保留在顶层"
+        },
+        {
+          "field": "recovery",
+          "type": "RecoveryState | null",
+          "required": "详情可选",
+          "nullable": true,
+          "nullMeaning": "null 为已知无需恢复；省略为 host 未提供"
+        }
+      ]
+    },
+    {
+      "name": "RecoveryState",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "Main 对任务终止和可操作路径的投影",
+      "trust": "显示用；任何后续动作需单独权限验证",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "termination",
+          "type": "'confirmed' | 'unconfirmed' | 'unknown'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "actions",
+          "type": "readonly (inspect-workspace|review-proposal|revise-proposal)[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空表示无可用动作；没有 resume/retry"
+        }
+      ]
+    },
+    {
+      "name": "ProgressSnapshot",
+      "kind": "只读 DTO",
+      "authority": "Renderer 显示投影",
+      "source": "TaskSummary 的 status/startedAt/completedAt",
+      "trust": "只派生阶段和耗时",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "非新 IPC。不得用 fixture 或 absence 推断百分比/ETA。",
+      "fields": [
+        {
+          "field": "status",
+          "type": "TaskStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "startedAt / completedAt",
+          "type": "ISO UTC string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "空时间表示阶段未知或尚未进入"
+        }
+      ]
+    },
+    {
+      "name": "RuntimeId / CapabilitySnapshotReference",
+      "kind": "复用",
+      "authority": "Electron Main / CapabilityRegistry",
+      "source": "既有 Runtime 枚举与快照 id",
+      "trust": "ID 不表示可用、权限或 live 结果",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "runtimeId",
+          "type": "'galaxy-native' | 'opencode-acp'",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "snapshotId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空；无引用在容器上为 null"
+        }
+      ]
+    },
+    {
+      "name": "CapabilitySnapshot",
+      "kind": "复用",
+      "authority": "Electron Main / CapabilityRegistry",
+      "source": "Main 观察、归档和受控配置证据",
+      "trust": "有来源区分；协议报告只是声明",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "Main 私有归档，不直接透传给 Renderer。",
+      "fields": [
+        {
+          "field": "runtimeId / runtimeType / profile / policyStatus",
+          "type": "RuntimeId / native|acp / managed|restricted / baseline|restricted",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "capabilitySnapshotId / policyVersion / implementationVersion / configurationFingerprint",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "observedAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "fileReadCapability / fileWriteCapability / hostApprovalCapability / externalToolControl / eventReportingCapability / sessionResumeCapability / workspaceIsolationCapability",
+          "type": "readonly CapabilityRoute[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空数组表示未列出该组条目"
+        },
+        {
+          "field": "evidence",
+          "type": "readonly CapabilityEvidence[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空数组表示无证据条目"
+        },
+        {
+          "field": "hostConfiguration",
+          "type": "HostConfiguration",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "嵌套 null 代表未观察"
+        },
+        {
+          "field": "protocolReport",
+          "type": "ProtocolReport | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为无协议报告"
+        }
+      ]
+    },
+    {
+      "name": "CapabilityObservation / CapabilityRouteSummary",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / CapabilityRegistry",
+      "source": "归档或当前快照的白名单字段",
+      "trust": "宿主观察，verification 必须来自记录而非 Renderer 提升",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "observation.observedAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "observation.routes",
+          "type": "readonly CapabilityRouteSummary[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空没有该摘要中的被披露项"
+        },
+        {
+          "field": "route.route",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.classification",
+          "type": "CapabilityClass",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.executionOwner",
+          "type": "ExecutionOwner",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.enforcementAuthority",
+          "type": "EnforcementAuthority",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.availability",
+          "type": "enabled | disabled | unknown",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.enforcement",
+          "type": "pre-operation | runtime-policy | post-observation | none",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.verification",
+          "type": "Verification",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "route.limitations",
+          "type": "readonly string[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空为无附加说明"
+        }
+      ]
+    },
+    {
+      "name": "RuntimeStatus",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / CapabilityRegistry",
+      "source": "execution.listRuntimes 的现有摘要加可选控件与当前快照摘要",
+      "trust": "配置和实际证据分别解释；并非执行授权",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "runtimeId / policy",
+          "type": "RuntimeId / managed|restricted",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "observedAt",
+          "type": "ISO UTC string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为未观察到"
+        },
+        {
+          "field": "activeTaskCount",
+          "type": "number 非负整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "controls",
+          "type": "{modes: readonly AgentMode[], permissionModes: readonly PermissionMode[]} | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "null 为未知，空数组为已知无可用值"
+        },
+        {
+          "field": "currentCapability",
+          "type": "{snapshotId: CapabilitySnapshotReference, routes: readonly CapabilityRouteSummary[]} | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "null 为无可核对的当前快照"
+        }
+      ]
+    },
+    {
+      "name": "ExecutionEventDTO",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "任务事件日志；Main 记录三类来源",
+      "trust": "AgentActivity 是自述；宿主记录与工作区观察也只证明所记录部分",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "eventType / source / evidence",
+          "type": "ExecutionEventOrigin 可判别联合",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "eventId / taskId",
+          "type": "UUID string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "sequence",
+          "type": "number 正整数",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空；在 task 内递增"
+        },
+        {
+          "field": "runtimeId",
+          "type": "RuntimeId",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "timestamp",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "operation / status",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "filePath / result",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "无路径或结果信息"
+        },
+        {
+          "field": "metadata",
+          "type": "Readonly<Record<string, string | number | boolean | null>>",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "各值 null 为未知或无值"
+        }
+      ]
+    },
+    {
+      "name": "EvidenceReference / WorkspaceChangeObservation",
+      "kind": "只读 DTO",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "复用日志的 taskId/eventId 和 WorkspaceChangeEvent 分支",
+      "trust": "证据引用及宿主观察，不属于执行令牌",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "没有新增 IPC；只读对照 DTO 留给后续 S1。",
+      "fields": [
+        {
+          "field": "reference.taskId / eventId",
+          "type": "UUID string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "observation",
+          "type": "ExecutionEventDTO 中 eventType=WorkspaceChangeEvent",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "嵌套语义同事件 DTO"
+        }
+      ]
+    },
+    {
+      "name": "TaskWorkspaceReview",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "reviewWorkspace 按任务目录身份和基准返回",
+      "trust": "宿主 Git Diff 观察，不代表完整工作区覆盖",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "worktreePath",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "baseCommit",
+          "type": "string | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "无可核对 Git 基准"
+        },
+        {
+          "field": "isRepo",
+          "type": "boolean",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "diffs",
+          "type": "FileDiff[]",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "空为该次 Git Diff 无已跟踪差异"
+        }
+      ]
+    },
+    {
+      "name": "PageQuery / TaskListQuery / ExecutionPage",
+      "kind": "复用",
+      "authority": "Electron Main / ExecutionGovernance + ExecutionTaskRepository",
+      "source": "现有 execution list 查询与页封套",
+      "trust": "查询输入未信任；响应是当时的持久化读取",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "保持既有结构与语义；只做兼容新增。",
+      "fields": [
+        {
+          "field": "cursor",
+          "type": "UUID string",
+          "required": "可选",
+          "nullable": false,
+          "nullMeaning": "省略为首批；不接受显式 null"
+        },
+        {
+          "field": "limit",
+          "type": "integer 1..100",
+          "required": "可选",
+          "nullable": false,
+          "nullMeaning": "默认 30"
+        },
+        {
+          "field": "projectId / chatId",
+          "type": "string 1..200",
+          "required": "任务查询可选",
+          "nullable": false,
+          "nullMeaning": "省略为不按此字段过滤；不接受显式 null"
+        },
+        {
+          "field": "items",
+          "type": "T[]",
+          "required": "响应必填",
+          "nullable": false,
+          "nullMeaning": "空为该页无匹配"
+        },
+        {
+          "field": "nextCursor",
+          "type": "UUID string | null",
+          "required": "响应必填",
+          "nullable": true,
+          "nullMeaning": "null 为该次响应无更多页"
+        }
+      ],
+      "rendererEditableFields": [
+        "cursor",
+        "limit",
+        "projectId",
+        "chatId"
+      ],
+      "rendererCanModifyResponse": false
+    },
+    {
+      "name": "ExecutionResult / C01Result",
+      "kind": "只读 DTO",
+      "authority": "Electron Main",
+      "source": "execution API 及三个后续 proposals 路由",
+      "trust": "Main 结果；推荐对传输错误另作脱敏",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone; IDs and ISO UTC as strings; omit optional undefined",
+      "compatibility": "旧 proposal 路由抛错语义保留；C01Result 仅用于三个新增路由。",
+      "fields": [
+        {
+          "field": "ok",
+          "type": "true | false",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "data",
+          "type": "T",
+          "required": "ok=true 时必填",
+          "nullable": false,
+          "nullMeaning": "按方法响应类型"
+        },
+        {
+          "field": "error.code",
+          "type": "INVALID_ARGUMENT | NOT_FOUND | CONFLICT | UNAVAILABLE，C01 新 route 另有 STALE_PROPOSAL | BUSY | RUNTIME_UNSUPPORTED",
+          "required": "ok=false 时必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "error.message",
+          "type": "string",
+          "required": "ok=false 时必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    }
+  ],
+  "ipc": {
+    "transport": {
+      "invokeChannel": "galaxy:invoke",
+      "argumentFrame": [
+        "dotted route",
+        "positional argument array"
+      ],
+      "chatEventChannel": "galaxy:chat-event",
+      "registeredWindowCheck": "ipc.ts verifies BrowserWindow membership and webContents sender; runtime/task checks in Main",
+      "versioning": "C01 v1 contract; current Proposal/Task persistence v1 unchanged. Three new paths are not registered in this phase.",
+      "errors": {
+        "existingProposals": "Reject Promise on errors, do not forward Electron raw messages to UI.",
+        "execution": "ExecutionResult for Main business result; Electron transport may still reject.",
+        "plannedProposals": "C01Result. Codes INVALID_ARGUMENT, NOT_FOUND, CONFLICT, UNAVAILABLE, STALE_PROPOSAL, BUSY, RUNTIME_UNSUPPORTED. No raw error stack."
+      },
+      "subscription": {
+        "event": "ChatEvent = chat(chat) | chat-removed(chatId) | item(chatId,item) | delta(chatId,itemId,field,delta,offset) | items-reset(chatId,items)",
+        "lifecycle": "Renderer uses onChatEvent once per view/data source, filters by chat, disposes callback on teardown/switch. Treat it only as invalidation, and read latest contract state after relevant changes. C01 adds no Monitor push.",
+        "polling": "Active list and selected task use serialized bounded polling (2s default, backoff to 10s on errors). Stop on hidden/unmount, stop terminal after final drain. Isolate responses by task/query generation. Deduplicate eventId, check sequence; retain last eventId for tail catch-up even when current nextCursor=null."
+      },
+      "pagination": {
+        "tasks": "descending createdAt then taskId; cursor taskId",
+        "events": "ascending contiguous sequence, scoped to taskId; cursor eventId",
+        "limits": "integer 1–100, default 30. After cursor, no filter/source mixing; invalid cursor INVALID_ARGUMENT.",
+        "consistency": "No cross-page snapshot lock; bounded reconciliation for active list. Preserve history on transient transport loss; report gaps/partial data rather than silently fill fixture."
+      },
+      "cancellation": {
+        "ipc": "execution.cancelTask(taskId) idempotent, reports current status; Main invalidates authorization before finishing",
+        "revision": "Use chats.stop for an accepted correction turn. No client-side abort cancels shipped IPC in C01; late responses can be discarded without task effects.",
+        "terminal": "cancelling is not confirmation; unknown exit yields recovery_required and no resume action."
+      }
+    },
+    "routes": [
+      {
+        "path": "proposals.review",
+        "args": [
+          "chatId: string",
+          "path: string"
+        ],
+        "result": "ProposalReview | null",
+        "state": "wired",
+        "notes": "Explicit Plan review; can import/capture plan.md. Never poll as a read-only status endpoint."
+      },
+      {
+        "path": "proposals.decide",
+        "args": [
+          "chatId: string",
+          "input: ProposalDecisionInput"
+        ],
+        "result": "ApprovalRecord",
+        "state": "wired",
+        "notes": "Main validates active reference, previous decision, scope and draft."
+      },
+      {
+        "path": "proposals.compare",
+        "args": [
+          "chatId: string",
+          "from: number",
+          "to: number"
+        ],
+        "result": "ProposalComparison",
+        "state": "wired",
+        "notes": "First batch: previous saved version to newly saved version; no arbitrary-pair UI requirement."
+      },
+      {
+        "path": "proposals.getPreview",
+        "args": [
+          "chatId: string",
+          "proposal: ProposalRef"
+        ],
+        "result": "C01Result<IntentPreview>",
+        "state": "frozen_not_wired",
+        "notes": "No draft capture. Reads exact archived version/hash, even if historical."
+      },
+      {
+        "path": "proposals.getReviewState",
+        "args": [
+          "chatId: string"
+        ],
+        "result": "C01Result<ProposalReviewState>",
+        "state": "frozen_not_wired",
+        "notes": "No draft capture, no mutations. Main resolves owner and current eligibility."
+      },
+      {
+        "path": "proposals.revise",
+        "args": [
+          "input: CorrectionRequest"
+        ],
+        "result": "C01Result<CorrectionReceipt>",
+        "state": "frozen_not_wired",
+        "notes": "Native Plan only, no auto-switch, no queue while busy. Expected ref checked under serialized gate before invalidation."
+      },
+      {
+        "path": "chats.send",
+        "args": [
+          "input: SendInput"
+        ],
+        "result": "void",
+        "state": "wired",
+        "notes": "Initial Plan uses mode=plan; Build uses plan path plus exact ProposalBuildRequest. Use no extra instructions or attachments for Build."
+      },
+      {
+        "path": "chats.stop",
+        "args": [
+          "chatId: string"
+        ],
+        "result": "void",
+        "state": "wired",
+        "notes": "Chat/Plan turn stop; execution monitor cancels by task ID."
+      },
+      {
+        "path": "execution.listRuntimes",
+        "args": [],
+        "result": "ExecutionResult<ExecutionRuntimeSummary[]> → ExecutionResult<RuntimeStatus[]>",
+        "state": "wired_base_frozen_additions",
+        "notes": ""
+      },
+      {
+        "path": "execution.listTasks",
+        "args": [
+          "query?: TaskListQuery"
+        ],
+        "result": "ExecutionResult<ExecutionPage<TaskSummary>> → ExecutionResult<ExecutionPage<ExecutionTaskSummaryView>>",
+        "state": "wired_base_frozen_additions",
+        "notes": ""
+      },
+      {
+        "path": "execution.getTask",
+        "args": [
+          "taskId: string"
+        ],
+        "result": "ExecutionResult<TaskDetail> → ExecutionResult<ExecutionTaskDetailView>",
+        "state": "wired_base_frozen_additions",
+        "notes": ""
+      },
+      {
+        "path": "execution.listEvents",
+        "args": [
+          "taskId: string",
+          "query?: ExecutionPageQuery"
+        ],
+        "result": "ExecutionResult<ExecutionPage<ExecutionEventDTO>>",
+        "state": "wired",
+        "notes": ""
+      },
+      {
+        "path": "execution.reviewWorkspace",
+        "args": [
+          "taskId: string"
+        ],
+        "result": "ExecutionResult<TaskWorkspaceReview>",
+        "state": "wired",
+        "notes": ""
+      },
+      {
+        "path": "execution.resolveWorkspaceFile",
+        "args": [
+          "taskId: string",
+          "relativePath: string"
+        ],
+        "result": "ExecutionResult<string>",
+        "state": "wired",
+        "notes": ""
+      },
+      {
+        "path": "execution.cancelTask",
+        "args": [
+          "taskId: string"
+        ],
+        "result": "ExecutionResult<TaskDetail> → ExecutionResult<ExecutionTaskDetailView>",
+        "state": "wired_base_frozen_additions",
+        "notes": ""
+      }
+    ]
+  },
+  "productConstraints": {
+    "intent": {
+      "minimumSections": [
+        "任务目标",
+        "预期结果",
+        "主要步骤",
+        "预计文件或模块",
+        "技术假设",
+        "不确定性"
+      ],
+      "source": "Immutable ProposalVersion Markdown, six exact level-two headings; projection does not alter hash.",
+      "review": "SidePanel + Markdown.tsx + PlanReview + proposals.compare (adjacent parent→child); simple tasks need no complex preview.",
+      "staticPreviewAllowed": [
+        "GFM table",
+        "step list",
+        "headings",
+        "file paths",
+        "component hierarchy in lists"
+      ],
+      "staticPreviewDenied": [
+        "Mermaid fenced blocks as renderable diagrams",
+        "raw HTML",
+        "remote images or external artifacts"
+      ],
+      "pathRule": "Prefer repo-relative paths such as src/components/Dashboard.tsx, src/components/DashboardHeader.tsx, src/styles/dashboard.css. Use module label or explicit unknown only when path cannot be determined. Renderer uses Unknown labels for older versions.",
+      "categories": {
+        "misunderstanding": "Agent 理解错了",
+        "goal-mismatch": "目标不是我想要的",
+        "missing-requirement": "缺少某项要求",
+        "outcome-change": "修改预期结果"
+      }
+    },
+    "batch2Memory": {
+      "deferredContracts": [
+        "M1",
+        "M2"
+      ],
+      "projectIsolation": "Main derives projectId, never falls back to global memory across projects.",
+      "native": "Write suggestions through controlled host operations; user must confirm before new memory is saved.",
+      "acp": "Only explicitly authorized, read-only projection through Main. Existing direct write refusal, bounded read and Ask/TodoWrite catalog remain.",
+      "sharing": "Per-project Runtime allowlist keyed by RuntimeId, default deny if missing. Allowlist is necessary, and never replaces per-recipient context review.",
+      "authorization": "Re-evaluate on record/revision/status/freshness/share-policy change, project/runtime/worktree or execution generation changes; review again if approved context changed. Leave already transmitted copy in audit.",
+      "provenance": "Source, updatedAt and stale state retained; derive candidate memories from task result evidence and link source task. Never automatically promote Agent claims.",
+      "audit": "Record actual attached notes (id, revision, digest, runtime, task/turn, grant and dispatch stage) without claiming model consumption."
+    },
+    "batch2Scope": {
+      "deferredContract": "S1",
+      "expected": "From exact approved ProposalVersion and hash bound to task.",
+      "observation": "Only same-task, same-workspace host observations such as WorkspaceChangeEvent and verified Git/checkpoint observation. AgentActivity cannot establish a change.",
+      "fallback": "Unknown if evidence/scope insufficient. Unexpected needs explicit comparison evidence, not merely a failed match.",
+      "chineseLabels": {
+        "Expected": "在方案预计范围内",
+        "Unexpected": "方案未明确提到",
+        "Uncertain": "暂时无法判断",
+        "Unchanged": "未观察到变化"
+      },
+      "notice": "范围核对基于已观察到的变化，不能阻止写入。"
+    }
+  },
+  "aliases": {
+    "Proposal": "IntentProposal",
+    "ProposalContent": "ProposalVersion.content",
+    "ProposalRevision": "ProposalVersion.parentVersion and CorrectionRequest/Receipt",
+    "ApprovedVersionHash": "ApprovalRecord.contentHash",
+    "ExecutionStatus": "TaskStatus",
+    "ExecutionEvent": "ExecutionEventDTO",
+    "RuntimeReference": "RuntimeId",
+    "WorkspaceChangeSummary": "TaskWorkspaceReview + WorkspaceChangeObservation"
+  },
+  "unresolved": [
+    "Antigravity records sign-off on the exact freeze commit; future IPC wiring awaits Batch 1 approval.",
+    "M1/M2/S1 await Batch 2; no schema or methods registered here.",
+    "Exact archive present or not and shutdown certainty are Main observations, not Renderer defaults.",
+    "Provider, actual OpenCode behavior and billing still require independent validation."
+  ],
+  "examples": {
+    "compareArguments": [
+      "chat-example",
+      1,
+      2
+    ],
+    "correctionRequest": {
+      "chatId": "chat-example",
+      "expected": {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "contentHash": "76f1322405045a76e9bcb1cfb69415a6e14eb5f57c41f711375e7e74eae8a366"
+      },
+      "category": "outcome-change",
+      "text": "筛选继续保留在页面顶部第二行。"
+    },
+    "accepted": {
+      "ok": true,
+      "data": {
+        "accepted": true
+      }
+    },
+    "staleCorrection": {
+      "ok": false,
+      "error": {
+        "code": "STALE_PROPOSAL",
+        "message": "方案已更新，请先查看最新版本。"
+      }
+    },
+    "versions": [
+      {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "contentHash": "76f1322405045a76e9bcb1cfb69415a6e14eb5f57c41f711375e7e74eae8a366",
+        "content": "## 任务目标\n改进仪表盘信息层次。\n\n## 预期结果\n用户先看到关键指标，再查看现有筛选。\n\n## 主要步骤\n1. 调整标题与指标的顺序。\n2. 保留现有筛选交互。\n\n## 预计文件或模块\n- src/components/Dashboard.tsx\n- 未知：需检查标题组件位置。\n\n## 技术假设\n现有筛选接口可复用。\n\n## 不确定性\n标题布局的窄屏断点待确认。\n\n## 静态预览\n| 区域 | 内容 |\n| --- | --- |\n| 顶部 | 关键指标 |\n| 下方 | 现有筛选 |\n",
+        "parentVersion": null
+      },
+      {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "version": 2,
+        "contentHash": "4e7ec9dde8418651ed0691b4866ee3de3e117c243ed3eeb25c23043ea8e9a8c2",
+        "content": "## 任务目标\n改进仪表盘信息层次。\n\n## 预期结果\n用户先看到关键指标，筛选仍放在顶部的第二行。\n\n## 主要步骤\n1. 调整标题与指标的顺序。\n2. 将现有筛选放到顶部第二行。\n\n## 预计文件或模块\n- src/components/Dashboard.tsx\n- 未知：需检查标题组件位置。\n\n## 技术假设\n现有筛选接口可复用。\n\n## 不确定性\n标题布局的窄屏断点待确认。\n\n## 静态预览\n| 区域 | 内容 |\n| --- | --- |\n| 顶部 | 关键指标 |\n| 顶部第二行 | 现有筛选 |\n",
+        "parentVersion": 1
+      }
+    ],
+    "scopeExpectedFileEntries": [
+      {
+        "kind": "path",
+        "relativePath": "src/components/Dashboard.tsx"
+      },
+      {
+        "kind": "unknown",
+        "reason": "需检查标题组件位置。"
+      }
+    ],
+    "olderPreviewSummary": {
+      "goal": null,
+      "expectedOutcome": null,
+      "steps": null,
+      "expectedFiles": null,
+      "assumptions": null,
+      "uncertainties": null
+    }
+  }
+}

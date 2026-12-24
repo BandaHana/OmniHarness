@@ -29,9 +29,10 @@
   ],
   "firstBatchDecisions": [
     "C01 先冻结既有治理与意图评阅契约、确切字段/样例和所有权。记忆及范围的详细 DTO 在批次 2 各自冻结，C01 不为未来存储或观测实现等待。",
-    "首批 U01 采用既有 SidePanel/PlanReview/Markdown 做完整评阅。渲染目标、结果、主要步骤、预计文件/模块、假设和不确定性。需要视觉说明时提供冻结正文中的步骤表、简单关系图或静态概览。旧版与缺项通过 Markdown 显示原文及明确未知。",
+    "首批 U01 采用既有 SidePanel/PlanReview/Markdown 做完整评阅。渲染目标、结果、主要步骤、预计文件/模块、假设和不确定性。需要视觉说明时提供冻结正文中的 GFM 表格、步骤清单、标题、文件路径和组件层级说明，不假设 Mermaid 渲染。旧版与缺项通过 Markdown 显示原文及明确未知。",
     "纠正入口覆盖理解、目标、遗漏与预期结果。Native Plan 解释误解并提交完整新版本，Main 保留历史与旧批准、独立批准 v2。复杂度建议只影响引导。",
-    "首批保留批准、Runtime 能力、实时 Monitor、错误与恢复。真实 Native/ACP 在 R 轨按 Runtime 单独授权和记录。批次 2 交付类型化预览、最小项目记忆、跨 Runtime 交接和事后范围核对。"
+    "首批保留批准、Runtime 能力、实时 Monitor、错误与恢复。真实 Native/ACP 在 R 轨按 Runtime 单独授权和记录。批次 2 交付类型化预览、最小项目记忆、跨 Runtime 交接和事后范围核对。",
+    "U01 首批复用 proposals.compare 提供相邻 v1→v2 差异，保留旧版和未知字段回退；简单任务无需复杂预览。"
   ],
   "authority": [
     {
@@ -248,14 +249,10 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "两个 Agent 可从相同契约开始，用户看到的批准和 Runtime 状态可追溯。",
-      "technicalScope": "既有 proposals/execution API 加法扩展。单独提交冻结显式 correctionInput、ProposalRef、版本/摘要只读 DTO、错误枚举、分页与 fixture。批次 2 的项目记忆、注入证据和范围核对各有后续 contract gate，详细 DTO 与存储不占首批关键路径。",
+      "technicalScope": "冻结可编译声明、现有/后续 IPC 界线、契约样例与 Agent 文件边界；不接线、不改变现有治理。批次 2 DTO 单独冻结。",
       "affectedFiles": [
-        "galaxy-code/src/shared/proposals.ts",
-        "galaxy-code/src/shared/execution.ts",
-        "galaxy-code/src/shared/api.ts",
-        "galaxy-code/src/shared/omniharness.ts",
-        "galaxy-code/src/preload/index.ts",
-        "galaxy-code/src/main/ipc.ts"
+        "galaxy-code/src/shared/b7C01.ts",
+        "galaxy-code/tests/shared/b7C01Contract.test.ts"
       ],
       "dependencies": [],
       "testingRequirements": [
@@ -275,11 +272,11 @@
         "GAP-06",
         "GAP-12"
       ],
-      "status": "proposed",
+      "status": "completed",
       "objective": "两个 Agent 可从相同契约开始，用户看到的批准和 Runtime 状态可追溯。",
       "owner": "Codex",
-      "worktree": "worktrees/b7-contract",
-      "branch": "integration/b7-contract",
+      "worktree": "worktrees/agent-a-b7-c01-contract",
+      "branch": "agent-a-b7-c01-contract",
       "contractDependencies": [],
       "testRequirements": [
         "类型检查、现有 IPC 兼容性契约测试、静态隔离 fixture。"
@@ -294,7 +291,7 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "用户能指出理解偏差，并读到完整的新方案。",
-      "technicalScope": "复用 ChatManager 的 Native Plan 和 ProposalManager 的事务。显式纠错指向 expected ProposalRef 与纯文本意见，校验与启动作废处使用同一串行通道。要求复述误解、修正意图并产出完整 Markdown；保留现有产物写入边界及原始目标引用。不得从普通发送自动升级权限。 在完整冻结正文约定目标、结果、步骤、预计文件/模块、假设/不确定性和选用静态说明的章节。优先复用版本正文与版本对比。字段无法验证时不填伪精确范围。",
+      "technicalScope": "复用 ChatManager 的 Native Plan 和 ProposalManager 的事务。显式纠错指向 expected ProposalRef 与纯文本意见，校验与启动作废处使用同一串行通道。要求复述误解、修正意图并产出完整 Markdown；保留现有产物写入边界及原始目标引用。不得从普通发送自动升级权限。 在完整冻结正文约定目标、结果、步骤、预计文件/模块、假设/不确定性和选用静态说明的章节。优先复用版本正文与版本对比。字段无法验证时不填伪精确范围。 首批按 C01 六段标题生成正文。预计文件尽可能列实际项目相对路径，例如 src/components/Dashboard.tsx；无法确定时明确标记未知。适用预览采用已支持的 GFM，不输出待渲染的 Mermaid。",
       "affectedFiles": [
         "galaxy-code/src/main/agent/manager.ts",
         "galaxy-code/src/main/agent/prompt.ts",
@@ -393,7 +390,7 @@
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium-high",
       "productGoal": "用户在执行前能读懂完整意图，随时提出纠正并单独批准修订版。",
-      "technicalScope": "复用 SidePanel 面板、现有 PlanReview、Composer 和 Markdown.tsx。可读概览覆盖通俗目标、预期结果、主要步骤、预计文件/模块、技术假设与不确定性。复杂 UI 或流程在适用时显示冻结 Markdown 中的静态图示、步骤表或布局清单。通过理解错误、目标偏差、需求遗漏、结果修改进入纠错。旧版缺字段保留完整正文并显示未知。避免使用原始 <pre> 弹窗承载评阅。",
+      "technicalScope": "复用 SidePanel 面板、现有 PlanReview、Composer 和 Markdown.tsx。可读概览覆盖通俗目标、预期结果、主要步骤、预计文件/模块、技术假设与不确定性。复杂 UI 或流程在适用时显示冻结 Markdown 中的 GFM 表格、步骤清单、标题、文件路径和组件层级说明。通过理解错误、目标偏差、需求遗漏、结果修改进入纠错。旧版缺字段保留完整正文并显示未知。避免使用原始 <pre> 弹窗承载评阅。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/components/Composer.tsx",
         "galaxy-code/src/renderer/src/components/PlanReview.tsx",
@@ -410,7 +407,8 @@
       "acceptanceCriteria": [
         "新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。",
         "至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。",
-        "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。"
+        "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。",
+        "首批通过 proposals.compare 查看旧版→相邻新版；简单任务不强制复杂预览；旧版字段缺失明确显示未知。"
       ],
       "risks": [
         "使用冻结 DTO 编写界面及 fixture 可与 C02 并行，真实 IPC 验收在 C02 落地后。"
@@ -741,7 +739,7 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "用户能对照批准方案与观察变化，并理解什么时候证据不够。",
-      "technicalScope": "冻结 S1 只读 DTO；从任务绑定的已批准 ProposalVersion 读明确范围，基于同任务/工作树的 WorkspaceChangeEvent 和可验证宿主观察生成 Expected、Unexpected、Uncertain、Unchanged。沿用 workspace identity、checkpoint 和 Git review。必要时为观察补足 operation 或 coverage 元数据，旧数据不补伪值。",
+      "technicalScope": "冻结 S1 只读 DTO；从任务绑定的已批准 ProposalVersion 读明确范围，基于同任务/工作树的 WorkspaceChangeEvent 和可验证宿主观察生成 Expected、Unexpected、Uncertain、Unchanged。沿用 workspace identity、checkpoint 和 Git review。必要时为观察补足 operation 或 coverage 元数据，旧数据不补伪值。 预计文件来自获批版本的相对路径声明；不清晰或缺宿主证据时用 Uncertain，不将 AgentActivity 当作实变。",
       "affectedFiles": [
         "galaxy-code/src/main/omniharness/governance/executionApi.ts",
         "galaxy-code/src/main/omniharness/governance/events.ts",
@@ -808,7 +806,7 @@
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium",
       "productGoal": "能分别查看预期、实际、意外与未知，并展开每个分类的依据。",
-      "technicalScope": "复用 TaskDetail Changes 和 DiffView。展示四类、批准版本、路径、来源、覆盖和诊断。固定注明“Scope Deviation 是事后只读核对，不是事前写入拦截”。",
+      "technicalScope": "复用 TaskDetail Changes 和 DiffView。展示四类、批准版本、路径、来源、覆盖和诊断。固定注明“Scope Deviation 是事后只读核对，不是事前写入拦截”。 用户界面采用中文“在方案预计范围内、方案未明确提到、暂时无法判断、未观察到变化”，隐藏内部术语。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
         "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
@@ -856,7 +854,7 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "同一项目能跨对话复用经核对的事实，用户可以追溯和修改。",
-      "technicalScope": "在批次 2 率先冻结 M1 记忆模型与读写契约。复用 Electron userData、原子写与既有 Memory 工具审批入口。核验项目、记录、来源和 expectedRevision；存储、重启、项目重定位与旧记录安全回退按 Memory MVP 方案。",
+      "technicalScope": "在批次 2 率先冻结 M1 记忆模型与读写契约。复用 Electron userData、原子写与既有 Memory 工具审批入口。核验项目、记录、来源和 expectedRevision；存储、重启、项目重定位与旧记录安全回退按 Memory MVP 方案。 任务结果只产出有来源的候选条目。用户确认之后才保存；未确认无持久记忆效果。",
       "affectedFiles": [
         "galaxy-code/src/main/services/memory.ts",
         "galaxy-code/src/main/tools/galaxy.ts",
@@ -900,7 +898,7 @@
       "assignedAgent": "Codex",
       "estimatedComplexity": "medium",
       "productGoal": "不同 Runtime 获得同项目的相关记忆，用户能核对实际附送内容。",
-      "technicalScope": "冻结 M2 上下文/审计契约。复用 gatherContext 和现有 runtime dispatch。Native 读取项目投影，Restricted ACP 只读接收 Main 授权的少量记录。保持批准正文、宿主审批、工具集合和工作区读写策略不变。",
+      "technicalScope": "冻结 M2 上下文/审计契约。复用 gatherContext 和现有 runtime dispatch。Native 读取项目投影，Restricted ACP 只读接收 Main 授权的少量记录。保持批准正文、宿主审批、工具集合和工作区读写策略不变。 每项目按 Runtime 维护默认拒绝的分享白名单。仍需核验确切投影授权；条目状态或修订、白名单变化时重新评估授权。",
       "affectedFiles": [
         "galaxy-code/src/main/agent/prompt.ts",
         "galaxy-code/src/main/agent/manager.ts",
@@ -1187,7 +1185,7 @@
       "assignedAgent": "Antigravity",
       "estimatedComplexity": "medium",
       "productGoal": "技术读者能展开细节，UI/流程需求有对应示意。",
-      "technicalScope": "在 PlanReview 内复用 Markdown/Mermaid 和现有 VisualView 入口，以明确版本的模拟预览展示。重构显示文件变化摘要；无安全预览则显示完整方案。",
+      "technicalScope": "在 PlanReview 内复用 Markdown 和现有 VisualView 入口，以明确版本的模拟预览展示。重构显示文件变化摘要；无安全预览则显示完整方案。",
       "affectedFiles": [
         "galaxy-code/src/renderer/src/components/PlanReview.tsx",
         "galaxy-code/src/renderer/src/components/SidePanel.tsx",
@@ -1382,7 +1380,7 @@
     "现有 WorkspaceChangeEvent 可能只列路径且截断，不能从空数组或缺事件推断没有变化；范围归因只基于适用证据。"
   ],
   "openDecisions": [
-    "用户是否批准 Batch 1 及 R 轨的独立环境、模型、OpenCode 路径、预算、数据出站。C01 双方签收精确类型后才开始共享实现。",
+    "用户批准第一批与独立工作树；Antigravity 签收 C01 精确提交后再接线。C02/C03 尚未实现预定 route，M1/M2/S1 仍待冻结。",
     "Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。",
     "范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。",
     "Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。"
@@ -1421,7 +1419,7 @@
     }
   ],
   "unresolvedQuestions": [
-    "用户是否批准 Batch 1 及 R 轨的独立环境、模型、OpenCode 路径、预算、数据出站。C01 双方签收精确类型后才开始共享实现。",
+    "用户批准第一批与独立工作树；Antigravity 签收 C01 精确提交后再接线。C02/C03 尚未实现预定 route，M1/M2/S1 仍待冻结。",
     "Batch 2 的记忆本地保存上限、可检查附送正文的默认保留/清除期限、Restricted ACP 分享授权交互。默认最小出站且隐私优先。",
     "范围 Markdown 约定、哪些目录/模块映射可确认、现有快照对 rename 和路径级 coverage 的可证明性；无法确定时默认 Uncertain。",
     "Batch 3 的外部 Artifact 是否进入批准内容哈希与既有渲染边界。Python 迁移和硬范围拦截保留独立议题；ETA 仍等待真实样本与另行授权。"
@@ -1558,7 +1556,7 @@
           "主要步骤",
           "预计文件或模块",
           "重要技术假设和不确定性",
-          "必要时的静态视觉说明"
+          "必要时用 GFM 表格、步骤清单、标题、文件路径或组件层级说明；无 Mermaid 渲染"
         ],
         "workflow": [
           "提示需要 Native Plan",
@@ -1571,7 +1569,8 @@
         "acceptanceCriteria": [
           "新用户可在同一 SidePanel 读懂目标、结果和实施范围，无需读原始 Markdown 弹窗。缺项标为未知并显示完整冻结正文。",
           "至少用一条多步骤或 UI 任务验证可核对的静态预览，简单任务允许省略。",
-          "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。"
+          "v1 内容和批准可只读查看，v2 从未批准状态开始。使用 v1、变更后的草稿或过期引用发起 Build 均由宿主拒绝。",
+          "复用 proposals.compare 查看 v1→v2；旧版缺项显示未知，简单任务不强制复杂预览。"
         ]
       },
       {
@@ -1740,7 +1739,9 @@
         "知识图谱/向量库/云服务",
         "将 Agent 自报自动晋升为 verified",
         "通用搜索 ACP fs 或扩展 MCP 工具权限"
-      ]
+      ],
+      "sharingAllowlist": "按项目及目标 Runtime 显式允许，缺省拒绝；白名单不替代对具体出站内容的授权。条目变化或白名单、修订、运行时、项目、代次变化时重新评估。",
+      "taskResultProposal": "从任务结果和来源证据生成候选项目记忆，用户明确确认后才能保存新条目。"
     },
     "scopeDeviation": {
       "batch": "2",
@@ -1749,7 +1750,7 @@
         "B7-U10"
       ],
       "authority": "TypeScript Main 的只读 Task Workspace Review 投影",
-      "notice": "Scope Deviation 是事后只读核对，不是事前写入拦截。",
+      "notice": "范围核对基于已观察到的变化，不能阻止写入。",
       "expected": {
         "authority": "只从 ExecutionTask 的 ProposalBuildBinding 引用已批准并核对内容哈希的 ProposalVersion。以当时版本的冻结 Markdown 中清楚列出的文件/目录/模块为预期，并记录章节与原始声明。",
         "format": "首批提示采用清楚的“预计文件或模块”段；批次 2 仅识别明确 repo 相对文件、明确包含子路径的相对目录和 Main 可验证的模块映射。迁移旧方案不补写范围。只有方案明确表达范围完整且无含糊条件时标 explicit_complete。",
@@ -1797,7 +1798,13 @@
         "Native 和 Restricted ACP 多 Runtime 同证据规则",
         "任务绑定 v1 后出现 v2，仍按批准 v1 核对",
         "已观察未改变和没有观察到数据可区分"
-      ]
+      ],
+      "chineseLabels": {
+        "Expected": "在方案预计范围内",
+        "Unexpected": "方案未明确提到",
+        "Uncertain": "暂时无法判断",
+        "Unchanged": "未观察到变化"
+      }
     }
   },
   "fieldAliases": {
@@ -1808,7 +1815,9 @@
   "contractGates": {
     "B7-C01": {
       "publisher": "B7-C01",
-      "blockingFor": "共享契约上的并行开发"
+      "blockingFor": "共享契约上的并行开发",
+      "status": "frozen",
+      "activation": "Antigravity signs off on exact commit and user approves Batch 1 implementation."
     },
     "M1": {
       "publisher": "B7-C07",
@@ -2153,6 +2162,29 @@
       "原 Batch 1 七个任务 ID",
       "TypeScript Main、Electron IPC、原 Adapter、安全与冻结版本审批",
       "两 Agent 所有权和独立 worktree"
+    ]
+  },
+  "c01ContractFreeze": {
+    "revision": "B7.2",
+    "contractId": "B7-C01",
+    "status": "frozen_pending_agent_ack_and_implementation_approval",
+    "worktree": "worktrees/agent-a-b7-c01-contract",
+    "branch": "agent-a-b7-c01-contract",
+    "docs": [
+      "reports/contracts/B7_C01_CONTRACT.md",
+      "reports/contracts/B7_C01_CONTRACT.json",
+      "reports/contracts/B7_C01_IPC_REFERENCE.md",
+      "reports/contracts/B7_C01_AGENT_BOUNDARIES.md"
+    ],
+    "futureRoutes": [
+      "proposals.getPreview",
+      "proposals.getReviewState",
+      "proposals.revise"
+    ],
+    "batch2ContractsNotYetFrozen": [
+      "M1",
+      "M2",
+      "S1"
     ]
   }
 }
