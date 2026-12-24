@@ -1,5 +1,17 @@
 # OmniHarness 开发路线图
 
+## B7.1 当前产品排期（实施待批准）
+
+[B7 Final Roadmap](reports/integration/B7_FINAL_ROADMAP.md) 是本轮开发排期。下文保留历史里程碑及架构方向；既有 Python P0 基础设施继续保留，B7 不依赖领域迁移。
+
+1. **Batch 1 · Core Product Experience**。冻结 C01 契约。以正式 Intent Preview、引导纠错、新方案版本与独立批准完成可执行闭环，保留实时 Monitor、Runtime 能力披露和恢复。
+2. **Batch 2 · Cross-Runtime Intelligence & Verification**。任务相关的结构化预览与已有证据之上，完成项目隔离的 Shared Project Memory MVP、可审计的上下文附送、重新授权的交接与只读 Scope Deviation。
+3. **Batch 3 · Advanced Experience**。在安全复用和不可变版本绑定成立后扩展视觉 Artifact、交互预览与其他低优先级交互。ETA 和逐路径强制范围控制仍等待单独授权。
+4. **R 轨**。实际 Native 和 OpenCode 分别确认环境、出站范围、模型和预算后独立验证。宿主/合成对端证据保持单独等级。
+
+当前阶段只记录规划。没有改变生产代码、Task/Proposal 权威、Restricted ACP 或涉及竞态与外部副作用的既有限制。
+
+
 ## B4/B5 当前集成状态
 
 执行任务与统一事件已接入 Execution Monitor 的真实 Electron IPC。任务详情、时间线、审批绑定、运行时摘要、取消及按任务工作区进行的变更审阅落在本地集成分支。验收与保留限制见 [B4/B5 集成报告](reports/integration/B4-B5_UI_INTEGRATION_REPORT.md)。B6 及后续阶段等待独立评审。

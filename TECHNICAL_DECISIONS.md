@@ -1,5 +1,17 @@
 # OmniHarness · 技术决策记录
 
+## B7.1 产品价值决策（实施待批准）
+
+B7 当前规划以 [B7 Final Roadmap](reports/integration/B7_FINAL_ROADMAP.md) 为准。以下补充优先于本页历史方案中的 B7 归期，保留此前验证事实和决策记录。
+
+- **意图评阅** 首批使用现有 SidePanel、Markdown 和 Plan/Proposal 版本能力展示完整冻结方案。适用时复用安全的静态预览，纠正后生成新的完整版本并独立批准。拆分任务相关结构化预览和可校验版本的高级 Artifact。
+- **项目记忆** 批次 2 由 TypeScript Main 在现有 userData 按 projectId 持久化、查询及记录实际附送上下文。Native 写入逐项确认，记录来源、时间、版本、可信度和陈旧状态；Restricted ACP 只接收明确授权的同项目只读投影，不增加文件端点或 Bridge 工具。保留既往全局文件供显式审核导入。
+- **范围核对** 批次 2 的 Main 查询从 task 绑定的批准版本和实际宿主观察派生 Expected/Unexpected/Uncertain/Unchanged。证据不充分或不可确定的路径保留 Uncertain。此只读核对不改变批准、任务状态或事前 Gate。
+- **权威不变** Galaxy Code、Electron IPC 和 Runtime Adapter 保留。B7 治理与记忆继续由 TS Main 拥有；既有 Python Core 基础设施不承担这些功能。C01 先于首批共享开发，M1/M2/S1 在批次 2 单独冻结。真实 Native 和 OpenCode 验收独立于 fixture。
+
+数据细节和例外见 [产品价值修订](reports/integration/B7_1_PRODUCT_VALUE_REVISION.md)。
+
+
 ## B4/B5 执行监控集成
 
 - 共享契约以 `galaxy-code/src/shared/execution.ts` 为准。Renderer 的运行时、方案与进度 ViewModel 只承担展示。运行时摘要由 Main 提供，当前能力证据不足时保持 Unverified。

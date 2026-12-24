@@ -1,5 +1,16 @@
 # OmniHarness 正式架构设计
 
+### B7.1 产品价值扩展（计划，尚未实施）
+
+沿用 Electron Main 与 Renderer 的现有 IPC 边界。方案预览从同一冻结 ProposalVersion 正文投影到既有 SidePanel/Markdown，不另设审批存储。用户确认修订后，现有 Main 版本事务保留历史内容，新版本独立批准。涉及外部预览产物时单独评审版本和内容绑定与安全渲染。
+
+项目记忆由 TS Main 以稳定 projectId 持有，在 userData 内复用原子文件持久化。Native 更新经过源和修订校验及用户确认。Restricted ACP 只读消费宿主为已授权连接选择的同项目上下文投影，没有额外文件读服务或写入工具。审计记录实际附送的条目版本与成功/失败边界，既有全局文件不自动变成项目事实。
+
+Scope Deviation 走现有任务工作区核对入口。Main 读取 task 绑定的已批准 ProposalVersion，并将其中的明确预计范围与该任务可核验的 WorkspaceChangeEvent 和宿主观察比较。历史、当前或缺失证据分别表达。此只读派生不会改变审批、任务或宿主操作许可。
+
+三项设计的模型、验收及已知限制见 [B7.1 产品价值修订](reports/integration/B7_1_PRODUCT_VALUE_REVISION.md)。B7 继续采用 TS Main 权威；本节不替换历史设计或已经验收的行为。
+
+
 ### B4/B5 执行监控集成
 
 Electron Main 持久化审批绑定、任务、运行能力快照引用与三类执行事件。Preload 提供类型化查询与取消。Renderer 将共享 DTO 转为界面 ViewModel，按请求序列隔离任务切换、翻页、取消和数据源重置。缺失或失败的 IPC 显示连接错误。开发构建须显式配置并选择 Fixtures。
