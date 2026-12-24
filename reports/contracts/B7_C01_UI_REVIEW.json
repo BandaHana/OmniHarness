@@ -1,0 +1,215 @@
+{
+  "schema_version": "1.0",
+  "phase": "B7.2-C01-UI-REVIEW",
+  "reviewer": "agent-b (Product/UI Contract Reviewer)",
+  "date": "2026-12-24",
+  "status": "completed",
+  "verdict": "approved_with_minor_revisions",
+  "reviewed_contract": {
+    "branch": "agent-a-b7-c01-contract",
+    "contract_commit": "95497ace342afdef69724e8a14e7570b71e9cb3d",
+    "handoff_commit": "7ca2dfb014544401e8b78e362b4d78ab3446099f",
+    "files": [
+      "galaxy-code/src/shared/b7C01.ts",
+      "galaxy-code/tests/shared/b7C01Contract.test.ts",
+      "galaxy-code/src/shared/proposals.ts",
+      "galaxy-code/src/shared/execution.ts",
+      "galaxy-code/src/shared/omniharness.ts",
+      "galaxy-code/src/shared/api.ts",
+      "galaxy-code/src/renderer/src/execution/contract.ts",
+      "reports/contracts/B7_C01_CONTRACT.md",
+      "reports/contracts/B7_C01_IPC_REFERENCE.md",
+      "reports/contracts/B7_C01_AGENT_BOUNDARIES.md"
+    ]
+  },
+  "review_dimensions": [
+    {
+      "id": "dim-1-intent-preview",
+      "question": "Intent Preview DTO sufficiency for 6 required sections",
+      "status": "pass_with_minor_gap",
+      "evidence": ["b7C01.ts:15-35", "B7_C01_CONTRACT.md:14-18"],
+      "finding_ids": ["CR-03"],
+      "summary": "IntentSummary covers all 6 sections with honest null vs [] semantics and GFM-only static preview. Adding optional previousMisunderstanding/correctionCategory improves v2 clarity."
+    },
+    {
+      "id": "dim-2-correction-categories",
+      "question": "Explicit data structure for 4 correction categories",
+      "status": "pass_with_clarification",
+      "evidence": ["b7C01.ts:37-49,73-81", "B7_C01_IPC_REFERENCE.md:36-42"],
+      "finding_ids": ["CR-04"],
+      "summary": "CorrectionCategory, CorrectionRequest, CorrectionReceipt, and error codes are explicit and safe. Clarify post-receipt chat-event sync and draft preservation on STALE_PROPOSAL."
+    },
+    {
+      "id": "dim-3-version-diff",
+      "question": "Sufficient version info for v1 -> v2 diff viewing",
+      "status": "blocking_gap",
+      "evidence": ["b7C01.ts:30-35,62-71,126", "proposals.ts:6-27"],
+      "finding_ids": ["CR-01", "CR-05"],
+      "summary": "ProposalComparison works cleanly, but ProposalReviewState exposes only latest and IntentPreview omits parentRef.contentHash, leaving Renderer without a side-effect-free way to fetch historical v1 previews or planPath."
+    },
+    {
+      "id": "dim-4-evidence-distinction",
+      "question": "Execution Monitor distinction between Agent self-report, Host ops, and Workspace changes",
+      "status": "pass",
+      "evidence": ["execution.ts:35-52", "b7C01.ts:110-125", "b7C01Contract.test.ts:74-78"],
+      "finding_ids": ["CR-07"],
+      "summary": "ExecutionEventOrigin discriminated union, proposalState separation, and ProgressSnapshot cleanly distinguish evidence layers without fabricating percentages or ETA."
+    },
+    {
+      "id": "dim-5-runtime-capability",
+      "question": "Runtime Capability accurately represents capability boundaries",
+      "status": "blocking_gap",
+      "evidence": ["b7C01.ts:84-99", "omniharness.ts:39-47"],
+      "finding_ids": ["CR-02"],
+      "summary": "RuntimeStatus.controls cleanly supports ACP mode/permission restrictions, but CapabilityRouteSummary flattens the 7 CapabilityRoutes categories without category or phase fields."
+    },
+    {
+      "id": "dim-6-ipc-sufficiency",
+      "question": "IPC sufficiency for actual Renderer interactions",
+      "status": "pass_after_blocking_patches",
+      "evidence": ["b7C01.ts:128-146", "B7_C01_IPC_REFERENCE.md:14-31", "renderer/src/execution/contract.ts:35-62"],
+      "finding_ids": ["CR-01", "CR-02", "CR-06"],
+      "summary": "Side-effect-free getReviewState/getPreview separation is strong. Closing CR-01 and CR-02 plus retiring duplicate local types in B7-U03 satisfies all Batch 1 interactions."
+    },
+    {
+      "id": "dim-7-extensibility",
+      "question": "Extension headroom for Memory (M1/M2) and Scope Deviation (S1)",
+      "status": "pass",
+      "evidence": ["b7C01.ts:15-19,110-125", "B7_C01_CONTRACT.md:30-34"],
+      "finding_ids": ["CR-08"],
+      "summary": "ExpectedFile, EvidenceReference, WorkspaceChangeObservation, and optional ExecutionTaskDetailView extensions leave clean room for M1/M2 and S1 without breaking C01."
+    }
+  ],
+  "special_checks": [
+    {
+      "rule": "No direct governance state mutation by Renderer",
+      "status": "pass",
+      "evidence": ["b7C01.ts:15-146", "B7_C01_IPC_REFERENCE.md:38-42"],
+      "notes": "All projections are readonly; revise submits intent + expected ProposalRef; RecoveryState excludes resume/retry; buildBlocker is informational only."
+    },
+    {
+      "rule": "No duplication of Main authoritative types",
+      "status": "pass",
+      "evidence": ["b7C01.ts:1-13", "renderer/src/execution/contract.ts:35-62"],
+      "notes": "b7C01.ts reuses proposals.ts/execution.ts/omniharness.ts/api.ts directly. Retire legacy RuntimeStatusRecord/ProposalStatusRecord in B7-U03 (CR-06)."
+    },
+    {
+      "rule": "No lowering of security constraints for UI convenience",
+      "status": "pass",
+      "evidence": ["api.ts:144-149", "b7C01Contract.test.ts:44-50", "B7_C01_CONTRACT.md:7-10"],
+      "notes": "GalaxyApi stays unchanged in C01; Main re-verifies admission/scope/generation; failed revisions never revive approvals; unknown never maps to allowed."
+    },
+    {
+      "rule": "No mixing Fixture data with real Runtime data",
+      "status": "pass",
+      "evidence": ["b7C01Contract.test.ts:48", "B7_C01_IPC_REFERENCE.md:8-10,40"],
+      "notes": "Unwired C01 methods are excluded from GalaxyApi at compile time; IPC errors never fall back to fixtures."
+    }
+  ],
+  "severity_summary": {
+    "blocking": 2,
+    "should_fix": 4,
+    "minor": 2,
+    "total": 8
+  },
+  "findings": [
+    {
+      "id": "CR-01",
+      "severity": "blocking",
+      "category": "version-info-and-ipc",
+      "title": "ProposalReviewState lacks historical version refs and optional planPath",
+      "location": "galaxy-code/src/shared/b7C01.ts:62-71",
+      "problem": "ProposalReviewState returns only latest, and IntentPreview omits parentRef.contentHash. Renderer cannot fetch v1 via side-effect-free getPreview(chatId, v1Ref) or resolve planPath from TaskDetail's review-proposal recovery CTA.",
+      "ui_impact": "Blocks read-only historical v1 viewing, safe adjacent diff loading, and clean recovery jump from TaskDetail.",
+      "recommended_contract_patch": "Add optional readonly versions?: readonly { readonly ref: ProposalRef; readonly parentVersion: number | null; readonly createdAt: string; readonly status: ProposalStatus }[] and readonly planPath?: string | null to ProposalReviewState.",
+      "security_impact": "None; purely read-only metadata already owned by ProposalManager."
+    },
+    {
+      "id": "CR-02",
+      "severity": "blocking",
+      "category": "runtime-capability",
+      "title": "CapabilityRouteSummary drops CapabilityRoutes category and phase",
+      "location": "galaxy-code/src/shared/b7C01.ts:84-87",
+      "problem": "Flattening all 7 CapabilityRoutes groups into routes[] omits both the group key (category) and route.phase (analysis | execution | both).",
+      "ui_impact": "RuntimeStatusPanel cannot group capabilities into the 7 standard categories or separate planning vs execution limits without fragile route-name heuristics.",
+      "recommended_contract_patch": "Add readonly category: keyof CapabilityRoutes and include 'phase' in Pick<CapabilityRoute, ...> on CapabilityRouteSummary.",
+      "security_impact": "Improves honesty by eliminating client-side name-based inference."
+    },
+    {
+      "id": "CR-03",
+      "severity": "should_fix",
+      "category": "intent-preview",
+      "title": "IntentSummary lacks optional previousMisunderstanding / correctionCategory",
+      "location": "galaxy-code/src/shared/b7C01.ts:21-28",
+      "problem": "No dedicated optional field carries the misunderstanding restatement expected on revised v2 proposals.",
+      "ui_impact": "v2 review panel cannot highlight what changed from the prior misunderstanding above the fold.",
+      "recommended_contract_patch": "Add optional readonly previousMisunderstanding?: string | null and readonly correctionCategory?: CorrectionCategory | null to IntentSummary.",
+      "security_impact": "None; display-only projection from frozen content/metadata."
+    },
+    {
+      "id": "CR-04",
+      "severity": "should_fix",
+      "category": "correction-sync",
+      "title": "Clarify post-CorrectionReceipt sync and STALE_PROPOSAL draft preservation",
+      "location": "reports/contracts/B7_C01_IPC_REFERENCE.md:36-42",
+      "problem": "CorrectionReceipt returns only { accepted: true }, leaving UI sync expectations implicit.",
+      "ui_impact": "Risk of duplicate submissions or lost user correction text on STALE_PROPOSAL conflicts.",
+      "recommended_contract_patch": "Document in B7_C01_IPC_REFERENCE.md that UI waits via galaxy:chat-event then re-fetches getReviewState/getPreview, and preserves user correction text on STALE_PROPOSAL.",
+      "security_impact": "None."
+    },
+    {
+      "id": "CR-05",
+      "severity": "should_fix",
+      "category": "version-diff",
+      "title": "Confirm adjacent v1 -> v2 comparison guarding using CR-01 version refs",
+      "location": "reports/contracts/B7_C01_IPC_REFERENCE.md:33",
+      "problem": "UI must pass exact (chatId, proposalId, from, to) context using version refs returned from Main.",
+      "ui_impact": "Prevents stale comparison responses overwriting the active version tab.",
+      "recommended_contract_patch": "Pair CR-01 versions list with existing proposals.compare request-generation check in B7-U01.",
+      "security_impact": "None."
+    },
+    {
+      "id": "CR-06",
+      "severity": "should_fix",
+      "category": "type-authority",
+      "title": "Retire competing local types in renderer/src/execution/contract.ts during B7-U03",
+      "location": "galaxy-code/src/renderer/src/execution/contract.ts:35-62",
+      "problem": "Legacy RuntimeStatusRecord and ProposalStatusRecord overlap with C01's RuntimeStatus and ExecutionTaskDetailView.proposalState.",
+      "ui_impact": "Prevents future drift between fixture models and authoritative Main DTOs.",
+      "recommended_contract_patch": "Note explicitly in B7_C01_AGENT_BOUNDARIES.md that B7-U03 migrates Renderer consumers to @shared/b7C01.",
+      "security_impact": "Reduces accidental assumption of missing approval/capability fields."
+    },
+    {
+      "id": "CR-07",
+      "severity": "minor",
+      "category": "execution-monitor",
+      "title": "Optional sanitized failureCode on task views",
+      "location": "galaxy-code/src/shared/b7C01.ts:101-125",
+      "problem": "Only free-text failureReason is exposed on TaskSummary/TaskDetail.",
+      "ui_impact": "Structured failureCode would enable localized Chinese error messaging without string parsing.",
+      "recommended_contract_patch": "Optionally add readonly failureCode?: string | null on ExecutionTaskSummaryView.",
+      "security_impact": "None; sanitized enum/string."
+    },
+    {
+      "id": "CR-08",
+      "severity": "minor",
+      "category": "extensibility",
+      "title": "Confirm Batch 2 M1/M2 and S1 IPC namespace convention",
+      "location": "reports/contracts/B7_C01_CONTRACT.md:30-34",
+      "problem": "Extension join keys are clear, but top-level IPC route placement is not yet named.",
+      "ui_impact": "Keeps Batch 2 integration clean between Codex and Antigravity.",
+      "recommended_contract_patch": "Confirm sibling GalaxyApi.memory namespace (M1/M2) and execution.getScopeCheck(taskId) (S1) joining on projectId, taskId, ProposalRef, and EvidenceReference.",
+      "security_impact": "Preserves clear host boundary per domain."
+    }
+  ],
+  "signoff_conditions": [
+    "Apply CR-01 additive patch to ProposalReviewState in shared/b7C01.ts.",
+    "Apply CR-02 additive patch to CapabilityRouteSummary in shared/b7C01.ts.",
+    "Confirm handling of CR-03, CR-04, CR-05, and CR-06 in contract docs/IPC reference.",
+    "Re-run npm test and npm run typecheck on the updated contract commit before branching agent-b-b7-product."
+  ],
+  "next_actions": [
+    "Pause for Codex and user review of CR-01 through CR-08.",
+    "After Codex applies CR-01/CR-02 on agent-a-b7-c01-contract, Antigravity signs off the updated freeze commit and launches B7-U01/B7-U03."
+  ]
+}
