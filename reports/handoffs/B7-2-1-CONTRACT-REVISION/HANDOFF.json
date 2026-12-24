@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b7-2-1-c01-contract-revision-01",
+  "status": "completed",
+  "progress": {
+    "review_findings": "completed",
+    "validation": "completed",
+    "handoff": "completed",
+    "second_review_signoff": "pending",
+    "batch1": "not_started"
+  },
+  "summary": "CR-01 至 CR-08 已在 C01 v1.1 契约中处理。生产行为不变，待第二轮签收。",
+  "deliverables": [
+    "galaxy-code/src/shared/b7C01.ts",
+    "galaxy-code/tests/main/omniharness/proposalManager.test.ts",
+    "galaxy-code/tests/shared/b7C01Contract.test.ts",
+    "reports/contracts/B7_C01_AGENT_BOUNDARIES.md",
+    "reports/contracts/B7_C01_CONTRACT.json",
+    "reports/contracts/B7_C01_CONTRACT.md",
+    "reports/contracts/B7_C01_IPC_REFERENCE.md",
+    "reports/contracts/B7_C01_REVIEW_RESOLUTION.md",
+    "reports/contracts/B7_C01_REVIEW_RESOLUTION.json",
+    "reports/handoffs/B7-2-1-CONTRACT-REVISION/HANDOFF.md",
+    "reports/handoffs/B7-2-1-CONTRACT-REVISION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-2-1-c01-contract-revision-01.json"
+  ],
+  "changed_files": [
+    "galaxy-code/src/shared/b7C01.ts",
+    "galaxy-code/tests/main/omniharness/proposalManager.test.ts",
+    "galaxy-code/tests/shared/b7C01Contract.test.ts",
+    "reports/contracts/B7_C01_AGENT_BOUNDARIES.md",
+    "reports/contracts/B7_C01_CONTRACT.json",
+    "reports/contracts/B7_C01_CONTRACT.md",
+    "reports/contracts/B7_C01_IPC_REFERENCE.md",
+    "reports/contracts/B7_C01_REVIEW_RESOLUTION.md",
+    "reports/contracts/B7_C01_REVIEW_RESOLUTION.json",
+    "reports/handoffs/B7-2-1-CONTRACT-REVISION/HANDOFF.md",
+    "reports/handoffs/B7-2-1-CONTRACT-REVISION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-2-1-c01-contract-revision-01.json"
+  ],
+  "tests": [
+    {
+      "command": "cd galaxy-code && npm test",
+      "status": "passed",
+      "kind": "normal macOS host and fixture",
+      "files": 22,
+      "passed": 183
+    },
+    {
+      "command": "cd galaxy-code && npm test -- tests/shared/b7C01Contract.test.ts tests/main/omniharness/proposalManager.test.ts",
+      "status": "passed",
+      "passed": 31
+    },
+    {
+      "command": "cd galaxy-code && npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "cd galaxy-code && ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2023 --module ESNext --moduleResolution Bundler tests/shared/b7C01Contract.test.ts",
+      "status": "passed"
+    },
+    {
+      "command": "cd galaxy-code && npm run build (isolated CLANG_MODULE_CACHE_PATH and SWIFT_MODULE_CACHE_PATH)",
+      "status": "passed"
+    },
+    {
+      "command": "Live Native or OpenCode",
+      "status": "not_run",
+      "reason": "Contract review phase only."
+    }
+  ],
+  "git": {
+    "branch": "agent-a-b7-c01-contract",
+    "worktree": "worktrees/agent-a-b7-c01-contract",
+    "reviewed_commit": "95497ace342afdef69724e8a14e7570b71e9cb3d",
+    "baseline_commit": "7ca2dfb014544401e8b78e362b4d78ab3446099f",
+    "commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c",
+    "commit_scope": "v1.1 contract checkpoint before handoff publication",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "pushed": false,
+    "integrated_into_main": false,
+    "main_existing_changes": [
+      "AGENTS.md"
+    ]
+  },
+  "blockers": [
+    "Antigravity second sign-off pending",
+    "User approval before Batch 1",
+    "C02/C03 planned IPC wiring not implemented"
+  ],
+  "risks": [
+    "Receiver generation and receipt-event sequencing covered by consumer fixture only; real Renderer acceptance belongs to U01.",
+    "Capability category and phase describe current Registry evidence; no permission change or real Runtime claims."
+  ],
+  "next_action": "暂停并等待 Antigravity 签收 v1.1 及用户批准 Batch 1。",
+  "review_report": {
+    "branch": "agent-b-b7-c01-review",
+    "report": "reports/contracts/B7_C01_UI_REVIEW.json",
+    "report_commit": "ad02435d42143bfc2737fa9d255d68a64e84509a",
+    "review_tip": "a32b49e33f07f9b5602c7ffbf2a17618fcffd29d",
+    "reviewed_contract_commit": "95497ace342afdef69724e8a14e7570b71e9cb3d",
+    "review_verdict": "approved_with_minor_revisions"
+  },
+  "findings": [
+    {
+      "id": "CR-01",
+      "severity": "blocking",
+      "status": "addressed_in_contract",
+      "resolution": "已增加 ProposalVersionSummary、可选历史列表与明确的 planPath 三态。历史由 Main 读取，无写入草稿副作用。",
+      "verification": "Main ProposalManager 实际读/比较历史及持久化不变；fixture 校验历史精确 ref。",
+      "pending": "getReviewState/getPreview 的真实 IPC 投影待 C02/C03。"
+    },
+    {
+      "id": "CR-02",
+      "severity": "blocking",
+      "status": "addressed_in_contract",
+      "resolution": "category 采用 keyof CapabilityRoutes；保留源 phase。",
+      "verification": "类别与三种阶段序列化，类型校验。",
+      "pending": "C03 投影和 U03 渲染待实施。"
+    },
+    {
+      "id": "CR-03",
+      "severity": "should_fix",
+      "status": "addressed_in_contract",
+      "resolution": "IntentSummary 添加可选 previousMisunderstanding 和 correctionCategory。",
+      "verification": "正常 typecheck 及严格契约测试编译。",
+      "pending": "C02 从关联的冻结修订内容投影。"
+    },
+    {
+      "id": "CR-04",
+      "severity": "should_fix",
+      "status": "addressed_in_contract",
+      "resolution": "确认匹配 chat-event 后重读状态与预览，保留 STALE_PROPOSAL 纠错草稿并禁止自动重发。",
+      "verification": "消费 fixture 测试事件同步、跨聊天过滤、重复提交与草稿保留。",
+      "pending": "U01 生产订阅和表单待实施。"
+    },
+    {
+      "id": "CR-05",
+      "severity": "should_fix",
+      "status": "addressed_in_contract",
+      "resolution": "compareRefs 冻结精确 refs 与 chatId；旧 compare 保留，约定本地 request-generation。",
+      "verification": "Main 旧 diff 及不存在版本拒绝；fixture 覆盖精确请求与 A→B→A。",
+      "pending": "compareRefs 尚未注册。"
+    },
+    {
+      "id": "CR-06",
+      "severity": "should_fix",
+      "status": "addressed_in_contract",
+      "resolution": "冻结 U03 的 @shared/b7C01 迁移与两个重复 DTO 的退役责任。",
+      "verification": "静态断言展示 DTO 不持有授权记录或持久化对象。",
+      "pending": "Renderer 未改动，迁移留给 U03。"
+    },
+    {
+      "id": "CR-07",
+      "severity": "minor",
+      "status": "addressed_in_contract",
+      "resolution": "选用可选且可空的受控 ExecutionFailureCode。",
+      "verification": "静态拒绝自由字符串，已记录未知和旧 host 回退。",
+      "pending": "C03 对可靠诊断做映射和脱敏。"
+    },
+    {
+      "id": "CR-08",
+      "severity": "minor",
+      "status": "addressed_in_contract",
+      "resolution": "冻结 GalaxyApi.memory 与 execution.getScopeCheck(taskId) 命名空间。",
+      "verification": "核对现有 GalaxyApi 中未暴露这些方法。",
+      "pending": "仅扩展约定；M1/M2/S1 待 Batch 2。"
+    }
+  ],
+  "implementationAuthorized": false,
+  "report_type": "handoff"
+}
