@@ -1,0 +1,482 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "core-01-session-handoff-01",
+  "report_type": "session_handoff",
+  "phase": "CORE-01",
+  "status": "completed",
+  "progress": {
+    "handoff": "completed",
+    "preflight": "completed",
+    "next_phase": "review_required"
+  },
+  "summary": "CORE-01 evidence and both source histories were checked. Agent A remains integrated and Agent B remains separate. This session changed reports only.",
+  "current_branch": "integration/phase-b4-b5",
+  "current_commit": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+  "working_tree_clean": true,
+  "git_state_scope": "Clean source snapshot captured before handoff authoring. The handoff-only commit follows this snapshot.",
+  "security_fix_commit": "c098faa97087c0cddc36940179477019d94bf2c5",
+  "security_report_commit": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+  "test_results": {
+    "core_01_prior": {
+      "source_commit": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+      "source_path": "reports/security/CORE-01_SECURITY_TESTS.json",
+      "tested_commit": "c098faa97087c0cddc36940179477019d94bf2c5",
+      "reexecuted_in_this_session": false,
+      "results": {
+        "targeted_host": {
+          "command": "cd galaxy-code && npm test -- tests/main/tools/editBoundary.test.ts",
+          "kind": "integration_with_real_filesystem_and_controlled_timing",
+          "status": "passed",
+          "exit_code": 0,
+          "passed": 20,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0
+        },
+        "regression": {
+          "command": "cd galaxy-code && npm test",
+          "kind": "unit_and_integration",
+          "status": "passed",
+          "exit_code": 0,
+          "files_passed": 17,
+          "passed": 140,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Includes the 20 targeted cases and all 120 pre-fix checks. Native model and ACP peer are fixtures when used."
+        },
+        "typecheck": {
+          "command": "cd galaxy-code && npm run typecheck",
+          "kind": "static",
+          "status": "passed",
+          "exit_code": 0
+        },
+        "build": {
+          "command": "cd galaxy-code && npm run build",
+          "kind": "build",
+          "status": "passed",
+          "exit_code": 0,
+          "notes": "Existing mixed static/dynamic import and CSS ::highlight warnings remain."
+        },
+        "electron_desktop": {
+          "command": "fixture=\"$(mktemp -d /tmp/omni-core01-electron.XXXXXX)\" && OMNI_GUI_FIXTURE=\"$fixture\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$fixture\" OMNI_GUI_PROPOSAL=1 OMNI_GUI_TERMINAL=1 galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-audit.cjs\"",
+          "kind": "real_electron_smoke_with_temporary_profile_and_project",
+          "status": "passed",
+          "exit_code": 0,
+          "notes": "Verified file read/write/list, Git Diff, PTY, proposal approval, stale Build refusal, diff, history and rejection. This smoke test did not invoke a live model or replay the link tests."
+        },
+        "live_model_and_opencode": {
+          "kind": "live_runtime",
+          "status": "not_run",
+          "notes": "No real API key was used. Agent B integration acceptance remains on hold."
+        }
+      }
+    },
+    "agent_b_prior": {
+      "source_commit": "563934b8e753e54921d6a77695539f892795461b",
+      "source_path": "reports/agents/agent-b/execution-monitor-ui-phase1.json",
+      "tested_commit": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+      "reexecuted_in_this_session": false,
+      "summary": {
+        "passed": 132,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 3
+      },
+      "suites": [
+        {
+          "name": "Existing backend and shared regression tests (15 files, B0-B3 + P0)",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm test",
+          "kind": "unit_and_integration",
+          "passed": 107,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "2 loopback tests (restrictedBridge.test.ts, engineObservation.test.ts) required running outside the default sandbox due to EPERM on 127.0.0.1."
+        },
+        {
+          "name": "Renderer View Model tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "unit",
+          "passed": 14,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Covers all 11 TaskStatus values, 8 RuntimeLifecycleStatus values (restricted != failed, unverified != available), multi-task coexistence, timeline sorting, folding, change separation, and honest Progress/ETA."
+        },
+        {
+          "name": "Renderer Data Adapter tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "unit_and_mocked_ipc",
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Covers FixtureExecutionDataAdapter pagination/cursor validation/idempotent cancel and IpcExecutionDataAdapter isolation from fixtures and error propagation."
+        },
+        {
+          "name": "Renderer Component static markup tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "fixture_render",
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Uses react-dom/server renderToStaticMarkup; no DOM/jsdom interaction tests added."
+        },
+        {
+          "name": "TypeScript typecheck",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm run typecheck",
+          "kind": "typecheck",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "tsconfig.node.json and tsconfig.web.json passed with 0 errors (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Electron build",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm run build",
+          "kind": "build",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Exit code 0; main, preload, and renderer built successfully. Sandboxed prebuild prepare:computer logged a non-fatal swiftc ModuleCache permission warning (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Isolated Electron UI smoke run and screenshot capture (fixture mode)",
+          "command": "electron scratch/capture-ui.cjs",
+          "kind": "fixture_gui_smoke",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Exit code 0, consoleErrors: []; verified fixture banner, 7 tasks, Cancel Task button, Host Verified / Workspace Observed labels, folded group, and 8 runtime status fixture cards. Not live runtime verification (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Live window.galaxy.execution IPC integration tests",
+          "command": null,
+          "kind": "integration",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "Backend IPC handlers and preload namespace are not yet integrated on branch agent-b-ui."
+        },
+        {
+          "name": "Live Galaxy Native / OpenCode ACP end-to-end execution UI tests",
+          "command": null,
+          "kind": "live",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "Pending Agent A backend integration and live runtime execution."
+        },
+        {
+          "name": "DOM interactive component tests (Testing Library / jsdom)",
+          "command": null,
+          "kind": "interactive_ui",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "jsdom/@testing-library not installed in repository; no new dependencies added."
+        }
+      ],
+      "notes": "Agent B Electron smoke used fixtures. Real IPC, live Runtime and combined acceptance remain pending."
+    },
+    "handoff_session": {
+      "product_tests": "not_run",
+      "combined_runtime_and_electron_acceptance": "not_run",
+      "git_ancestry_status_and_path_overlap": "passed",
+      "ten_type_declarations_read_only_comparison": "passed",
+      "notes": "The TypeScript parser comparison expanded the UI error alias. This was not a merged application typecheck."
+    }
+  },
+  "tests": {
+    "core_01_prior": {
+      "source_commit": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+      "source_path": "reports/security/CORE-01_SECURITY_TESTS.json",
+      "tested_commit": "c098faa97087c0cddc36940179477019d94bf2c5",
+      "reexecuted_in_this_session": false,
+      "results": {
+        "targeted_host": {
+          "command": "cd galaxy-code && npm test -- tests/main/tools/editBoundary.test.ts",
+          "kind": "integration_with_real_filesystem_and_controlled_timing",
+          "status": "passed",
+          "exit_code": 0,
+          "passed": 20,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0
+        },
+        "regression": {
+          "command": "cd galaxy-code && npm test",
+          "kind": "unit_and_integration",
+          "status": "passed",
+          "exit_code": 0,
+          "files_passed": 17,
+          "passed": 140,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Includes the 20 targeted cases and all 120 pre-fix checks. Native model and ACP peer are fixtures when used."
+        },
+        "typecheck": {
+          "command": "cd galaxy-code && npm run typecheck",
+          "kind": "static",
+          "status": "passed",
+          "exit_code": 0
+        },
+        "build": {
+          "command": "cd galaxy-code && npm run build",
+          "kind": "build",
+          "status": "passed",
+          "exit_code": 0,
+          "notes": "Existing mixed static/dynamic import and CSS ::highlight warnings remain."
+        },
+        "electron_desktop": {
+          "command": "fixture=\"$(mktemp -d /tmp/omni-core01-electron.XXXXXX)\" && OMNI_GUI_FIXTURE=\"$fixture\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$fixture\" OMNI_GUI_PROPOSAL=1 OMNI_GUI_TERMINAL=1 galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-audit.cjs\"",
+          "kind": "real_electron_smoke_with_temporary_profile_and_project",
+          "status": "passed",
+          "exit_code": 0,
+          "notes": "Verified file read/write/list, Git Diff, PTY, proposal approval, stale Build refusal, diff, history and rejection. This smoke test did not invoke a live model or replay the link tests."
+        },
+        "live_model_and_opencode": {
+          "kind": "live_runtime",
+          "status": "not_run",
+          "notes": "No real API key was used. Agent B integration acceptance remains on hold."
+        }
+      }
+    },
+    "agent_b_prior": {
+      "source_commit": "563934b8e753e54921d6a77695539f892795461b",
+      "source_path": "reports/agents/agent-b/execution-monitor-ui-phase1.json",
+      "tested_commit": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+      "reexecuted_in_this_session": false,
+      "summary": {
+        "passed": 132,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 3
+      },
+      "suites": [
+        {
+          "name": "Existing backend and shared regression tests (15 files, B0-B3 + P0)",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm test",
+          "kind": "unit_and_integration",
+          "passed": 107,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "2 loopback tests (restrictedBridge.test.ts, engineObservation.test.ts) required running outside the default sandbox due to EPERM on 127.0.0.1."
+        },
+        {
+          "name": "Renderer View Model tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "unit",
+          "passed": 14,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Covers all 11 TaskStatus values, 8 RuntimeLifecycleStatus values (restricted != failed, unverified != available), multi-task coexistence, timeline sorting, folding, change separation, and honest Progress/ETA."
+        },
+        {
+          "name": "Renderer Data Adapter tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "unit_and_mocked_ipc",
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Covers FixtureExecutionDataAdapter pagination/cursor validation/idempotent cancel and IpcExecutionDataAdapter isolation from fixtures and error propagation."
+        },
+        {
+          "name": "Renderer Component static markup tests",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+          "kind": "fixture_render",
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Uses react-dom/server renderToStaticMarkup; no DOM/jsdom interaction tests added."
+        },
+        {
+          "name": "TypeScript typecheck",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm run typecheck",
+          "kind": "typecheck",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "tsconfig.node.json and tsconfig.web.json passed with 0 errors (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Electron build",
+          "command": "cd worktrees/agent-b-ui/galaxy-code && npm run build",
+          "kind": "build",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Exit code 0; main, preload, and renderer built successfully. Sandboxed prebuild prepare:computer logged a non-fatal swiftc ModuleCache permission warning (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Isolated Electron UI smoke run and screenshot capture (fixture mode)",
+          "command": "electron scratch/capture-ui.cjs",
+          "kind": "fixture_gui_smoke",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 0,
+          "notes": "Exit code 0, consoleErrors: []; verified fixture banner, 7 tasks, Cancel Task button, Host Verified / Workspace Observed labels, folded group, and 8 runtime status fixture cards. Not live runtime verification (not counted in the 132 Vitest test total)."
+        },
+        {
+          "name": "Live window.galaxy.execution IPC integration tests",
+          "command": null,
+          "kind": "integration",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "Backend IPC handlers and preload namespace are not yet integrated on branch agent-b-ui."
+        },
+        {
+          "name": "Live Galaxy Native / OpenCode ACP end-to-end execution UI tests",
+          "command": null,
+          "kind": "live",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "Pending Agent A backend integration and live runtime execution."
+        },
+        {
+          "name": "DOM interactive component tests (Testing Library / jsdom)",
+          "command": null,
+          "kind": "interactive_ui",
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "not_run": 1,
+          "notes": "jsdom/@testing-library not installed in repository; no new dependencies added."
+        }
+      ],
+      "notes": "Agent B Electron smoke used fixtures. Real IPC, live Runtime and combined acceptance remain pending."
+    },
+    "handoff_session": {
+      "product_tests": "not_run",
+      "combined_runtime_and_electron_acceptance": "not_run",
+      "git_ancestry_status_and_path_overlap": "passed",
+      "ten_type_declarations_read_only_comparison": "passed",
+      "notes": "The TypeScript parser comparison expanded the UI error alias. This was not a merged application typecheck."
+    }
+  },
+  "known_limitations": [
+    "Node pathname-based creation and deletion retain a time-of-check/time-of-use race. A concurrent namespace change may leave an empty file or directory or race an approved deletion.",
+    "A multi-file patch can be partially applied after I/O failure or cancellation. There is no automatic rollback.",
+    "Live Native model and OpenCode runs were not performed."
+  ],
+  "agent_b_branch": "agent-b-ui",
+  "agent_b_commit": "563934b8e753e54921d6a77695539f892795461b",
+  "integration_ready": false,
+  "technical_preflight_passed": true,
+  "integration_status": "review_required",
+  "blockers": [
+    {
+      "code": "AWAITING_USER_CONFIRMATION",
+      "scope": "starting the next phase",
+      "detail": "Local technical entry prerequisites passed. The current request authorizes preparation only."
+    }
+  ],
+  "next_phase": "B4/B5 UI Integration",
+  "handoff_path": "reports/handoffs/CORE-01/HANDOFF.md",
+  "readiness_path": "reports/handoffs/B4-B5-INTEGRATION/INTEGRATION_READINESS.md",
+  "next_handoff_path": "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md",
+  "deliverables": [
+    "reports/handoffs/CORE-01/HANDOFF.md",
+    "reports/handoffs/CORE-01/HANDOFF.json",
+    "reports/handoffs/CORE-01/SESSION_REPORT.json",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B4-B5-INTEGRATION/INTEGRATION_READINESS.md",
+    "reports/agents/codex-integration/core-01-session-handoff-01.json"
+  ],
+  "changed_files": [
+    {
+      "status": "A",
+      "path": "reports/handoffs/CORE-01/HANDOFF.md"
+    },
+    {
+      "status": "A",
+      "path": "reports/handoffs/CORE-01/HANDOFF.json"
+    },
+    {
+      "status": "A",
+      "path": "reports/handoffs/CORE-01/SESSION_REPORT.json"
+    },
+    {
+      "status": "A",
+      "path": "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md"
+    },
+    {
+      "status": "A",
+      "path": "reports/handoffs/B4-B5-INTEGRATION/INTEGRATION_READINESS.md"
+    },
+    {
+      "status": "A",
+      "path": "reports/agents/codex-integration/core-01-session-handoff-01.json"
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+    "worktree": "/Users/mirrorjiang/Projects/OmniHarness/worktrees/phase-b4-b5-integration",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "snapshot_scope": "Clean source snapshot captured before handoff authoring. The handoff-only commit follows this snapshot.",
+    "handoff_commit_locator": "git log -1 --format=%H -- reports/handoffs/CORE-01/SESSION_REPORT.json",
+    "main": {
+      "branch": "main",
+      "commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+      "worktree": "/Users/mirrorjiang/Projects/OmniHarness",
+      "working_tree_clean": false,
+      "uncommitted_changes": [
+        " M AGENTS.md"
+      ]
+    },
+    "agent_a": {
+      "branch": "agent-a-core",
+      "commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+      "worktree": "/Users/mirrorjiang/Projects/OmniHarness/worktrees/agent-a-core",
+      "working_tree_clean": true,
+      "uncommitted_changes": [],
+      "contract_commit": "a7321117fab9fafb0953939fba1c4faf4ef68741",
+      "core_merge_commit": "f0b54767b2f9bd3de534f698e18903b431662614"
+    },
+    "agent_b": {
+      "branch": "agent-b-ui",
+      "commit": "563934b8e753e54921d6a77695539f892795461b",
+      "worktree": "/Users/mirrorjiang/Projects/OmniHarness/worktrees/agent-b-ui",
+      "working_tree_clean": true,
+      "uncommitted_changes": [],
+      "original_ui_commit": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b"
+    },
+    "upstream": "47344ad9096980f50543dabc753f827c2ba9a0d3",
+    "agent_b_merged": false,
+    "merged_to_main": false,
+    "pushed_during_handoff": false
+  },
+  "risks": [
+    "Node pathname-based creation and deletion retain a time-of-check/time-of-use race. A concurrent namespace change may leave an empty file or directory or race an approved deletion.",
+    "A multi-file patch can be partially applied after I/O failure or cancellation. There is no automatic rollback.",
+    "Live Native model and OpenCode runs were not performed.",
+    "Automatic fixture fallback can mask missing IPC.",
+    "The Changes action uses the active chat's workspace instead of the selected task's workspace binding.",
+    "Paging and cancel results can update the wrong selection after a task or data-source switch.",
+    "Runtime capability details, proposal details, task titles and duration samples are absent from the execution v1 surface."
+  ],
+  "next_action": "Wait for user confirmation. The next Codex session starts with the current root AGENTS.md, PROJECT_BRIEF.md and the latest relevant HANDOFF.md."
+}
