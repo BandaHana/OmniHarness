@@ -1,0 +1,655 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b6-audit-integration-01",
+  "status": "completed",
+  "progress": {
+    "source_protection": "completed",
+    "report_integration": "completed",
+    "local_environment_retest": "completed",
+    "product_triage": "completed",
+    "b7_roadmap": "review_required",
+    "handoff": "completed"
+  },
+  "summary": "两份 B6 审查已整合。正常 macOS 全量 171/171 通过，四项历史失败归为环境限制。产品与真实 Runtime 的后续工作仍需批准。",
+  "deliverables": [
+    "reports/integration/B6_INTEGRATION_REPORT.md",
+    "reports/integration/B6_INTEGRATION_REPORT.json",
+    "reports/integration/B7_PROPOSED_ROADMAP.md",
+    "reports/integration/B7_PROPOSED_ROADMAP.json",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-audit-integration-01.json"
+  ],
+  "changed_files": [
+    "reports/agents/agent-b/b6-product-audit.json",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+    "reports/product-audit/B6_PRODUCT_AUDIT.json",
+    "reports/product-audit/B6_PRODUCT_AUDIT.md",
+    "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json",
+    "reports/integration/B6_INTEGRATION_REPORT.md",
+    "reports/integration/B6_INTEGRATION_REPORT.json",
+    "reports/integration/B7_PROPOSED_ROADMAP.md",
+    "reports/integration/B7_PROPOSED_ROADMAP.json",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-audit-integration-01.json"
+  ],
+  "tests": [
+    {
+      "command": "npm test",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "environment": "macOS arm64 normal development environment, Node 24.15.0, Codex network sandbox lifted for the test command",
+      "kind": "unit_integration_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "test_files_passed": 21,
+      "tests_passed": 171,
+      "tests_failed": 0,
+      "duration_seconds": 8.61,
+      "suite_results": {
+        "restrictedBridge": {
+          "passed": 2,
+          "total": 2
+        },
+        "engineObservation": {
+          "passed": 5,
+          "total": 5
+        },
+        "proposalIntegration": {
+          "passed": 14,
+          "total": 14
+        }
+      }
+    },
+    {
+      "command": "npm test -- tests/main/omniharness/runtime/restrictedBridge.test.ts tests/main/omniharness/runtime/engineObservation.test.ts tests/main/omniharness/proposalIntegration.test.ts",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "environment": "default Codex sandbox",
+      "kind": "targeted_environment_reproduction",
+      "status": "failed",
+      "exit_code": 1,
+      "test_files_failed": 3,
+      "tests_passed": 17,
+      "tests_failed": 4,
+      "duration_seconds": 22.65,
+      "suite_results": {
+        "restrictedBridge": {
+          "passed": 1,
+          "total": 2
+        },
+        "engineObservation": {
+          "passed": 4,
+          "total": 5
+        },
+        "proposalIntegration": {
+          "passed": 12,
+          "total": 14
+        }
+      },
+      "detail": "The same four B6 failures reproduced without changing source, fixtures or configuration: two direct EPERM failures and two downstream missing Ask/bridge file symptoms."
+    },
+    {
+      "command": "Node net.createServer().listen(0, \"127.0.0.1\") followed by immediate close",
+      "environment": "default Codex sandbox",
+      "kind": "environment_probe",
+      "status": "failed",
+      "exit_code": 1,
+      "result": "EPERM 127.0.0.1"
+    },
+    {
+      "command": "Node net.createServer().listen(0, \"127.0.0.1\") followed by immediate close",
+      "environment": "normal macOS environment",
+      "kind": "environment_probe",
+      "status": "passed",
+      "exit_code": 0,
+      "result": "loopback listener accepted"
+    },
+    {
+      "command": "npm run typecheck",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build",
+      "kind": "build",
+      "status": "not_run",
+      "detail": "B6 and B4/B5 archived builds passed; B6.1 imports reports only."
+    },
+    {
+      "command": "Native live Provider model and OpenCode live model",
+      "kind": "live_runtime",
+      "status": "not_run",
+      "detail": "Out of scope. Offline tests exercised host code and synthetic peers only."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b6-audit",
+    "commit": "862277f79b2fe2d15974acb31aeca03f02646169",
+    "commit_scope": "Clean committed two-audit input checkpoint before publication of this B6.1 report and roadmap.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "worktree": "worktrees/phase-b6-audit",
+    "base_branch": "integration/phase-b4-b5",
+    "base_commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "b4_b5_implementation_commit": "da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd",
+    "product_audit_branch": "agent-b-b6-product-audit",
+    "product_audit_commits_in_order": [
+      "3db77c7435fcdb0512d271d7526322603a3d1b3a",
+      "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d"
+    ],
+    "runtime_audit_import_commit": "862277f79b2fe2d15974acb31aeca03f02646169",
+    "pushed": false,
+    "integrated_into_main": false,
+    "production_diff_paths": [],
+    "source_worktrees_preserved": true,
+    "main_preexisting_changes": [
+      "AGENTS.md"
+    ],
+    "worktrees": [
+      {
+        "path": ".",
+        "branch": "main",
+        "commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+        "remaining_changes": [
+          "AGENTS.md"
+        ]
+      },
+      {
+        "path": "worktrees/agent-a-core",
+        "branch": "agent-a-core",
+        "commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/agent-b-ui",
+        "branch": "agent-b-ui",
+        "commit": "563934b8e753e54921d6a77695539f892795461b",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/agent-b-b6-product-audit",
+        "branch": "agent-b-b6-product-audit",
+        "commit": "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/phase-b4-b5-integration",
+        "branch": "integration/phase-b4-b5",
+        "commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+        "remaining_changes": [
+          "reports/runtime-validation/B6_READINESS_REPORT.md",
+          "reports/runtime-validation/B6_READINESS_REPORT.json",
+          "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+          "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+          "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+        ]
+      }
+    ],
+    "document_validation": {
+      "added_files": 18,
+      "production_diff_paths": 0,
+      "source_audit_copies_byte_identical": 11,
+      "new_publication_files": 7,
+      "validated_product_gaps": 20,
+      "validated_roadmap_tasks": 19
+    }
+  },
+  "blockers": [
+    {
+      "id": "LIVE-NATIVE",
+      "detail": "Provider/模型、凭据状态和预算未确认，需用户授权真实请求和数据范围。"
+    },
+    {
+      "id": "LIVE-ACP",
+      "detail": "B6 未找到可执行文件，需确认版本和可用路径或明确批准安装；真实协议、Bridge 兼容性、自有工具与取消仍待验。"
+    },
+    {
+      "id": "B7-APPROVAL",
+      "detail": "B7 任务和架构决定待用户批准。方案模型的结构化字段及 TS/Python 权威迁移需另行决定。"
+    }
+  ],
+  "risks": [
+    {
+      "id": "CORE-01-TOCTOU",
+      "detail": "路径创建和删除校验跨系统调用；仍有竞态。"
+    },
+    {
+      "id": "NATIVE-PARTIAL-PATCH",
+      "detail": "Native Patch 由多个文件操作构成，失败或取消时可部分应用。"
+    },
+    {
+      "id": "ACP-OWN-TOOLS",
+      "detail": "OpenCode 自有文件/进程/工具权限由其进程和 OS 决定。宿主控制其自身入口和单次 permission 回复。"
+    },
+    {
+      "id": "NATIVE-DELEGATED",
+      "detail": "Native 子进程与委托服务器的实际效果及终止未逐项强制或实测。"
+    },
+    {
+      "id": "LIVE-RUNTIME",
+      "detail": "真实 Provider 与实际 OpenCode 在该代码基线未验收。工作树仅提供目录和分支隔离。"
+    },
+    {
+      "id": "TASK-COST",
+      "detail": "没有已确认的单任务硬费用上限，辅助请求和潜在回退都需要纳入预算。"
+    }
+  ],
+  "next_action": "暂停并等用户审阅。新会话分别申请真实 Runtime 验收与 B7 首批宿主工作授权。",
+  "report_type": "b6_audit_integration",
+  "source_deliverables": {
+    "Codex": {
+      "complete": true,
+      "files": [
+        "reports/runtime-validation/B6_READINESS_REPORT.md",
+        "reports/runtime-validation/B6_READINESS_REPORT.json",
+        "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+        "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+        "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+      ],
+      "import_commit": "862277f79b2fe2d15974acb31aeca03f02646169",
+      "scope": "runtime readiness only"
+    },
+    "Antigravity": {
+      "complete": true,
+      "files": [
+        "reports/agents/agent-b/b6-product-audit.json",
+        "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+        "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+        "reports/product-audit/B6_PRODUCT_AUDIT.json",
+        "reports/product-audit/B6_PRODUCT_AUDIT.md",
+        "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md"
+      ],
+      "commits": [
+        "3db77c7435fcdb0512d271d7526322603a3d1b3a",
+        "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d"
+      ],
+      "scope": "product audit only"
+    }
+  },
+  "historical_failure_investigation": {
+    "historical_report": "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "historical_tests_passed": 167,
+    "historical_tests_failed": 4,
+    "classification": "A_sandbox_environment",
+    "fixture_failure_detected": false,
+    "implementation_regression_detected": false,
+    "affected_tests": [
+      {
+        "source": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts:60",
+        "test": "filters the catalog and rejects unauthorized calls at the actual MCP HTTP handler",
+        "sandboxSymptom": "Bridge listener fails EPERM before serving synthetic requests.",
+        "evidence": "direct",
+        "normalRerun": "passed"
+      },
+      {
+        "source": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts:108",
+        "test": "captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer",
+        "sandboxSymptom": "Synthetic peer never reaches expected Galaxy Ask item after bridge setup.",
+        "evidence": "downstream; inferred from code sequence and successful normal rerun",
+        "normalRerun": "passed"
+      },
+      {
+        "source": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts:434",
+        "test": "allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build",
+        "sandboxSymptom": "Restricted turn records listen EPERM instead of idle.",
+        "evidence": "direct",
+        "normalRerun": "passed"
+      },
+      {
+        "source": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts:485",
+        "test": "revokes a governed ACP Bridge connection and records uncertainty after a cancellation timeout",
+        "sandboxSymptom": "Synthetic peer never writes awaited bridge URL file (ENOENT).",
+        "evidence": "downstream; inferred from code sequence and successful normal rerun",
+        "normalRerun": "passed"
+      }
+    ]
+  },
+  "product_review": {
+    "reference": "reports/product-audit/B6_PRODUCT_AUDIT.json",
+    "priority_counts": {
+      "P0": 6,
+      "P1": 7,
+      "P2": 4,
+      "P3": 3
+    },
+    "issues": [
+      {
+        "gapId": "GAP-01",
+        "title": "治理入口",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "三个快捷入口与普通跟进共用普通发送。与恢复入口复用同一路由，以 Main 的受治理状态为依据。",
+        "roadmapTasks": [
+          "B7-02"
+        ],
+        "originalEvidence": [
+          "Composer.tsx:1744-1748 (Continue chip visible in task-cancelled.png)",
+          "SidePanel.tsx:1003 (WorktreeBar.askAgent)",
+          "App.tsx:266 (fixWithAgent)",
+          "manager.ts:269-277 (guardOrdinaryTurn)"
+        ]
+      },
+      {
+        "gapId": "GAP-02",
+        "title": "意图对齐与修订",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "缺引导而有版本机制。优先复用 Native Plan 与现有版本存储完成纠正，冻结方案的结构化字段与 Python 迁移可分开决定。",
+        "roadmapTasks": [
+          "B7-06"
+        ],
+        "originalEvidence": [
+          "PlanReview.tsx:13-118",
+          "Composer.tsx:730,1514-1526",
+          "prompt.ts:248-267",
+          "proposalManager.ts:135-146"
+        ]
+      },
+      {
+        "gapId": "GAP-03",
+        "title": "Runtime/方案状态",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "源代码显示 Main 只给 Runtime 摘要，Renderer 无快照和实时方案状态。Unverified 本身符合现有证据，问题是证据层级和历史/当前状态不可辨。",
+        "roadmapTasks": [
+          "B7-01",
+          "B7-03"
+        ],
+        "originalEvidence": [
+          "execution/adapter.ts:134-156",
+          "executionApi.ts:62-70",
+          "RuntimeStatusPanel.tsx:114-121",
+          "ProposalStatusCard.tsx:16-79",
+          "viewModels.ts:471-530",
+          "reports/integration/screenshots/execution-timeline.png"
+        ]
+      },
+      {
+        "gapId": "GAP-04",
+        "title": "Restricted 选择界面",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "与 GAP-03 共享权威数据。静态策略和禁用模式可先验收，实际 OpenCode 权限需独立实测。",
+        "roadmapTasks": [
+          "B7-03"
+        ],
+        "originalEvidence": [
+          "SubscriptionPicker.tsx:11-85",
+          "Composer.tsx:58-92,730",
+          "manager.ts:588,1007"
+        ]
+      },
+      {
+        "gapId": "GAP-05",
+        "title": "失败诊断与恢复",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "任务恢复、批准消费和范围变化需要分开表达。恢复复用已绑定 Diff 和复审入口，禁止以旧代次续跑。",
+        "roadmapTasks": [
+          "B7-01",
+          "B7-02"
+        ],
+        "originalEvidence": [
+          "manager.ts:249-251,1077",
+          "PlanReview.tsx:95-100",
+          "TaskDetail.tsx:180-200",
+          "executionGovernance.ts:212-234"
+        ]
+      },
+      {
+        "gapId": "GAP-06",
+        "title": "实时任务与身份",
+        "originalPriority": "P0",
+        "priority": "P0",
+        "decision": "当前只有 cancelling 的定时重取。稳定任务身份和增量事件是历史检索、状态提示和 ETA 的共同前置。",
+        "roadmapTasks": [
+          "B7-04",
+          "B7-05"
+        ],
+        "originalEvidence": [
+          "ExecutionMonitorPane.tsx:314-318",
+          "executionApi.ts:25-35",
+          "viewModels.ts:311-319",
+          "reports/integration/screenshots/execution-timeline.png",
+          "reports/integration/screenshots/task-workspace-diff.png"
+        ]
+      },
+      {
+        "gapId": "GAP-07",
+        "title": "跨 Runtime 交接",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "受治理 Build 的冻结输入排除普通 replay 是现行保护。使用显式可审阅的交接载荷与目标 Runtime 的新批准，项目记忆可后接入。",
+        "roadmapTasks": [
+          "B7-10"
+        ],
+        "originalEvidence": [
+          "manager.ts:448-455,1030-1033,1274-1280",
+          "SubscriptionPicker.tsx:26-27",
+          "ChatMenu.tsx"
+        ]
+      },
+      {
+        "gapId": "GAP-08",
+        "title": "Shared Project Memory",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "源码确认项目参数未决定全局文件路径，存在项目事实被跨项目使用的风险，未观察到实际泄漏事件。项目记忆独立立项。",
+        "roadmapTasks": [
+          "B7-11"
+        ],
+        "originalEvidence": [
+          "services/memory.ts:5-8",
+          "prompt.ts:62",
+          "Settings.tsx:1941,2037-2045"
+        ]
+      },
+      {
+        "gapId": "GAP-09",
+        "title": "Timeline 可读性",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "与 GAP-06 同一消费链，早期解决 operation 映射与折叠。源事件继续保留。",
+        "roadmapTasks": [
+          "B7-05"
+        ],
+        "originalEvidence": [
+          "viewModels.ts:249-290,378-395",
+          "ExecutionTimeline.tsx:55-80",
+          "TaskDetail.tsx:148-158",
+          "statusStyles.ts:44-53",
+          "reports/integration/screenshots/execution-timeline.png",
+          "reports/integration/screenshots/task-cancelled.png"
+        ]
+      },
+      {
+        "gapId": "GAP-10",
+        "title": "工作区观察与来源",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "先统一宿主/观察/自述和 tracked/untracked 视图，再在结构范围确定后做事后偏差提示。",
+        "roadmapTasks": [
+          "B7-08",
+          "B7-09"
+        ],
+        "originalEvidence": [
+          "Timeline.tsx:190-270",
+          "TaskDetail.tsx:346-423",
+          "ExecutionMonitorPane.tsx:396-409",
+          "reports/integration/phase-b4-b5-integration.json"
+        ]
+      },
+      {
+        "gapId": "GAP-11",
+        "title": "历史查找",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "消费 GAP-06 的持久任务身份及分页。独立于项目记忆。",
+        "roadmapTasks": [
+          "B7-12"
+        ],
+        "originalEvidence": [
+          "Sidebar.tsx:249-256",
+          "TaskList.tsx:82-104",
+          "viewModels.ts:413-432"
+        ]
+      },
+      {
+        "gapId": "GAP-12",
+        "title": "错误展示",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "并入 GAP-05 的脱敏码与恢复指引。现有报告显示内部错误包装，未证明存在凭据泄漏。",
+        "roadmapTasks": [
+          "B7-01",
+          "B7-02"
+        ],
+        "originalEvidence": [
+          "execution/adapter.ts:62-68,139",
+          "TaskList.tsx:111-121",
+          "PythonCoreNotice.tsx:23-26",
+          "reports/integration/screenshots/ipc-error.png"
+        ]
+      },
+      {
+        "gapId": "GAP-13",
+        "title": "任意版本比较",
+        "originalPriority": "P1",
+        "priority": "P1",
+        "decision": "既有 IPC 已支持任意两个版本，复用 GAP-02 的评阅入口即可。",
+        "roadmapTasks": [
+          "B7-07"
+        ],
+        "originalEvidence": [
+          "PlanReview.tsx:48-55,96-98",
+          "proposalManager.ts:171-180"
+        ]
+      },
+      {
+        "gapId": "GAP-14",
+        "title": "无样本概览",
+        "originalPriority": "P2",
+        "priority": "P2",
+        "decision": "无样本就缩减布局，用真实阶段、耗时。此项可在 ETA 之前验收。",
+        "roadmapTasks": [
+          "B7-13"
+        ],
+        "originalEvidence": [
+          "ProgressPanel.tsx:1-92",
+          "executionApi.ts:28",
+          "ExecutionMonitorPane.tsx:161"
+        ]
+      },
+      {
+        "gapId": "GAP-15",
+        "title": "布局与摘要",
+        "originalPriority": "P2",
+        "priority": "P2",
+        "decision": "复用既有布局、主题与 frontmatter 解析，不改变冻结原文。",
+        "roadmapTasks": [
+          "B7-13"
+        ],
+        "originalEvidence": [
+          "styles.css:113-116",
+          "App.tsx:161,214-217",
+          "ExecutionMonitorPane.tsx:231",
+          "Timeline.tsx:42-45,109-123"
+        ]
+      },
+      {
+        "gapId": "GAP-16",
+        "title": "协作偏好",
+        "originalPriority": "P2",
+        "priority": "P2",
+        "decision": "依赖先确定意图对齐默认规则，设置只调整解释与提示，不授予执行权限。",
+        "roadmapTasks": [
+          "B7-14"
+        ],
+        "originalEvidence": [
+          "Settings.tsx (no Collaboration section)",
+          "PROJECT_BRIEF.md Section 3.9"
+        ]
+      },
+      {
+        "gapId": "GAP-17",
+        "title": "适时引导",
+        "originalPriority": "P2",
+        "priority": "P2",
+        "decision": "拆清入口与能力比较，消费 GAP-03 和 GAP-04 的真实状态契约。",
+        "roadmapTasks": [
+          "B7-13"
+        ],
+        "originalEvidence": [
+          "TaskList.tsx:128-137",
+          "RuntimeStatusPanel.tsx:46-64",
+          "App.tsx:135-156"
+        ]
+      },
+      {
+        "gapId": "GAP-18",
+        "title": "方案视觉预览",
+        "originalPriority": "P3",
+        "priority": "P3",
+        "decision": "复用 VisualView，依赖版本审阅及预览与冻结版本的绑定。",
+        "roadmapTasks": [
+          "B7-15"
+        ],
+        "originalEvidence": [
+          "prompt.ts:276-296",
+          "VisualView.tsx",
+          "PROJECT_BRIEF.md Section 3.4"
+        ]
+      },
+      {
+        "gapId": "GAP-19",
+        "title": "阶段与 ETA",
+        "originalPriority": "P3",
+        "priority": "P3",
+        "decision": "依赖任务事件、按运行时的可比样本和无样本展示，合成耗时不能用于真实任务。",
+        "roadmapTasks": [
+          "B7-16"
+        ],
+        "originalEvidence": [
+          "ProgressPanel.tsx",
+          "viewModels.ts:554-614",
+          "PROJECT_BRIEF.md Section 9 P2"
+        ]
+      },
+      {
+        "gapId": "GAP-20",
+        "title": "后台状态和并发提示",
+        "originalPriority": "P3",
+        "priority": "P3",
+        "decision": "复用 GAP-06 的更新链，重叠是提醒，不能表示独占或预防写入。",
+        "roadmapTasks": [
+          "B7-17"
+        ],
+        "originalEvidence": [
+          "Sidebar.tsx:346-352",
+          "ExecutionMonitorPane.tsx:177-182"
+        ]
+      }
+    ],
+    "decisions": [
+      "保留 20 个问题的严重性映射，用多对多任务映射消除重复开发。GAP-09 适合随实时 Timeline 修正，GAP-12 数据脱敏随 P0 恢复契约落地。",
+      "可信的状态披露可以离线推进，只有真实运行结果可以提高 live evidence。",
+      "意图闭环先使用已有 TS 方案权威。Python 迁移和持久化新字段需独立决策。",
+      "交接依赖受审阅上下文和新批准，Shared Project Memory 只是可选后续数据源。",
+      "真实 Runtime 验收分开安排，任何未确认费用上限或外部数据出站须显式批准。"
+    ]
+  },
+  "recommended_roadmap": "reports/integration/B7_PROPOSED_ROADMAP.json",
+  "product_issues_count": 20,
+  "production_code_modified": false,
+  "test_code_or_assertions_modified": false,
+  "live_model_requests_made": false
+}

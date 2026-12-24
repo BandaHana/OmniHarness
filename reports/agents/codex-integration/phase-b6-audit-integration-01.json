@@ -1,0 +1,250 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b6-audit-integration-01",
+  "status": "completed",
+  "progress": {
+    "source_protection": "completed",
+    "report_integration": "completed",
+    "local_environment_retest": "completed",
+    "product_triage": "completed",
+    "b7_roadmap": "review_required",
+    "handoff": "completed"
+  },
+  "summary": "两份 B6 审查已整合。正常 macOS 全量 171/171 通过，四项历史失败归为环境限制。产品与真实 Runtime 的后续工作仍需批准。",
+  "deliverables": [
+    "reports/integration/B6_INTEGRATION_REPORT.md",
+    "reports/integration/B6_INTEGRATION_REPORT.json",
+    "reports/integration/B7_PROPOSED_ROADMAP.md",
+    "reports/integration/B7_PROPOSED_ROADMAP.json",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-audit-integration-01.json"
+  ],
+  "changed_files": [
+    "reports/agents/agent-b/b6-product-audit.json",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+    "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+    "reports/product-audit/B6_PRODUCT_AUDIT.json",
+    "reports/product-audit/B6_PRODUCT_AUDIT.md",
+    "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json",
+    "reports/integration/B6_INTEGRATION_REPORT.md",
+    "reports/integration/B6_INTEGRATION_REPORT.json",
+    "reports/integration/B7_PROPOSED_ROADMAP.md",
+    "reports/integration/B7_PROPOSED_ROADMAP.json",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B6-INTEGRATION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-audit-integration-01.json"
+  ],
+  "tests": [
+    {
+      "command": "npm test",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "environment": "macOS arm64 normal development environment, Node 24.15.0, Codex network sandbox lifted for the test command",
+      "kind": "unit_integration_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "test_files_passed": 21,
+      "tests_passed": 171,
+      "tests_failed": 0,
+      "duration_seconds": 8.61,
+      "suite_results": {
+        "restrictedBridge": {
+          "passed": 2,
+          "total": 2
+        },
+        "engineObservation": {
+          "passed": 5,
+          "total": 5
+        },
+        "proposalIntegration": {
+          "passed": 14,
+          "total": 14
+        }
+      }
+    },
+    {
+      "command": "npm test -- tests/main/omniharness/runtime/restrictedBridge.test.ts tests/main/omniharness/runtime/engineObservation.test.ts tests/main/omniharness/proposalIntegration.test.ts",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "environment": "default Codex sandbox",
+      "kind": "targeted_environment_reproduction",
+      "status": "failed",
+      "exit_code": 1,
+      "test_files_failed": 3,
+      "tests_passed": 17,
+      "tests_failed": 4,
+      "duration_seconds": 22.65,
+      "suite_results": {
+        "restrictedBridge": {
+          "passed": 1,
+          "total": 2
+        },
+        "engineObservation": {
+          "passed": 4,
+          "total": 5
+        },
+        "proposalIntegration": {
+          "passed": 12,
+          "total": 14
+        }
+      },
+      "detail": "The same four B6 failures reproduced without changing source, fixtures or configuration: two direct EPERM failures and two downstream missing Ask/bridge file symptoms."
+    },
+    {
+      "command": "Node net.createServer().listen(0, \"127.0.0.1\") followed by immediate close",
+      "environment": "default Codex sandbox",
+      "kind": "environment_probe",
+      "status": "failed",
+      "exit_code": 1,
+      "result": "EPERM 127.0.0.1"
+    },
+    {
+      "command": "Node net.createServer().listen(0, \"127.0.0.1\") followed by immediate close",
+      "environment": "normal macOS environment",
+      "kind": "environment_probe",
+      "status": "passed",
+      "exit_code": 0,
+      "result": "loopback listener accepted"
+    },
+    {
+      "command": "npm run typecheck",
+      "cwd": "worktrees/phase-b4-b5-integration/galaxy-code",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "npm run build",
+      "kind": "build",
+      "status": "not_run",
+      "detail": "B6 and B4/B5 archived builds passed; B6.1 imports reports only."
+    },
+    {
+      "command": "Native live Provider model and OpenCode live model",
+      "kind": "live_runtime",
+      "status": "not_run",
+      "detail": "Out of scope. Offline tests exercised host code and synthetic peers only."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b6-audit",
+    "commit": "862277f79b2fe2d15974acb31aeca03f02646169",
+    "commit_scope": "Clean committed two-audit input checkpoint before publication of this B6.1 report and roadmap.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "worktree": "worktrees/phase-b6-audit",
+    "base_branch": "integration/phase-b4-b5",
+    "base_commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "b4_b5_implementation_commit": "da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd",
+    "product_audit_branch": "agent-b-b6-product-audit",
+    "product_audit_commits_in_order": [
+      "3db77c7435fcdb0512d271d7526322603a3d1b3a",
+      "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d"
+    ],
+    "runtime_audit_import_commit": "862277f79b2fe2d15974acb31aeca03f02646169",
+    "pushed": false,
+    "integrated_into_main": false,
+    "production_diff_paths": [],
+    "source_worktrees_preserved": true,
+    "main_preexisting_changes": [
+      "AGENTS.md"
+    ],
+    "worktrees": [
+      {
+        "path": ".",
+        "branch": "main",
+        "commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+        "remaining_changes": [
+          "AGENTS.md"
+        ]
+      },
+      {
+        "path": "worktrees/agent-a-core",
+        "branch": "agent-a-core",
+        "commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/agent-b-ui",
+        "branch": "agent-b-ui",
+        "commit": "563934b8e753e54921d6a77695539f892795461b",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/agent-b-b6-product-audit",
+        "branch": "agent-b-b6-product-audit",
+        "commit": "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d",
+        "remaining_changes": []
+      },
+      {
+        "path": "worktrees/phase-b4-b5-integration",
+        "branch": "integration/phase-b4-b5",
+        "commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+        "remaining_changes": [
+          "reports/runtime-validation/B6_READINESS_REPORT.md",
+          "reports/runtime-validation/B6_READINESS_REPORT.json",
+          "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+          "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+          "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+        ]
+      }
+    ],
+    "document_validation": {
+      "added_files": 18,
+      "production_diff_paths": 0,
+      "source_audit_copies_byte_identical": 11,
+      "new_publication_files": 7,
+      "validated_product_gaps": 20,
+      "validated_roadmap_tasks": 19
+    }
+  },
+  "blockers": [
+    {
+      "id": "LIVE-NATIVE",
+      "detail": "Provider/模型、凭据状态和预算未确认，需用户授权真实请求和数据范围。"
+    },
+    {
+      "id": "LIVE-ACP",
+      "detail": "B6 未找到可执行文件，需确认版本和可用路径或明确批准安装；真实协议、Bridge 兼容性、自有工具与取消仍待验。"
+    },
+    {
+      "id": "B7-APPROVAL",
+      "detail": "B7 任务和架构决定待用户批准。方案模型的结构化字段及 TS/Python 权威迁移需另行决定。"
+    }
+  ],
+  "risks": [
+    {
+      "id": "CORE-01-TOCTOU",
+      "detail": "路径创建和删除校验跨系统调用；仍有竞态。"
+    },
+    {
+      "id": "NATIVE-PARTIAL-PATCH",
+      "detail": "Native Patch 由多个文件操作构成，失败或取消时可部分应用。"
+    },
+    {
+      "id": "ACP-OWN-TOOLS",
+      "detail": "OpenCode 自有文件/进程/工具权限由其进程和 OS 决定。宿主控制其自身入口和单次 permission 回复。"
+    },
+    {
+      "id": "NATIVE-DELEGATED",
+      "detail": "Native 子进程与委托服务器的实际效果及终止未逐项强制或实测。"
+    },
+    {
+      "id": "LIVE-RUNTIME",
+      "detail": "真实 Provider 与实际 OpenCode 在该代码基线未验收。工作树仅提供目录和分支隔离。"
+    },
+    {
+      "id": "TASK-COST",
+      "detail": "没有已确认的单任务硬费用上限，辅助请求和潜在回退都需要纳入预算。"
+    }
+  ],
+  "next_action": "暂停并等用户审阅。新会话分别申请真实 Runtime 验收与 B7 首批宿主工作授权。",
+  "report_type": "phase_completion",
+  "report": "reports/integration/B6_INTEGRATION_REPORT.json",
+  "handoff": "reports/handoffs/B6-INTEGRATION/HANDOFF.json"
+}
