@@ -1,0 +1,663 @@
+{
+  "schema_version": "1.0",
+  "phase": "B6.1-PRODUCT-PRIORITY",
+  "status": "completed",
+  "date": "2026-12-24",
+  "owner": "agent-b (Product Lead)",
+  "source_audit": {
+    "branch": "agent-b-b6-product-audit",
+    "commit": "88ea6ceb3ec867a7849bf1976e3d2ebaf91c807d",
+    "files": [
+      "reports/product-audit/B6_PRODUCT_AUDIT.md",
+      "reports/product-audit/B6_PRODUCT_AUDIT.json",
+      "reports/product-audit/B6_ROADMAP_RECOMMENDATIONS.md"
+    ],
+    "raw_gap_count": 20,
+    "consolidated_item_count": 11
+  },
+  "deduplication_map": [
+    {
+      "item_id": "B1-1",
+      "batch_id": "batch_1",
+      "title": "Intent Alignment, Full Proposal Review & Guided Correction Loop",
+      "source_gap_ids": ["GAP-02", "GAP-13", "GAP-16"],
+      "partial_notes": "Includes default collaboration prompt rules from GAP-16; full Settings UI lives in B3-3.",
+      "experience_tier": "core_experience",
+      "merge_rationale": "Complexity triage, dual-layer preview, misunderstanding correction, full regeneration, and arbitrary version comparison belong to one coherent PlanReview workflow."
+    },
+    {
+      "item_id": "B1-2",
+      "batch_id": "batch_1",
+      "title": "Lightweight Task-Type Adaptive Preview",
+      "source_gap_ids": ["GAP-18"],
+      "partial_notes": "Re-prioritized from B6 P3 to Batch 1 by reusing Galaxy VisualView.tsx and Markdown.tsx (Mermaid) instead of building a new preview engine.",
+      "experience_tier": "core_experience",
+      "merge_rationale": "Directly fulfills the user's explicit core preference to automatically decide whether to generate a preview based on task type."
+    },
+    {
+      "item_id": "B1-3",
+      "batch_id": "batch_1",
+      "title": "Governed Chat Flow, Safe Error Handling & Recovery Continuity",
+      "source_gap_ids": ["GAP-01", "GAP-05", "GAP-12"],
+      "experience_tier": "core_experience",
+      "merge_rationale": "All three gaps represent dead-ends, misleading messages, or leaked internal errors in failure/cancel/recovery paths."
+    },
+    {
+      "item_id": "B1-4",
+      "batch_id": "batch_1",
+      "title": "Live Task Updates, Readable Task Identity & IPC Data Completeness",
+      "source_gap_ids": ["GAP-03", "GAP-06"],
+      "partial_notes": "Covers IPC snapshot and live ProposalStatusRecord wiring from GAP-03; UI capability badges and matrix live in B2-2.",
+      "experience_tier": "core_experience",
+      "merge_rationale": "Both require completing the Main-to-Renderer execution data contract for live, truthful monitoring."
+    },
+    {
+      "item_id": "B2-1",
+      "batch_id": "batch_2",
+      "title": "Project-Scoped Shared Project Memory",
+      "source_gap_ids": ["GAP-08"],
+      "experience_tier": "core_experience",
+      "merge_rationale": "Standalone foundational context capability isolating project knowledge and projecting verified read-only notes to Restricted ACP."
+    },
+    {
+      "item_id": "B2-2",
+      "batch_id": "batch_2",
+      "title": "Honest Multi-Runtime Capability Disclosure & Mode/Permission Alignment",
+      "source_gap_ids": ["GAP-04", "GAP-03", "GAP-17"],
+      "partial_notes": "Covers UI capability disclosure from GAP-03 and the 5-row comparison matrix from GAP-17; empty TaskList CTA lives in B3-2.",
+      "experience_tier": "core_experience",
+      "merge_rationale": "Consolidates all user-facing runtime capability honesty and mode/permission boundary controls."
+    },
+    {
+      "item_id": "B2-3",
+      "batch_id": "batch_2",
+      "title": "Structured Cross-Runtime Handoff",
+      "source_gap_ids": ["GAP-07"],
+      "experience_tier": "core_experience",
+      "merge_rationale": "Standalone collaboration workflow ensuring governed builds never silently discard handoff context or inherit stale permissions."
+    },
+    {
+      "item_id": "B2-4",
+      "batch_id": "batch_2",
+      "title": "Cross-Conversation & Cross-Project Task/Context Retrieval",
+      "source_gap_ids": ["GAP-11"],
+      "experience_tier": "core_experience",
+      "merge_rationale": "Lightweight discovery layer complementing Shared Project Memory via project filters and goal search."
+    },
+    {
+      "item_id": "B3-1",
+      "batch_id": "batch_3",
+      "title": "Plain-Language Execution Timeline & Cross-View Evidence Consistency",
+      "source_gap_ids": ["GAP-09", "GAP-10"],
+      "experience_tier": "core_experience",
+      "merge_rationale": "Unifies readable timeline events, Chat Timeline provenance badges, tracked/untracked diff parity, and out-of-scope edit alerts."
+    },
+    {
+      "item_id": "B3-2",
+      "batch_id": "batch_3",
+      "title": "Visual Hierarchy, Surface Polish & Noise Reduction",
+      "source_gap_ids": ["GAP-14", "GAP-15", "GAP-17"],
+      "partial_notes": "Covers empty TaskList CTA from GAP-17; 5-row runtime comparison matrix lives in B2-2.",
+      "experience_tier": "visual_polish",
+      "merge_rationale": "Non-blocking visual hierarchy, responsive polish, YAML frontmatter cleanup, and empty-state guidance."
+    },
+    {
+      "item_id": "B3-3",
+      "batch_id": "batch_3",
+      "title": "User Collaboration Profile Settings, Passive Sidebar Badges & Calibrated ETA",
+      "source_gap_ids": ["GAP-16", "GAP-19", "GAP-20"],
+      "partial_notes": "Covers full Settings UI for GAP-16; default collaboration prompt rules ship in B1-1.",
+      "experience_tier": "visual_polish",
+      "merge_rationale": "Ergonomic enhancements best built after core workflows and live runtime telemetry stabilize."
+    }
+  ],
+  "core_vs_visual_classification": {
+    "core_experience_items": ["B1-1", "B1-2", "B1-3", "B1-4", "B2-1", "B2-2", "B2-3", "B2-4", "B3-1"],
+    "visual_polish_items": ["B3-2", "B3-3"],
+    "opportunistic_quick_wins": [
+      "Strip YAML frontmatter via parseFrontMatter() inside Timeline.tsx:planBody() (from B3-2 / GAP-15)",
+      "Case-insensitive tool.Read normalization in viewModels.ts (from B3-1 / GAP-09)"
+    ]
+  },
+  "user_preference_alignment": [
+    {
+      "preference": "Agent as technical collaborator, not passive executor",
+      "item_ids": ["B1-1", "B3-3"],
+      "batches": ["batch_1", "batch_3"]
+    },
+    {
+      "preference": "Discuss complex tasks first",
+      "item_ids": ["B1-1"],
+      "batches": ["batch_1"]
+    },
+    {
+      "preference": "Show complete proposal before execution",
+      "item_ids": ["B1-1", "B1-4"],
+      "batches": ["batch_1"]
+    },
+    {
+      "preference": "Re-understand and show complete revised proposal after user correction",
+      "item_ids": ["B1-1", "B1-3"],
+      "batches": ["batch_1"]
+    },
+    {
+      "preference": "Automatically decide whether to generate preview by task type",
+      "item_ids": ["B1-2"],
+      "batches": ["batch_1"]
+    },
+    {
+      "preference": "Transparent execution process",
+      "item_ids": ["B1-4", "B2-2", "B3-1"],
+      "batches": ["batch_1", "batch_2", "batch_3"]
+    },
+    {
+      "preference": "Multiple runtimes share project context",
+      "item_ids": ["B2-1", "B2-3", "B2-4"],
+      "batches": ["batch_2"]
+    }
+  ],
+  "galaxy_code_reuse_plan": {
+    "direct_reuse_infrastructure": [
+      "Electron/React three-pane shell (App.tsx, Sidebar.tsx, SidePanel.tsx)",
+      "Monaco CodeEditor and DiffView",
+      "ProjectFilesPane, TerminalPane, ReviewPane, WorktreeBar",
+      "Markdown.tsx, LiveMarkdown.tsx, and VisualView.tsx",
+      "ApprovalPrompt.tsx for operation-level approvals",
+      "Settings.cleanError() and handoffTranscript helpers",
+      "Existing Git Worktree isolation infrastructure"
+    ],
+    "anti_overengineering_guardrails": [
+      "Do not introduce a new database; keep atomic JSON/Markdown files under userData.",
+      "Do not introduce FastAPI or an extra HTTP backend service.",
+      "Do not build a second IDE shell, editor, terminal, or custom HTML sandbox beyond VisualView.tsx.",
+      "Do not add speculative multi-agent orchestration frameworks during Batches 1-2."
+    ],
+    "reuse_by_item": {
+      "B1-1": "reuse Markdown.tsx, SidePanel tabs, proposals.compare IPC",
+      "B1-2": "reuse VisualView.tsx, Markdown.tsx (Mermaid), artifacts folder",
+      "B1-3": "reuse Settings.cleanError(), ProposalReview contract, TaskDetail Changes tab",
+      "B1-4": "reuse executionApi.ts, executionStore.ts, capabilityRegistry.ts",
+      "B2-1": "reuse atomic JSON/Markdown persistence pattern and SidePanel tabs",
+      "B2-2": "reuse RuntimeStatusPanel.tsx, SubscriptionPicker.tsx, Composer.tsx",
+      "B2-3": "reuse handoffTranscript concept and existing Git Worktree lifecycle",
+      "B2-4": "reuse TaskList.tsx filter bar and Dropdown UI primitive",
+      "B3-1": "reuse ExecutionTimeline.tsx, Timeline.tsx, DiffView.tsx, review.ts",
+      "B3-2": "reuse parseFrontMatter() and styles.css design tokens",
+      "B3-3": "reuse Settings.tsx section pattern, Sidebar.tsx, computeProgressView()"
+    }
+  },
+  "dependency_graph": {
+    "internal_edges": [
+      { "from": "B1-1", "to": "B1-2", "kind": "required", "reason": "Adaptive preview embeds into ProposalReviewPane and binds to ProposalVersion hash." },
+      { "from": "B1-1", "to": "B1-3", "kind": "soft", "reason": "Governed Revise Proposal CTAs route to the new Proposal Review workspace." },
+      { "from": "B1-4", "to": "B2-2", "kind": "required", "reason": "Runtime UI badges and matrix require live CapabilitySnapshot IPC data." },
+      { "from": "B1-4", "to": "B2-3", "kind": "required", "reason": "Handoff brief uses verified task metadata and observed workspace changes." },
+      { "from": "B1-4", "to": "B2-4", "kind": "required", "reason": "Cross-project task search requires projectName, chatTitle, and userGoal fields." },
+      { "from": "B2-1", "to": "B2-3", "kind": "optional", "reason": "Handoff brief can include relevant project memory entries when available." },
+      { "from": "B1-4", "to": "B3-1", "kind": "required", "reason": "Provenance consistency depends on live execution events and runtime snapshot." },
+      { "from": "B1-1", "to": "B3-1", "kind": "required", "reason": "Scope-deviation alerts compare observed changes against structured ProposalScope." },
+      { "from": "B1-4", "to": "B3-3", "kind": "required", "reason": "Sidebar badges and ETA sampling depend on live task updates." }
+    ],
+    "external_dependencies": [
+      {
+        "id": "codex-b6-runtime-readiness",
+        "owner": "codex (integration/phase-b6-audit)",
+        "blocks": ["B1-4", "B2-2"],
+        "description": "Confirm verified CapabilitySnapshot IPC shape and Restricted OpenCode ACP runtime boundaries."
+      },
+      {
+        "id": "proposal-schema-authority",
+        "owner": "user + architecture lead",
+        "blocks": ["B1-1", "B1-2", "B3-1"],
+        "description": "Decide whether structured ProposalVersion fields reside in TS B3 aggregate or Python Core P1 before coding."
+      },
+      {
+        "id": "live-opencode-verification",
+        "owner": "future live-test phase",
+        "blocks": ["live acceptance of B2-2, B2-3"],
+        "description": "Real OpenCode ACP prompt execution is not yet run; required before claiming live multi-runtime readiness."
+      }
+    ],
+    "critical_path": ["proposal-schema-authority -> B1-1 -> B1-2", "codex-b6-runtime-readiness -> B1-4 -> B2-2 -> B2-3"]
+  },
+  "batches": [
+    {
+      "id": "batch_1",
+      "name": "Batch 1: 核心工作流完善 (Core Workflow Completion)",
+      "theme": "Understand -> Align -> Preview -> Approve -> Track -> Recover",
+      "goal": "Complete the core single-task collaboration loop and eliminate all P0 dead-ends and misleading states.",
+      "exit_criteria": [
+        "Users can align on complex tasks, inspect dual-layer full proposals, submit misunderstanding corrections, and compare any two versions.",
+        "Task type automatically determines whether a lightweight VisualView/Mermaid/summary preview is attached with a Simulated Preview notice.",
+        "No built-in action button triggers an unexpected guardOrdinaryTurn error on governed chats, and recovery offers concrete next actions.",
+        "Execution Monitor refreshes active tasks automatically and displays project, chat, goal, and real snapshot/proposal status."
+      ],
+      "features": [
+        {
+          "id": "B1-1",
+          "title": "Intent Alignment, Full Proposal Review & Guided Correction Loop",
+          "source_gap_ids": ["GAP-02", "GAP-13", "GAP-16"],
+          "experience_tier": "core_experience",
+          "user_value": "Lets non-expert users understand what the Agent plans before execution, correct misunderstandings effortlessly, regenerate a complete revised proposal, and compare any two versions.",
+          "existing_implementation": [
+            "proposalManager.ts:135-180 (immutable version append and arbitrary-pair compare)",
+            "PlanReview.tsx:13-118 (480px raw <pre> popover, adjacent-only diff)",
+            "prompt.ts:248-267 (planMode without plain-language/technical layering or misunderstanding restatement)",
+            "Composer.tsx:730,1514-1526 (Plan pill hides after turn 1)"
+          ],
+          "missing_parts": [
+            "L1/L2/L3 complexity triage cue",
+            "Full-height SidePanel Proposal Review tab with plain-language vs technical toggle",
+            "Guided Correct Misunderstanding input form on Reject",
+            "Default technical-collaborator prompt instructions",
+            "Arbitrary v[from] vs v[to] version selector"
+          ],
+          "modules_to_develop": {
+            "reuse": ["Markdown.tsx", "SidePanel.tsx", "proposals.compare IPC"],
+            "extend": ["prompt.ts", "PlanReview.tsx", "proposalManager.ts"],
+            "new": ["ProposalReviewPane.tsx", "complexity triage helper"]
+          },
+          "implementation_complexity": "high",
+          "acceptance_criteria": {
+            "unit": ["Version append invalidates prior approval", "Arbitrary pair compare handles v1 vs v3"],
+            "integration": ["Correction prompt produces complete v(N+1) with misunderstanding restatement"],
+            "electron_ui": ["Full-height Proposal Review opens in SidePanel, supports v1->v2 correction and Build v2"],
+            "live_runtime": ["not_run — verify real model adherence in isolated project after implementation"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": [],
+            "external": ["proposal-schema-authority (TS B3 vs Python Core P1)"]
+          }
+        },
+        {
+          "id": "B1-2",
+          "title": "Lightweight Task-Type Adaptive Preview",
+          "source_gap_ids": ["GAP-18"],
+          "experience_tier": "core_experience",
+          "user_value": "Gives users intuitive visual/structural previews when helpful and skips clutter for trivial edits, without inventing a heavy preview engine.",
+          "existing_implementation": [
+            "VisualView.tsx (self-contained local HTML preview pane)",
+            "Markdown.tsx (proposal text rendering)",
+            "prompt.ts:276-296 (Visual View artifact instructions)"
+          ],
+          "missing_parts": [
+            "Task-type routing rule (UI -> VisualView, workflow/architecture -> Mermaid, refactor -> file-change summary, simple -> none)",
+            "Persistent 'Simulated Preview — Not Implemented' banner",
+            "Hash binding between preview artifact and ProposalVersion"
+          ],
+          "modules_to_develop": {
+            "reuse": ["VisualView.tsx", "Markdown.tsx", "artifacts directory"],
+            "extend": ["prompt.ts", "ProposalReviewPane.tsx"],
+            "new": ["PreviewStrategy selector"]
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["UI/workflow/refactor/simple classification selects expected preview mode"],
+            "integration": ["Preview reference binds to exact ProposalVersion contentHash"],
+            "electron_ui": ["UI proposal renders VisualView preview with clear Simulated Preview disclaimer"],
+            "live_runtime": ["not_run — verify real model preview output quality after implementation"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-1"],
+            "external": ["proposal-schema-authority"]
+          }
+        },
+        {
+          "id": "B1-3",
+          "title": "Governed Chat Flow, Safe Error Handling & Recovery Continuity",
+          "source_gap_ids": ["GAP-01", "GAP-05", "GAP-12"],
+          "experience_tier": "core_experience",
+          "user_value": "Eliminates confusing governance errors when clicking built-in actions, explains real failure causes plainly, and provides clear recovery steps.",
+          "existing_implementation": [
+            "manager.ts:249-251,269-277,1077 (guardOrdinaryTurn, consumed-approval flag, generic failureReason)",
+            "Composer.tsx:1744-1748 (Continue chip)",
+            "SidePanel.tsx:1003 (WorktreeBar.askAgent)",
+            "App.tsx:266 (fixWithAgent)",
+            "PlanReview.tsx:95-100 (misleading scope-change copy)",
+            "TaskDetail.tsx:180-200 (CTA-less recovery banner)",
+            "execution/adapter.ts:62-68 (raw IPC errors)",
+            "PythonCoreNotice.tsx:23-26 (bare error banner)"
+          ],
+          "missing_parts": [
+            "Proposal-aware action chips replacing ordinary sends",
+            "approvalAlreadyConsumed vs scopeChanged distinction in ProposalReview",
+            "Recovery banner CTAs (Inspect Changes, Review & Re-approve, Revise Proposal)",
+            "Sanitized root error codes in task.failureReason",
+            "Friendly IPC error mapping and PythonCoreNotice impact/retry"
+          ],
+          "modules_to_develop": {
+            "reuse": ["Settings.cleanError()", "ProposalReview contract", "TaskDetail Changes tab"],
+            "extend": ["Composer.tsx", "SidePanel.tsx", "App.tsx", "manager.ts", "PlanReview.tsx", "TaskDetail.tsx", "execution/adapter.ts", "PythonCoreNotice.tsx"],
+            "new": []
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["cleanError strips galaxy:invoke prefix", "Consumed approval message differs from scope-changed message", "Root error code preserved after sanitization"],
+            "integration": ["Governed chat chips never throw guardOrdinaryTurn error"],
+            "electron_ui": ["Recovery banner CTAs navigate to Changes and re-review cleanly; IPC error omits raw stack strings"],
+            "live_runtime": ["not_run — verify real API failure and disconnect messages later"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-1 (soft: Revise Proposal routing)"],
+            "external": []
+          }
+        },
+        {
+          "id": "B1-4",
+          "title": "Live Task Updates, Readable Task Identity & IPC Data Completeness",
+          "source_gap_ids": ["GAP-03", "GAP-06"],
+          "experience_tier": "core_experience",
+          "user_value": "Shows accurate live progress, real capability snapshots, real proposal binding status, and human-readable project/goal titles instead of generic labels.",
+          "existing_implementation": [
+            "ExecutionMonitorPane.tsx:314-318 (polling only during cancelling)",
+            "executionApi.ts:25-35,62-70 (minimal TaskSummary, no snapshot/proposal endpoints)",
+            "execution/adapter.ts:134-156 (hardcodes null snapshot, unverified Native, null proposalStatus)"
+          ],
+          "missing_parts": [
+            "Main-to-Renderer execution push updates (or active-state polling fallback)",
+            "Live elapsed runtime ticker",
+            "projectName, chatTitle, proposalTitle/userGoal on TaskSummary/TaskDetail",
+            "Real CapabilitySnapshot and ProposalStatusRecord IPC responses"
+          ],
+          "modules_to_develop": {
+            "reuse": ["executionApi.ts", "executionStore.ts", "capabilityRegistry.ts", "ProposalManager"],
+            "extend": ["shared/execution.ts", "executionApi.ts", "ipc.ts", "execution/adapter.ts", "ExecutionMonitorPane.tsx", "TaskList.tsx", "ProposalStatusCard.tsx"],
+            "new": []
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["Adapter maps real snapshot and proposal records without fixture fallback"],
+            "integration": ["Active task updates flow without manual refresh; revoked proposal is not displayed as green Bound"],
+            "electron_ui": ["Two tasks from different projects display distinct project names and goals"],
+            "live_runtime": ["not_run"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": [],
+            "external": ["codex-b6-runtime-readiness"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "batch_2",
+      "name": "Batch 2: 共享记忆与跨 Runtime 协作 (Shared Memory & Cross-Runtime Collaboration)",
+      "theme": "Remember & Hand Off Across Honest Runtime Boundaries",
+      "goal": "Enable isolated project memory, honest multi-runtime capability/mode controls, structured handoffs, and cross-conversation task retrieval.",
+      "exit_criteria": [
+        "Two projects never contaminate each other's memory; Restricted ACP receives read-only verified project context.",
+        "Runtime picker accurately distinguishes Host-Managed vs Restricted ACP, disables unsupported modes, and provides a 5-row comparison matrix.",
+        "Cross-runtime handoff presents a previewable brief and requires fresh approval without losing task context.",
+        "Users can filter and search historical tasks by project and goal across conversations."
+      ],
+      "features": [
+        {
+          "id": "B2-1",
+          "title": "Project-Scoped Shared Project Memory",
+          "source_gap_ids": ["GAP-08"],
+          "experience_tier": "core_experience",
+          "user_value": "Prevents cross-project knowledge contamination in Native and gives Restricted OpenCode ACP safe read-only access to verified project decisions.",
+          "existing_implementation": [
+            "services/memory.ts:5-8 (global ~/.galaxy/MEMORY.md ignoring projectPath)",
+            "prompt.ts:62 (skips memory on restrictedRead)",
+            "Settings.tsx:2037-2045 (global editor only)"
+          ],
+          "missing_parts": [
+            "Per-project memory storage under userData/omniharness/projects/<projectId>/memory/",
+            "Provenance, verification status, and staleness tracking (source/tests beat stale notes)",
+            "Read-only projection for Restricted ACP",
+            "SidePanel Memory inspection drawer"
+          ],
+          "modules_to_develop": {
+            "reuse": ["atomic JSON/Markdown persistence pattern", "SidePanel.tsx"],
+            "extend": ["services/memory.ts", "prompt.ts", "restrictedPolicy.ts"],
+            "new": ["ProjectMemoryRepository", "MemoryViewPane.tsx"]
+          },
+          "implementation_complexity": "high",
+          "acceptance_criteria": {
+            "unit": ["Project isolation and staleness precedence rules pass"],
+            "integration": ["Restricted ACP reads projected memory without weakening restrictedRead"],
+            "electron_ui": ["User can inspect, verify, or mark outdated memories per project"],
+            "live_runtime": ["not_run — verify multi-runtime memory reuse with real OpenCode later"]
+          },
+          "dependencies": {
+            "has_dependencies": false,
+            "internal": [],
+            "external": ["Separate authorization before starting memory implementation"]
+          }
+        },
+        {
+          "id": "B2-2",
+          "title": "Honest Multi-Runtime Capability Disclosure & Mode/Permission Alignment",
+          "source_gap_ids": ["GAP-04", "GAP-03", "GAP-17"],
+          "experience_tier": "core_experience",
+          "user_value": "Gives users an honest, side-by-side understanding of Galaxy Native vs Restricted OpenCode ACP and prevents selecting unsupported modes or misleading permissions.",
+          "existing_implementation": [
+            "SubscriptionPicker.tsx:11-85 (labeled Subscription, mixes billing & runtimes)",
+            "Composer.tsx:58-92,730 (exposes Ask/Plan/Multitask and Full Access / Accept Edits on ACP)",
+            "RuntimeStatusPanel.tsx (stacked runtime cards without comparison table)"
+          ],
+          "missing_parts": [
+            "Host-Managed vs Restricted ACP badges and compact policy banner",
+            "Disabled unsupported modes on Restricted ACP with explanatory tooltip",
+            "Read-only permission boundary disclosure replacing Full Access / Accept Edits on ACP",
+            "5-row side-by-side comparison matrix in RuntimeStatusPanel"
+          ],
+          "modules_to_develop": {
+            "reuse": ["RuntimeStatusPanel.tsx", "SubscriptionPicker.tsx", "Composer.tsx"],
+            "extend": ["SubscriptionPicker.tsx", "Composer.tsx", "RuntimeStatusPanel.tsx"],
+            "new": []
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["Available modes and permission banners derive strictly from CapabilitySnapshot"],
+            "integration": ["Switching to OpenCode ACP prevents submitting Ask/Plan/Multitask"],
+            "electron_ui": ["5-row comparison matrix and read-only ACP permission disclosure render accurately"],
+            "live_runtime": ["not_run — align claims with Codex Runtime Readiness Audit & real OpenCode test"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-4"],
+            "external": ["codex-b6-runtime-readiness"]
+          }
+        },
+        {
+          "id": "B2-3",
+          "title": "Structured Cross-Runtime Handoff",
+          "source_gap_ids": ["GAP-07"],
+          "experience_tier": "core_experience",
+          "user_value": "Lets users move an unfinished task between Native and OpenCode ACP with a previewable context brief while requiring fresh approval.",
+          "existing_implementation": [
+            "manager.ts:448-455,1274-1280 (switchHarness and handoffTranscript)",
+            "manager.ts:1030-1033 (silently deletes replay on protectedBuild)"
+          ],
+          "missing_parts": [
+            "Explicit Hand Off to Another Runtime action",
+            "Structured Handoff Brief (goal, approved proposal version, completed/pending steps, observed diffs, decisions, target capability limits)",
+            "Fresh-approval confirmation gate"
+          ],
+          "modules_to_develop": {
+            "reuse": ["handoffTranscript concept", "Git Worktree lifecycle"],
+            "extend": ["manager.ts", "TaskDetail.tsx"],
+            "new": ["HandoffBriefBuilder", "HandoffPreviewModal.tsx"]
+          },
+          "implementation_complexity": "high",
+          "acceptance_criteria": {
+            "unit": ["Handoff brief omits stale authorization tokens and includes observed changes"],
+            "integration": ["Target runtime receives brief without inheriting prior ApprovalRecord"],
+            "electron_ui": ["User reviews and confirms handoff brief and new runtime boundaries"],
+            "live_runtime": ["not_run — requires live Native -> OpenCode ACP verification"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-4", "B2-1 (optional enrichment)"],
+            "external": ["live-opencode-verification"]
+          }
+        },
+        {
+          "id": "B2-4",
+          "title": "Cross-Conversation & Cross-Project Task/Context Retrieval",
+          "source_gap_ids": ["GAP-11"],
+          "experience_tier": "core_experience",
+          "user_value": "Helps users quickly find prior tasks and proposals by project or goal without remembering which chat contained them.",
+          "existing_implementation": [
+            "Sidebar.tsx:249-256 (searches chat.title only)",
+            "TaskList.tsx:82-104 (status and runtime filters only)"
+          ],
+          "missing_parts": [
+            "Project filter dropdown (All Projects / Current Project)",
+            "Search across proposalTitle, userGoal, and chatTitle"
+          ],
+          "modules_to_develop": {
+            "reuse": ["TaskList.tsx filter bar", "Dropdown UI primitive"],
+            "extend": ["TaskList.tsx", "viewModels.ts"],
+            "new": []
+          },
+          "implementation_complexity": "low",
+          "acceptance_criteria": {
+            "unit": ["filterTasks matches projectId and goal/title keywords"],
+            "integration": ["Cross-project task list respects loaded metadata"],
+            "electron_ui": ["One-click toggle between All Projects and Current Project"],
+            "live_runtime": ["not_run (not required; local metadata query)"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-4"],
+            "external": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "batch_3",
+      "name": "Batch 3: 执行可视化与体验增强 (Execution Visualization & Experience Enhancement)",
+      "theme": "Readable Evidence, Calm Polish & Personalized Ergonomics",
+      "goal": "Align provenance signals across Chat and Monitor, remove visual clutter and jargon, and add optional collaboration settings and calibrated ETA.",
+      "exit_criteria": [
+        "Timeline maps/folds lifecycle and tool.Read cleanly and Chat Timeline mirrors provenance badges.",
+        "Changes view aligns tracked/untracked counts and alerts on out-of-scope edits.",
+        "Light/dark contrast, narrow-window behavior, frontmatter stripping, and empty-state guidance are polished.",
+        "Optional Collaboration settings, Sidebar badges, and conservative ETA only show truthful data."
+      ],
+      "features": [
+        {
+          "id": "B3-1",
+          "title": "Plain-Language Execution Timeline & Cross-View Evidence Consistency",
+          "source_gap_ids": ["GAP-09", "GAP-10"],
+          "experience_tier": "core_experience",
+          "user_value": "Makes both Monitor and Main Chat easy to scan while clearly separating host-verified facts from agent self-reports and flagging out-of-scope edits.",
+          "existing_implementation": [
+            "viewModels.ts:249-290,378-395 (unmapped task.lifecycle, case-sensitive tool.Read)",
+            "Timeline.tsx (no provenance badges)",
+            "review.ts / TaskDetail.tsx (tracked-only Git Diff vs checkpoint untracked events)"
+          ],
+          "missing_parts": [
+            "Case-insensitive operation mapping and lifecycle folding",
+            "Localized timestamps and collapsible Audit Details (Gen/SHA-256/snapshot)",
+            "Compact Host Verified / Runtime Managed badges in Chat Timeline",
+            "Tracked vs untracked reconciliation and proposal scope-deviation banner"
+          ],
+          "modules_to_develop": {
+            "reuse": ["ExecutionTimeline.tsx", "Timeline.tsx", "DiffView.tsx", "review.ts"],
+            "extend": ["viewModels.ts", "ExecutionTimeline.tsx", "TaskDetail.tsx", "statusStyles.ts", "Timeline.tsx", "review.ts"],
+            "new": []
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["tool.Read/tool.read normalize and fold", "Scope-deviation check detects out-of-allowlist path"],
+            "integration": ["reviewWorkspace reports untracked count alongside tracked diffs"],
+            "electron_ui": ["Audit IDs collapsed cleanly; provenance badges visible in Chat and Monitor"],
+            "live_runtime": ["not_run"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-1", "B1-4"],
+            "external": []
+          }
+        },
+        {
+          "id": "B3-2",
+          "title": "Visual Hierarchy, Surface Polish & Noise Reduction",
+          "source_gap_ids": ["GAP-14", "GAP-15", "GAP-17"],
+          "experience_tier": "visual_polish",
+          "user_value": "Creates a calmer, clearer desktop workspace across light/dark themes and narrow window sizes.",
+          "existing_implementation": [
+            "ProgressPanel.tsx (3 permanent Unavailable boxes)",
+            "styles.css:113-116 (flat light-mode cards)",
+            "ExecutionMonitorPane.tsx:231 (@2xl split threshold)",
+            "App.tsx:214-217 (silent panel auto-close)",
+            "Timeline.tsx:42-45 (raw YAML frontmatter in Build v1 card)",
+            "TaskList.tsx:128-137 (static empty state)"
+          ],
+          "missing_parts": [
+            "Single-line collapsed ProgressPanel when no samples exist",
+            "Light-mode card surface contrast",
+            "Lower split breakpoint and hidden-panel notice",
+            "parseFrontMatter() call in Timeline.tsx:planBody()",
+            "Start in Plan Mode CTA in empty TaskList"
+          ],
+          "modules_to_develop": {
+            "reuse": ["parseFrontMatter()", "styles.css tokens"],
+            "extend": ["ProgressPanel.tsx", "styles.css", "ExecutionMonitorPane.tsx", "App.tsx", "Timeline.tsx", "TaskList.tsx"],
+            "new": []
+          },
+          "implementation_complexity": "low",
+          "acceptance_criteria": {
+            "unit": ["planBody strips YAML frontmatter cleanly"],
+            "integration": ["Not applicable (presentation layer)"],
+            "electron_ui": ["Verified in light/dark themes and narrow/wide viewport screenshots"],
+            "live_runtime": ["not_run (not required)"]
+          },
+          "dependencies": {
+            "has_dependencies": false,
+            "internal": [],
+            "external": []
+          }
+        },
+        {
+          "id": "B3-3",
+          "title": "User Collaboration Profile Settings, Passive Sidebar Badges & Calibrated ETA",
+          "source_gap_ids": ["GAP-16", "GAP-19", "GAP-20"],
+          "experience_tier": "visual_polish",
+          "user_value": "Tailors collaboration depth to user experience, surfaces background failures passively, and adds conservative ETA only when backed by real history.",
+          "existing_implementation": [
+            "Settings.tsx (no Collaboration section)",
+            "Sidebar.tsx:346-352 (static Execution Monitor button)",
+            "viewModels.ts:554-614 (fixture-only ETA samples)"
+          ],
+          "missing_parts": [
+            "Collaboration preferences section in Settings.tsx",
+            "Sidebar running/attention pill badge and overlapping-task highlight",
+            "Persisted anonymized duration samples for conservative ETA ranges"
+          ],
+          "modules_to_develop": {
+            "reuse": ["Settings.tsx", "Sidebar.tsx", "computeProgressView()"],
+            "extend": ["Settings.tsx", "Sidebar.tsx", "TaskList.tsx", "executionGovernance.ts"],
+            "new": ["CollaborationPreferences type"]
+          },
+          "implementation_complexity": "medium",
+          "acceptance_criteria": {
+            "unit": ["ETA stays null when sample count is below threshold", "Collaboration settings persist cleanly"],
+            "integration": ["Sidebar badge updates from execution store events"],
+            "electron_ui": ["Attention badge visible while SidePanel is closed"],
+            "live_runtime": ["not_run — real historical samples required before enabling live ETA"]
+          },
+          "dependencies": {
+            "has_dependencies": true,
+            "internal": ["B1-4"],
+            "external": ["Sufficient real task duration history for ETA calibration"]
+          }
+        }
+      ]
+    }
+  ],
+  "next_actions": [
+    "Review B6.1 prioritization alongside Codex's integration/phase-b6-audit findings.",
+    "Decide structured ProposalVersion schema authority (TS B3 extension vs Python Core P1) before starting B1-1.",
+    "Authorize Batch 1 implementation in a fresh Agent session after confirming scope.",
+    "Protect the 2027-01-12 course deadline by prioritizing Batch 1 and core Batch 2 (B2-1/B2-2/B2-3) ahead of B3-2/B3-3."
+  ]
+}
