@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b7-2-c01-contract-freeze-01",
+  "status": "completed",
+  "progress": {
+    "contract_frozen": "completed",
+    "validation": "completed",
+    "handoff": "completed",
+    "agent_acknowledgment": "pending",
+    "implementation": "not_started"
+  },
+  "summary": "C01 v1 freezes additive Batch 1 type and IPC shapes while preserving all current runtime and approval behavior. Three proposal routes are declared, not registered.",
+  "deliverables": [
+    "galaxy-code/src/shared/b7C01.ts",
+    "galaxy-code/tests/shared/b7C01Contract.test.ts",
+    "reports/contracts/B7_C01_CONTRACT.md",
+    "reports/contracts/B7_C01_CONTRACT.json",
+    "reports/contracts/B7_C01_IPC_REFERENCE.md",
+    "reports/contracts/B7_C01_AGENT_BOUNDARIES.md",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B7-2-CONTRACT-FREEZE/HANDOFF.md",
+    "reports/handoffs/B7-2-CONTRACT-FREEZE/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-2-c01-contract-freeze-01.json"
+  ],
+  "changed_files": [
+    "galaxy-code/src/shared/b7C01.ts",
+    "galaxy-code/tests/shared/b7C01Contract.test.ts",
+    "reports/contracts/B7_C01_CONTRACT.md",
+    "reports/contracts/B7_C01_CONTRACT.json",
+    "reports/contracts/B7_C01_IPC_REFERENCE.md",
+    "reports/contracts/B7_C01_AGENT_BOUNDARIES.md",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B7-2-CONTRACT-FREEZE/HANDOFF.md",
+    "reports/handoffs/B7-2-CONTRACT-FREEZE/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b7-2-c01-contract-freeze-01.json"
+  ],
+  "tests": [
+    {
+      "command": "cd galaxy-code && npm test",
+      "status": "passed",
+      "kind": "normal_macOS_host_and_fixture",
+      "files_passed": 22,
+      "tests_passed": 175,
+      "c01_tests_passed": 4,
+      "duration_seconds": 8.57
+    },
+    {
+      "command": "npm --prefix galaxy-code run typecheck",
+      "kind": "TypeScript Main, shared and Renderer",
+      "status": "passed"
+    },
+    {
+      "command": "cd galaxy-code && ./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2023 --module ESNext --moduleResolution Bundler tests/shared/b7C01Contract.test.ts",
+      "kind": "compile-time contract assertions",
+      "status": "passed"
+    },
+    {
+      "command": "cd galaxy-code && npm run build (temporary CLANG_MODULE_CACHE_PATH and SWIFT_MODULE_CACHE_PATH)",
+      "kind": "Electron build",
+      "status": "passed",
+      "detail": "Initial attempt emitted a Swift helper cache permission error despite a zero build exit. The rerun with isolated cache built all bundles and produced the executable Swift helper."
+    },
+    {
+      "command": "python3 validation of 15 route paths, schemas, frozen version hashes, examples and link targets",
+      "kind": "document-to-source consistency",
+      "status": "passed"
+    },
+    {
+      "command": "Native and OpenCode actual model request",
+      "kind": "live_runtime",
+      "status": "not_run",
+      "detail": "C01 defines interface only; runtime approval remains separate."
+    }
+  ],
+  "git": {
+    "branch": "agent-a-b7-c01-contract",
+    "worktree": "worktrees/agent-a-b7-c01-contract",
+    "commit": "95497ace342afdef69724e8a14e7570b71e9cb3d",
+    "commit_scope": "canonical C01 contract freeze before handoff commit",
+    "baseline_commit": "a80365805b06295f3d71c1979162f3f1ba04364d",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "main_existing_changes": [
+      "AGENTS.md"
+    ],
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "blockers": [
+    "Await user approval to begin Batch 1 and Antigravity acknowledgment of the exact freeze commit.",
+    "C02/C03 must wire three proposal routes and optional task/runtime projections. New endpoint behavior is not executable at this checkpoint.",
+    "M1/M2/S1 later contracts and actual Provider/OpenCode validation remain independently pending."
+  ],
+  "risks": [
+    "Current governance and Restricted ACP are unchanged. Host/fixture tests cannot establish external Runtime behavior, full process termination or OS isolation.",
+    "C01 presentation fields and file expectations cannot become authority, write allowlists, or project memory facts.",
+    "Keep TOCTOU, partial patch and external delegated effect limitations from the accepted baseline."
+  ],
+  "next_action": "暂停并等待用户批准；两 Agent 签收同一契约提交后再从独立工作树开始 Batch 1。",
+  "implementationAuthorized": false,
+  "contract_path": "reports/contracts/B7_C01_CONTRACT.json",
+  "unwired_paths": [
+    "proposals.getPreview",
+    "proposals.getReviewState",
+    "proposals.revise"
+  ],
+  "read_order": [
+    "AGENTS.md",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/handoffs/B7-2-CONTRACT-FREEZE/HANDOFF.md",
+    "Current task contract and actual TypeScript sources"
+  ],
+  "report_type": "phase_completion"
+}
