@@ -1,209 +1,186 @@
-# AGENTS.md
+# OmniHarness — AGENTS.md
 
-# OmniHarness — Agent Development Guidelines
+# 1. Project Overview
 
-## 1. Project Identity
+OmniHarness is a multi-runtime Coding Agent Harness built upon Galaxy Code.
 
-OmniHarness is a Python-powered, multi-runtime Coding Agent Harness built on top of Galaxy Code.
+Its goal is to provide a unified environment for interacting with multiple Coding Agents, managing their execution, sharing project context, and improving collaboration between users and Agents.
 
-The project aims to provide a unified environment where users can interact with multiple Coding Agents, manage their tasks, share project context, review execution plans, and observe execution progress.
+OmniHarness is not simply an IDE or an Agent management dashboard.
 
-OmniHarness is not merely a collection of Runtime integrations or an Agent management dashboard.
+Its core product philosophy:
 
-Its central product philosophy is:
+**Understand the user's intention before execution, align on a concrete proposal, obtain approval, and maintain transparency throughout execution.**
 
-**Understand the user's intention before execution, obtain approval for the intended solution, and maintain traceability throughout execution.**
+The project should eventually become capable of developing itself through its own Agent management infrastructure.
 
-### 1.1 Primary Goals
+This is a long-term dogfooding objective.
 
-- Support multiple Coding Agent Runtimes.
-- Provide a unified IDE experience.
-- Allow users to correct and refine Agent understanding before execution.
-- Manage immutable proposals and approval records.
-- Track execution tasks independently of conversations.
-- Support shared project memory across Runtimes and conversations.
-- Make Agent execution observable and auditable.
+## 1.1 Core Product Goals
 
-### 1.2 Course Requirements
-
-This project is also a university Object-Oriented Programming course project.
-
-**Python must be the primary implementation language for OmniHarness's independently developed business logic.**
-
-The project must demonstrate actual Python object-oriented programming rather than merely containing Python scripts or an empty Python package.
-
-Important course concepts should be reflected naturally in the implementation:
-
-- Classes and objects
-- Encapsulation
-- Inheritance
-- Polymorphism
-- Abstract base classes
-- Composition
-- Exception handling
-- Modular programming
-- Design patterns
-- File persistence
-
-Do not introduce artificial classes solely to demonstrate course concepts.
+1. Support multiple Coding Agent Runtimes.
+2. Provide a unified development environment.
+3. Allow users to review and correct Agent understanding before execution.
+4. Maintain immutable proposal versions and approval records.
+5. Manage independent execution tasks.
+6. Make Agent execution observable.
+7. Support cross-Runtime project memory.
+8. Support historical conversation retrieval.
+9. Provide execution progress and estimated completion time.
+10. Support reliable task cancellation and recovery.
 
 ---
 
-## 2. Technology Decisions
+# 2. Technology Decisions
 
-The following decisions are established and must not be changed without explicit user approval.
+The project uses the most efficient technology stack for the existing architecture.
 
-| Area | Technology |
-|---|---|
-| Desktop application | Electron |
-| Frontend | React + TypeScript |
-| Existing IDE | Galaxy Code |
-| Core business logic | Python 3.10+ |
-| Python integration | Local Sidecar Process |
-| IPC protocol | JSON-RPC 2.0 over stdin/stdout |
-| Persistence | Existing local storage / JSON repositories |
-| Runtime 1 | Galaxy Native Agent |
-| Runtime 2 | OpenCode Restricted ACP |
-| Editor | Monaco Editor |
-| Version control | Git |
-| Backend | No independent FastAPI server |
+There is no mandatory Python requirement.
 
-### 2.1 Language Responsibilities
+## 2.1 Current Technology Stack
 
-Python owns OmniHarness domain logic and business workflows.
+| Layer                   | Technology                            |
+| ----------------------- | ------------------------------------- |
+| Desktop                 | Electron                              |
+| Frontend                | React                                 |
+| Main application        | TypeScript                            |
+| Runtime infrastructure  | Node.js                               |
+| Existing IDE foundation | Galaxy Code                           |
+| Code editor             | Monaco Editor                         |
+| External Agent protocol | ACP                                   |
+| Tool integration        | MCP                                   |
+| Persistence             | Existing local storage infrastructure |
+| Version control         | Git                                   |
+| Runtime 1               | Galaxy Native                         |
+| Runtime 2               | OpenCode Restricted ACP               |
 
-TypeScript owns Galaxy Code integration and operations that require direct access to the Electron host.
+TypeScript is the primary implementation language because it is already used throughout Galaxy Code.
 
-#### Python Responsibilities
+Do not introduce Python Sidecar, FastAPI, or cross-language IPC without a concrete architectural requirement.
 
-- Proposal and ProposalVersion management
-- ApprovalRecord lifecycle
-- ExecutionTask management
-- ExecutionGovernance
-- Runtime capability domain models
-- Capability snapshot management
-- Project memory
-- Unified event domain models
-- Domain repositories and business validation
-- Cross-runtime task context management
+Do not introduce unnecessary dependencies or databases.
 
-#### TypeScript Responsibilities
-
-- Electron Main Process
-- React Renderer
-- Monaco Editor
-- Terminal
-- Git and Worktree operations
-- Native Agent Engine
-- ACP Engine
-- Runtime process management
-- Filesystem operations
-- ACP Bridge
-- Host-side authorization enforcement
-- Python Sidecar lifecycle management
-- JSON-RPC client
-
-### 2.2 Single Source of Truth
-
-Every business entity must have one authoritative owner.
-
-Python is the authoritative owner of OmniHarness business records after the relevant migration is complete.
-
-TypeScript may maintain temporary runtime state and cached representations, but must not independently maintain conflicting copies of:
-
-- ProposalVersion
-- ApprovalRecord
-- ExecutionTask
-- CapabilitySnapshot
-
-During migration, compatibility layers may exist, but dual authoritative writes are prohibited.
-
-P0 provides the system-method transport only. B1–B3 TypeScript records and enforcement remain authoritative until their respective migrations. After a protected operation is migrated to Python authority, the host must refuse it when Core authorization is unavailable; cached results must never become new authorization. No protected authorization RPC exists in P0.
-
-### 2.3 Security Boundary
-
-Python business authorization and TypeScript host enforcement are separate responsibilities.
-
-Python decides whether a business operation is valid.
-
-TypeScript must enforce the resulting authorization at the actual execution boundary.
-
-The Renderer must never be trusted as the final authorization authority.
-
-If Python Core is unavailable, host-controlled protected operations must fail closed.
-
-Do not claim that Python Sidecar is an operating-system sandbox.
-
----
-
-## 3. Development Philosophy
-
-### 3.1 Preserve Existing Infrastructure
+## 2.2 Preserve Existing Infrastructure
 
 Galaxy Code is the upstream foundation.
 
-Reuse existing implementations whenever reasonable.
+Reuse existing implementations wherever possible.
 
-Do not rewrite:
+Do not unnecessarily rebuild:
 
+- Electron application infrastructure
+- React application shell
 - IDE
+- Monaco Editor
 - Terminal
 - File Explorer
-- Monaco Editor
-- Native Agent Engine
-- ACP Engine
 - Git integration
 - Worktree infrastructure
-- Existing approval UI
+- Native Agent Engine
+- ACP Engine
 - Existing session management
+- Existing Plan and Build UI
+- Existing tool execution infrastructure
 
-Only modify existing infrastructure when required for OmniHarness integration.
-
-### 3.2 Incremental Development
-
-Implement one small module at a time.
-
-For each module:
-
-1. Inspect existing source code.
-2. Understand the current implementation.
-3. Identify integration boundaries.
-4. Explain important technical decisions.
-5. Implement the smallest viable change.
-6. Add targeted tests.
-7. Run relevant regression tests.
-8. Update documentation.
-
-Do not implement several large architectural modules in one step.
-
-### 3.3 Avoid Unnecessary Complexity
-
-The primary developer has foundational Python experience.
-
-Therefore:
-
-- Prefer readable Python.
-- Use standard library functionality when sufficient.
-- Use type hints.
-- Write meaningful docstrings.
-- Avoid excessive inheritance.
-- Avoid unnecessary asynchronous programming.
-- Avoid metaclasses and advanced Python features unless justified.
-- Avoid introducing new frameworks without a clear reason.
-
-Code should be understandable to a student who has studied foundational Python and object-oriented programming.
+Extend existing functionality rather than duplicating it.
 
 ---
 
-## 4. Python Core Architecture
+# 3. Architectural Principles
 
-The Python Core should follow a lightweight layered architecture.
+OmniHarness is organized around the following logical layers.
 
-### 4.1 Domain Layer
+### Presentation Layer
 
-Contains business entities and domain rules.
+Responsible for:
 
-Examples:
+- IDE integration
+- Agent Chat
+- Proposal Preview
+- Execution Monitor
+- Timeline
+- Runtime selection
+- Memory interface
+
+### Collaboration Layer
+
+Responsible for:
+
+- User intent understanding
+- Proposal generation
+- Proposal revision
+- Cross-Agent context handoff
+- Shared project memory
+
+### Execution Governance Layer
+
+Responsible for:
+
+- Proposal approval
+- ExecutionTask
+- Authorization validation
+- Task lifecycle
+- Cancellation
+- Recovery
+
+### Runtime Adapter Layer
+
+Responsible for:
+
+- Galaxy Native
+- OpenCode Restricted ACP
+- Runtime capability registration
+- Runtime-specific integration
+
+### Persistence Layer
+
+Responsible for:
+
+- Proposal history
+- Approval records
+- ExecutionTask records
+- Capability snapshots
+- Events
+- Project memory
+
+These are logical responsibilities, not requirements to create separate processes or services.
+
+---
+
+# 4. Security and Authorization
+
+Security must be enforced at the actual execution boundary.
+
+Python or TypeScript business validation alone does not replace host-side enforcement.
+
+The Electron Main Process remains responsible for enforcing permissions on operations that it controls.
+
+The Renderer must never be treated as the final authorization authority.
+
+Important rules:
+
+1. Protected operations must fail closed when authorization cannot be verified.
+2. Proposal approval must bind to a specific immutable version.
+3. ExecutionTask must bind to the approved proposal.
+4. Runtime identity must be validated.
+5. Worktree identity must be validated.
+6. Old execution generations must not regain authorization.
+7. Cancellation must invalidate subsequent controlled operations.
+8. Runtime-controlled operations must be distinguished from host-controlled operations.
+9. Do not claim retrospective monitoring is preventive access control.
+10. Do not describe Git Worktree as an OS-level sandbox.
+
+For OpenCode Restricted ACP, preserve the B2 security boundaries.
+
+Do not weaken existing restrictions to simplify integration.
+
+---
+
+# 5. Object-Oriented Design
+
+Use object-oriented design where it provides real value.
+
+Important domain objects include:
 
 - IntentProposal
 - ProposalVersion
@@ -211,331 +188,174 @@ Examples:
 - ExecutionTask
 - RuntimeCapability
 - CapabilitySnapshot
-- ProjectMemory
 - ExecutionEvent
+- ProjectMemory
 
-Domain objects should not depend on Electron, Node.js, or JSON-RPC implementation details.
+Use:
 
-### 4.2 Application Layer
+- Encapsulation
+- Composition
+- Abstract interfaces
+- Inheritance where appropriate
+- Polymorphism
+- Dependency injection
+- Repository pattern
+- Adapter pattern
+- Strategy pattern
+- Observer pattern
 
-Coordinates business workflows.
+Avoid artificial class hierarchies.
 
-Examples:
+Prefer readable, maintainable TypeScript.
 
-- ProposalManager
-- ApprovalManager
-- ExecutionManager
-- CapabilityManager
-- MemoryManager
-- EventManager
+Use strict types and avoid unnecessary `any`.
 
-Application services coordinate domain objects and repositories.
+---
 
-### 4.3 Infrastructure Layer
+# 6. Multi-Agent Collaboration Protocol
 
-Contains concrete implementations.
+This project uses two Coding Agents in parallel.
 
-Examples:
+Both Agents must follow this section.
 
-- JSON repositories
-- Atomic persistence
-- Runtime integration abstractions
-- Clock and identifier providers
+## 6.1 Agent Roles
 
-### 4.4 Interfaces Layer
+### Agent A — Core Developer
 
-Contains communication protocols and data contracts.
+Primary ownership:
 
-Examples:
+- Domain models
+- Proposal and approval integration
+- ExecutionTask
+- ExecutionGovernance
+- Task lifecycle
+- Authorization binding
+- Cancellation
+- Recovery
+- Unified execution event model
+- Persistence and core tests
 
-- JSON-RPC server
-- Request and response schemas
-- Error serialization
-- Protocol versioning
+### Agent B — Product and Interface Developer
 
-### 4.5 Suggested Directory Structure
+Primary ownership:
+
+- Execution Monitor
+- Task List
+- Task Detail
+- Timeline
+- Runtime status presentation
+- Proposal status presentation
+- Progress visualization
+- ETA presentation
+- UI interaction
+- Frontend tests
+
+The role division may evolve after integration, but module ownership must remain explicit.
+
+## 6.2 File Ownership
+
+Each Agent must maintain a list of owned files.
+
+Rules:
+
+1. One primary owner per file.
+2. Do not edit another Agent's owned files.
+3. Do not independently redesign shared interfaces.
+4. Do not independently modify global architecture documents.
+5. Do not modify AGENTS.md without explicit authorization.
+6. Do not modify upstream Galaxy Code code outside the agreed scope.
+
+If a cross-boundary change becomes necessary, document the requirement and request coordination.
+
+## 6.3 Shared Contracts
+
+Before implementation, the Agents must agree on the following concepts:
+
+- ExecutionTask
+- TaskStatus
+- ExecutionEvent
+- RuntimeIdentifier
+- ProposalReference
+- ApprovalReference
+- CapabilitySnapshotReference
+
+The Core Developer owns authoritative domain and IPC contracts.
+
+The Interface Developer consumes these contracts.
+
+The Interface Developer may use temporary UI fixtures but must not create a competing authoritative backend data model.
+
+Any contract change must be documented.
+
+## 6.4 Git Worktree Isolation
+
+Parallel development must use separate Git Worktrees or equivalent isolated branches.
+
+Recommended structure:
 
 ```text
-src/omniharness/
-    __init__.py
-    __main__.py
-    server.py
-
-    domain/
-        __init__.py
-        proposal.py
-        approval.py
-        execution.py
-        runtime.py
-        events.py
-        memory.py
-
-    application/
-        __init__.py
-        proposal_manager.py
-        approval_manager.py
-        execution_manager.py
-        capability_manager.py
-        memory_manager.py
-        event_manager.py
-
-    infrastructure/
-        __init__.py
-        repositories/
-        persistence/
-        runtime/
-
-    interfaces/
-        __init__.py
-        jsonrpc.py
-        schemas.py
-        errors.py
-
-tests/
+OmniHarness/
+├── main-workspace/
+├── worktrees/
+│   ├── agent-a-core/
+│   └── agent-b-ui/
+└── integration/
 ```
 
-This structure is a target, not a requirement to create empty files immediately.
+Each Agent must:
 
-Only create modules when they have real responsibilities.
+1. Confirm its current Git branch.
+2. Confirm its working directory.
+3. Never modify another Agent's Worktree.
+4. Commit logically separated changes.
+5. Never push to GitHub without explicit permission.
+6. Never rewrite upstream Git history.
+7. Report its latest commit hash.
 
----
+Do not merge automatically.
 
-## 5. Python Sidecar and JSON-RPC
+Integration is performed after review.
 
-Python Core runs as a local child process managed by Electron Main.
+## 6.5 Interface Coordination
 
-Communication uses JSON-RPC 2.0 over stdin/stdout.
+Agent A must publish the shared data contracts early.
 
-### 5.1 Protocol Requirements
+Agent B should begin UI work using the agreed contracts and local fixtures.
 
-- Follow JSON-RPC 2.0.
-- Every request must have an ID.
-- Responses must preserve request IDs.
-- Support structured error responses.
-- Validate incoming parameters.
-- Support protocol version negotiation.
-- Handle malformed requests without crashing the process.
-- Support orderly shutdown.
-- Prevent duplicate request processing where necessary.
+The UI must not invent business semantics that conflict with the Core.
 
-### 5.2 Standard Output
-
-stdout is reserved exclusively for JSON-RPC protocol messages.
-
-Never print:
-
-- Debug logs
-- Stack traces
-- Startup banners
-- Progress messages
-- Human-readable status text
-
-Diagnostic information must go to stderr.
-
-### 5.3 Process Lifecycle
-
-Electron Main is responsible for:
-
-- Starting Python Core.
-- Detecting process startup failure.
-- Monitoring process termination.
-- Handling timeouts.
-- Restarting the process when appropriate.
-- Performing graceful shutdown.
-
-The Renderer must not start or control the Python process directly.
-
-### 5.4 Fail-Closed Behavior
-
-If Python Core is unavailable:
-
-- Do not authorize new protected executions.
-- Do not reuse stale approval results as fresh authorization.
-- Do not assume a previously valid task remains authorized.
-- Preserve existing task records for recovery.
-- Report the failure clearly.
+If the contract is incomplete, use a clearly marked temporary adapter rather than modifying Core-owned files.
 
 ---
 
-### 5.5 P0 Development Commands
+# 7. Development Workflow
 
-From the repository root:
+Every development task must follow this process:
 
-- `./scripts/dev.sh` starts the Electron development app and its Main-owned Core.
-- `(cd src && python3 -m omniharness)` starts the Core alone.
-- `PYTHONPATH=src python3 -m unittest discover -s tests -v` runs the standard-library Python suite.
-- `cd galaxy-code && npm test` runs the TypeScript suite.
-- `OMNIHARNESS_PYTHON` may point to an absolute Python 3.10+ executable.
+1. Inspect existing implementation.
+2. Understand dependencies.
+3. Identify owned files.
+4. Explain the proposed solution for substantial changes.
+5. Implement incrementally.
+6. Add tests.
+7. Run relevant tests.
+8. Run type checking.
+9. Update documentation.
+10. Report limitations.
 
-The JSON-RPC protocol, failure semantics and packaging boundary are documented in JSONRPC_PROTOCOL.md and SIDECAR_LIFECYCLE.md.
+Do not implement large architectural changes blindly.
 
-## 6. Object-Oriented Design Requirements
+Do not rewrite entire modules when a small extension is sufficient.
 
-Use OOP where it solves actual architectural problems.
-
-### 6.1 Encapsulation
-
-Business entities should protect their internal invariants.
-
-For example:
-
-- ProposalVersion content must be immutable.
-- ApprovalRecord must not be arbitrarily modified.
-- ExecutionTask state transitions must follow defined rules.
-
-### 6.2 Inheritance and Polymorphism
-
-Use abstract base classes where multiple implementations share a meaningful contract.
-
-Examples:
-
-- RuntimeAdapter
-- Repository
-- PersistenceBackend
-
-Do not use inheritance merely to create class hierarchies.
-
-### 6.3 Composition
-
-Prefer composition when business objects have distinct responsibilities.
-
-For example:
-
-- IntentProposal contains ProposalVersion references.
-- ExecutionTask references ApprovalRecord and CapabilitySnapshot.
-- Application services depend on repositories.
-
-### 6.4 Design Patterns
-
-Use these patterns when appropriate:
-
-| Pattern | Example |
-|---|---|
-| Adapter | Runtime integration |
-| Strategy | Runtime-specific behavior |
-| Repository | Business persistence |
-| Observer | Execution event notification |
-| Factory | Runtime or repository creation |
-| State | ExecutionTask lifecycle |
-
-Explain why a pattern is appropriate when introducing it.
+Do not modify production code merely to make tests pass.
 
 ---
 
-## 7. Data Integrity and Security
+# 8. Testing Standards
 
-### 7.1 Immutable Records
+Every module must have appropriate tests.
 
-The following records must preserve historical integrity:
-
-- ProposalVersion
-- ApprovalRecord
-- CapabilitySnapshot
-- Completed ExecutionTask authorization bindings
-
-Never silently overwrite historical records.
-
-### 7.2 Content Hashing
-
-Use SHA-256 for ProposalVersion content verification.
-
-Define deterministic serialization and normalization rules.
-
-Always verify hashes before protected execution.
-
-### 7.3 Authorization
-
-A protected execution must be validated by the Python Core and enforced by the Electron Main Process.
-
-At minimum, validation must bind:
-
-- Proposal ID
-- Proposal version
-- Content hash
-- Approval ID
-- Runtime ID
-- ExecutionTask ID
-- CapabilitySnapshot ID
-- Workspace identity
-
-### 7.4 Runtime Trust
-
-Distinguish:
-
-- Host-controlled operations
-- Runtime-controlled operations
-- Restricted operations
-- Unsupported operations
-
-Never describe retrospective monitoring as preventive access control.
-
-Never describe Git Worktree as an OS sandbox.
-
-Never claim external Runtime operations are fully controlled unless technically demonstrated.
-
-### 7.5 Secrets
-
-Never store API keys, passwords, tokens, or other credentials in:
-
-- Proposal records
-- Event records
-- Debug logs
-- Git commits
-- Documentation examples
-
----
-
-## 8. Testing Requirements
-
-Every new business module requires tests.
-
-### Python
-
-Test:
-
-- Domain object invariants
-- State transitions
-- Hash consistency
-- Repository persistence
-- Invalid inputs
-- Error handling
-- Concurrent updates where applicable
-
-### TypeScript
-
-Test:
-
-- Sidecar process startup
-- JSON-RPC communication
-- Request ID correlation
-- Timeout behavior
-- Process termination
-- Host-side authorization
-- Runtime integration
-
-### Integration
-
-Test the complete path:
-
-```text
-React
-  -> Electron Main
-  -> Python Sidecar
-  -> Python Business Logic
-  -> JSON-RPC Response
-  -> Electron Main
-  -> Existing Galaxy Code Infrastructure
-```
-
-### Regression
-
-Existing Galaxy Code tests must remain functional.
-
-Never delete or weaken tests merely to achieve a passing result.
-
-Never report simulated Runtime tests as real Runtime validation.
-
-Clearly distinguish:
+Distinguish clearly between:
 
 - Unit-tested
 - Integration-tested
@@ -543,99 +363,127 @@ Clearly distinguish:
 - Live-tested
 - Manually verified
 
----
+Never report mocked Runtime behavior as real Runtime verification.
 
-## 9. Git and Repository Discipline
+Never claim a permission boundary is secure without testing the actual execution path.
 
-- Preserve Galaxy Code upstream history.
-- Preserve upstream attribution.
-- Do not rewrite upstream commits.
-- Do not delete audit materials.
-- Do not push to GitHub without explicit approval.
-- Do not overwrite user files.
-- Do not perform destructive Git operations without confirmation.
-- Keep commits logically separated.
-- Maintain a clean and understandable working tree.
+Regression requirements:
+
+- Existing Galaxy Code tests remain functional.
+- B0/B1/B2/B3 functionality must not regress.
+- TypeScript typecheck must pass.
+- Electron build must pass.
+- Restricted ACP behavior must remain intact.
 
 ---
 
-## 10. Documentation Requirements
+# 9. Documentation
 
-Update documentation when architecture or implementation changes.
-
-Important documents:
+The following documents are authoritative:
 
 - PROJECT_BRIEF.md
 - OMNIHARNESS_ARCHITECTURE.md
 - TECHNICAL_DECISIONS.md
 - ROADMAP.md
 - AGENTS.md
+- MULTI_AGENT_DEVELOPMENT.md
 
-Each major development phase should provide:
+Each major development phase must provide:
 
-- Implementation report
+- Implementation summary
 - Changed file list
 - Architecture changes
 - Test results
 - Known limitations
 - Remaining tasks
 
-Documentation must describe actual implementation, not merely intended functionality.
+Documentation must describe implemented functionality, not merely planned functionality.
+
+Agent-specific reports should be maintained separately.
 
 ---
 
-## 11. Current Development Direction
+# 10. Dogfooding Strategy
 
-The project is transitioning from a predominantly TypeScript implementation toward a Python-powered business architecture.
+OmniHarness is intended to become its own development Harness.
 
-The transition must be incremental.
+However, this must happen progressively.
 
-### Current milestones
+Before using OmniHarness for real development, verify:
 
-- B0: Independent repository baseline — completed.
-- B1: Runtime Capability Registry — initial implementation completed.
-- B2: Restricted ACP — initial implementation completed.
-- B3: Proposal Versioning — initial implementation completed.
-- P0: Python Core Foundation — implemented, see PYTHON_CORE_FOUNDATION.md and P0_TEST_REPORT.md.
-- P1: Python Domain Migration.
-- P2: Execution Governance.
-- P3: Capability and Event System.
-- P4: Shared Project Memory.
-- P5: Product Completion.
+1. Multiple Runtimes can operate reliably.
+2. Proposal approval works.
+3. ExecutionTask correctly tracks actual execution.
+4. Controlled operations enforce authorization.
+5. Execution events are observable.
+6. Cancellation behavior is sufficiently reliable.
+7. Failed tasks can be inspected and recovered safely.
 
-Do not automatically start the next milestone after completing the current one.
+Begin with low-risk development tasks.
 
-Wait for explicit user review and approval.
+Maintain an external development environment as a fallback.
+
+Do not make OmniHarness its own only development environment before it is sufficiently reliable.
 
 ---
 
-## 12. Communication with the User
+# 11. User Interaction Principles
 
-The user is a university sophomore with foundational Python and machine learning knowledge.
-
-Explain important technical decisions in understandable language.
+The user prefers the Agent to act as a technical collaborator.
 
 For complex tasks:
 
-1. Explain the problem.
-2. Describe the proposed solution.
-3. Explain important trade-offs.
-4. Implement incrementally.
-5. Report test results.
+1. Understand the user's intention.
+2. Discuss the proposed solution.
+3. Identify ambiguity.
+4. Present a concrete plan.
+5. Wait for agreement when important decisions are required.
+6. Execute incrementally.
 
-For simple tasks, proceed directly.
+When the user corrects an interpretation:
 
-When the user corrects the Agent's understanding:
+1. Explain what was misunderstood.
+2. Restate the corrected intent.
+3. Present the revised complete proposal.
 
-1. Restate the corrected intention.
-2. Explain what was misunderstood.
-3. Present the revised complete solution.
-4. Do not continue implementing the outdated interpretation.
+Simple tasks should be handled directly without unnecessary discussion.
 
-Do not invent implementation results.
+Explain technical concepts in accessible language.
 
-Do not claim a feature is complete without verifying its actual behavior.
+Do not assume the user has extensive professional software engineering experience.
 
-The user makes final product and architectural decisions.
+---
 
-**Do not independently change established architectural decisions.**
+# 12. Current Development Strategy
+
+The project has completed the initial B0–B3 implementation milestones according to the existing project reports. Their actual implementation must still be verified before extending them.
+
+The next major development targets are:
+
+- B4: Execution Governance
+- B5: Unified Execution Event Model
+- B6: Shared Project Memory
+- B7: Product Interaction and Visualization
+- B8: Dogfooding and Continuous Iteration
+
+These targets may be reorganized for parallel development.
+
+Do not automatically begin the next major phase after completing the current one.
+
+The user retains final authority over product and architecture decisions.
+
+---
+
+# 13. Final Principle
+
+**Build a useful product, not a collection of technically impressive modules.**
+
+Prefer:
+
+- Reuse over rewriting
+- Clear boundaries over unnecessary abstraction
+- Verified behavior over optimistic claims
+- Small tested changes over massive unverified changes
+- Real user feedback over speculative features
+
+OmniHarness should eventually become a tool that genuinely improves how its developers work with Coding Agents.
