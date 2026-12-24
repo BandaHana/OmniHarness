@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "contractId": "B7-C01",
-  "revision": "B7.2",
+  "revision": "B7.2.1",
   "status": "review_required",
   "scope": "contract_freeze_only",
   "implementationAuthorized": false,
@@ -547,6 +547,20 @@
           "required": "必填",
           "nullable": true,
           "nullMeaning": "null 为未知，[] 为明确无此项"
+        },
+        {
+          "field": "previousMisunderstanding",
+          "type": "string | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "省略为投影未提供；null 为没有可验证误解摘要"
+        },
+        {
+          "field": "correctionCategory",
+          "type": "CorrectionCategory | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "省略为投影未提供；null 为无法核对类别"
         }
       ]
     },
@@ -726,6 +740,20 @@
           "required": "必填",
           "nullable": false,
           "nullMeaning": "不可空"
+        },
+        {
+          "field": "versions",
+          "type": "readonly ProposalVersionSummary[]",
+          "required": "可选",
+          "nullable": false,
+          "nullMeaning": "缺省为未提供；[] 为没有已保存版"
+        },
+        {
+          "field": "planPath",
+          "type": "string | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "缺省为旧 host 未提供；null 为 Main 无可用的当前计划审阅路径"
         }
       ]
     },
@@ -1043,6 +1071,13 @@
           "required": "详情可选",
           "nullable": true,
           "nullMeaning": "null 为已知无需恢复；省略为 host 未提供"
+        },
+        {
+          "field": "failureCode",
+          "type": "ExecutionFailureCode | null",
+          "required": "可选",
+          "nullable": true,
+          "nullMeaning": "省略为旧 host 未提供；null 为无失败原因可分类；UNKNOWN 为已失败但无可靠分类"
         }
       ]
     },
@@ -1264,6 +1299,20 @@
           "required": "必填",
           "nullable": false,
           "nullMeaning": "空为无附加说明"
+        },
+        {
+          "field": "route.category",
+          "type": "keyof CapabilityRoutes",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "Registry 七种标准分组"
+        },
+        {
+          "field": "route.phase",
+          "type": "CapabilityRoute['phase']",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "analysis / execution / both；来自现有 capability route"
         }
       ]
     },
@@ -1541,6 +1590,91 @@
           "nullMeaning": "不可空"
         }
       ]
+    },
+    {
+      "name": "ProposalVersionSummary",
+      "kind": "只读 DTO",
+      "authority": "Electron Main",
+      "source": "已保存聚合的版本与历史状态",
+      "trust": "原始哈希；状态用于展示，不授予权限",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone",
+      "compatibility": "B7.2.1 additive contract; no persisted schema change",
+      "fields": [
+        {
+          "field": "ref",
+          "type": "ProposalRef",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "parentVersion",
+          "type": "number | null",
+          "required": "必填",
+          "nullable": true,
+          "nullMeaning": "null 为初版"
+        },
+        {
+          "field": "createdAt",
+          "type": "ISO UTC string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "status",
+          "type": "ProposalStatus",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ProposalComparisonRequest",
+      "kind": "request",
+      "authority": "Electron Main",
+      "source": "Renderer 选择后提交，Main 在同一已保存聚合内核对",
+      "trust": "无授权；from/to 的 proposalId 必须相同且归属 chatId",
+      "rendererCanModify": true,
+      "serialization": "JSON-safe structured clone",
+      "compatibility": "B7.2.1 additive contract; no persisted schema change",
+      "fields": [
+        {
+          "field": "chatId",
+          "type": "string",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        },
+        {
+          "field": "from / to",
+          "type": "ProposalRef",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
+    },
+    {
+      "name": "ExecutionFailureCode",
+      "kind": "只读枚举",
+      "authority": "Electron Main",
+      "source": "C03 把可靠诊断映射到受控枚举",
+      "trust": "仅显示；不可由 Renderer 解析旧自由文本来填充",
+      "rendererCanModify": false,
+      "serialization": "JSON-safe structured clone",
+      "compatibility": "B7.2.1 additive contract; no persisted schema change",
+      "fields": [
+        {
+          "field": "value",
+          "type": "PROPOSAL_CHANGED | RUNTIME_UNAVAILABLE | WORKSPACE_UNAVAILABLE | TERMINATION_UNCONFIRMED | UNKNOWN",
+          "required": "必填",
+          "nullable": false,
+          "nullMeaning": "不可空"
+        }
+      ]
     }
   ],
   "ipc": {
@@ -1552,7 +1686,7 @@
       ],
       "chatEventChannel": "galaxy:chat-event",
       "registeredWindowCheck": "ipc.ts verifies BrowserWindow membership and webContents sender; runtime/task checks in Main",
-      "versioning": "C01 v1 contract; current Proposal/Task persistence v1 unchanged. Three new paths are not registered in this phase.",
+      "versioning": "C01 v1.1; persisted schema unchanged. Four planned proposal routes are not registered.",
       "errors": {
         "existingProposals": "Reject Promise on errors, do not forward Electron raw messages to UI.",
         "execution": "ExecutionResult for Main business result; Electron transport may still reject.",
@@ -1573,6 +1707,20 @@
         "ipc": "execution.cancelTask(taskId) idempotent, reports current status; Main invalidates authorization before finishing",
         "revision": "Use chats.stop for an accepted correction turn. No client-side abort cancels shipped IPC in C01; late responses can be discarded without task effects.",
         "terminal": "cancelling is not confirmation; unknown exit yields recovery_required and no resume action."
+      },
+      "correctionSync": {
+        "subscribeBeforeSubmit": true,
+        "afterAccepted": [
+          "wait on matching galaxy:chat-event, including buffered event from before the receipt",
+          "getReviewState",
+          "getPreview using the returned ref"
+        ],
+        "staleProposal": "Preserve local text, category and original expected reference, refresh review, no automatic resubmit.",
+        "duplicatePolicy": "UI holds a single submission in flight; Main serializes and rejects BUSY or STALE_PROPOSAL."
+      },
+      "comparison": {
+        "mode": "exact refs within one chat and proposalId",
+        "requestGeneration": "Renderer-local; invalidate on newer requests or selection/view changes, even A→B→A. Reject late data."
       }
     },
     "routes": [
@@ -1605,7 +1753,16 @@
         ],
         "result": "ProposalComparison",
         "state": "wired",
-        "notes": "First batch: previous saved version to newly saved version; no arbitrary-pair UI requirement."
+        "notes": "Legacy numeric-version route unchanged. C01 exact-reference comparison uses compareRefs instead."
+      },
+      {
+        "path": "proposals.compareRefs",
+        "args": [
+          "input: ProposalComparisonRequest"
+        ],
+        "result": "C01Result<ProposalComparison>",
+        "state": "frozen_not_wired",
+        "notes": "Validate chat/project and both full refs in the same Main read; reuse the existing diff shape. Renderer checks local generation and selected pair."
       },
       {
         "path": "proposals.getPreview",
@@ -1624,7 +1781,7 @@
         ],
         "result": "C01Result<ProposalReviewState>",
         "state": "frozen_not_wired",
-        "notes": "No draft capture, no mutations. Main resolves owner and current eligibility."
+        "notes": "Main read-only history with optional version summaries and planPath; no draft capture."
       },
       {
         "path": "proposals.revise",
@@ -1716,7 +1873,12 @@
         "state": "wired_base_frozen_additions",
         "notes": ""
       }
-    ]
+    ],
+    "futureNamespaces": {
+      "memory": "GalaxyApi.memory",
+      "scope": "execution.getScopeCheck(taskId)",
+      "implemented": false
+    }
   },
   "productConstraints": {
     "intent": {
@@ -1855,6 +2017,19 @@
       "expectedFiles": null,
       "assumptions": null,
       "uncertainties": null
+    },
+    "compareRefsRequest": {
+      "chatId": "chat-example",
+      "from": {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "version": 1,
+        "contentHash": "76f1322405045a76e9bcb1cfb69415a6e14eb5f57c41f711375e7e74eae8a366"
+      },
+      "to": {
+        "proposalId": "00000000-0000-4000-8000-000000000001",
+        "version": 2,
+        "contentHash": "4e7ec9dde8418651ed0691b4866ee3de3e117c243ed3eeb25c23043ea8e9a8c2"
+      }
     }
   }
 }

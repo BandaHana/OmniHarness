@@ -8,7 +8,7 @@ import type {
   TaskDetail,
   TaskSummary
 } from './execution'
-import type { CapabilityRoute, CapabilitySnapshot } from './omniharness'
+import type { CapabilityRoute, CapabilityRoutes, CapabilitySnapshot } from './omniharness'
 import type { ProposalRef, ProposalStatus, ProposalVersion } from './proposals'
 import type { AgentMode, PermissionMode } from './types'
 
@@ -25,6 +25,8 @@ export interface IntentSummary {
   readonly expectedFiles: readonly ExpectedFile[] | null
   readonly assumptions: readonly string[] | null
   readonly uncertainties: readonly string[] | null
+  readonly previousMisunderstanding?: string | null
+  readonly correctionCategory?: CorrectionCategory | null
 }
 
 export interface IntentPreview {
@@ -60,6 +62,13 @@ export type BuildBlocker =
   | 'busy'
   | 'unknown'
 
+export interface ProposalVersionSummary {
+  readonly ref: ProposalRef
+  readonly parentVersion: number | null
+  readonly createdAt: string
+  readonly status: ProposalStatus
+}
+
 export interface ProposalReviewState {
   readonly governed: boolean
   readonly latest: {
@@ -68,6 +77,10 @@ export interface ProposalReviewState {
     /** Null means no known proposal-level blocker. Main still checks admission at Build. */
     readonly buildBlocker: BuildBlocker | null
   } | null
+  /** Historical references projected from Main's persisted proposal. */
+  readonly versions?: readonly ProposalVersionSummary[]
+  /** Null means Main found no current plan path available for explicit review. */
+  readonly planPath?: string | null
   readonly correctionMode: 'native-plan' | 'switch-to-native' | 'unavailable'
 }
 
@@ -83,7 +96,9 @@ export type C01Result<T> =
 export type CapabilitySnapshotReference = CapabilitySnapshot['capabilitySnapshotId']
 export type CapabilityRouteSummary = Pick<CapabilityRoute,
   'route' | 'classification' | 'executionOwner' | 'enforcementAuthority' |
-  'availability' | 'enforcement' | 'verification' | 'limitations'>
+  'availability' | 'phase' | 'enforcement' | 'verification' | 'limitations'> & {
+  readonly category: keyof CapabilityRoutes
+}
 export type CapabilityObservation = Pick<CapabilitySnapshot, 'observedAt'> & {
   readonly routes: readonly CapabilityRouteSummary[]
 }
@@ -99,10 +114,19 @@ export type RuntimeStatus = Readonly<ExecutionRuntimeSummary> & {
   } | null
 }
 
+export type ExecutionFailureCode =
+  | 'PROPOSAL_CHANGED'
+  | 'RUNTIME_UNAVAILABLE'
+  | 'WORKSPACE_UNAVAILABLE'
+  | 'TERMINATION_UNCONFIRMED'
+  | 'UNKNOWN'
+
 export type ExecutionTaskSummaryView = Readonly<TaskSummary> & {
   readonly projectName?: string | null
   readonly chatTitle?: string | null
   readonly userGoal?: string | null
+  /** Main maps an available diagnosis to an allowlisted code. */
+  readonly failureCode?: ExecutionFailureCode | null
 }
 
 export type RecoveryAction = 'inspect-workspace' | 'review-proposal' | 'revise-proposal'
@@ -130,12 +154,20 @@ export type EvidenceReference = Readonly<Pick<ExecutionEventDTO, 'taskId' | 'eve
 export type WorkspaceChangeObservation = Readonly<Extract<ExecutionEventDTO, { eventType: 'WorkspaceChangeEvent' }>>
 export type ProposalComparison = Awaited<ReturnType<GalaxyApi['proposals']['compare']>>
 
+export interface ProposalComparisonRequest {
+  readonly chatId: string
+  /** Both references must have the same proposalId in this chat. */
+  readonly from: ProposalRef
+  readonly to: ProposalRef
+}
+
 /** Opt in only when an adapter implements these methods. GalaxyApi is unchanged in C01. */
 type ExistingProposalApi = GalaxyApi['proposals']
 
 export interface C01ProposalApi extends ExistingProposalApi {
   getPreview(chatId: string, proposal: ProposalRef): Promise<C01Result<IntentPreview>>
   getReviewState(chatId: string): Promise<C01Result<ProposalReviewState>>
+  compareRefs(input: ProposalComparisonRequest): Promise<C01Result<ProposalComparison>>
   revise(input: CorrectionRequest): Promise<C01Result<CorrectionReceipt>>
 }
 

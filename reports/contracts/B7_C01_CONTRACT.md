@@ -1,6 +1,6 @@
 # OmniHarness B7-C01 共享数据契约
 
-**C01 v1 已冻结，实施待批准。** 源码声明集中在 [b7C01.ts](../../galaxy-code/src/shared/b7C01.ts)。原有业务路由原样保留。新增三条 proposal route 未注册，C03 的只读字段也未接线。 [IPC 状态表](B7_C01_IPC_REFERENCE.md)
+**C01 v1.1 已修订，待第二轮签收和实施批准。** 源码声明集中在 [b7C01.ts](../../galaxy-code/src/shared/b7C01.ts)。原有业务路由原样保留。四条 C01 proposal route 未注册，C03 的只读字段也未接线。 [IPC 状态表](B7_C01_IPC_REFERENCE.md)
 
 ## 权威与兼容
 
@@ -13,7 +13,7 @@
 
 冻结 Markdown 使用六个二级标题 **任务目标、预期结果、主要步骤、预计文件或模块、技术假设、不确定性**。只读预览按固定标题提取；缺项、重复冲突或无法解释时返回 null，且仍通过 Markdown 展示同一冻结正文。优先使用实际项目相对文件路径，例如 src/components/Dashboard.tsx、src/components/DashboardHeader.tsx、src/styles/dashboard.css。模块只能标作模块；不能确定则标“未知：原因”。
 
-复用 SidePanel、Markdown.tsx、PlanReview 与 proposals.compare。首批静态预览只用 GFM 表格、步骤清单、标题、文件路径和列表形式的组件层级。不把裸 Mermaid 作为可渲染图。预览投影禁止原始 HTML 与自动加载远端图片，冻结正文回退仍遵守现有安全渲染限制。简单任务不强制复杂预览。
+复用 SidePanel、Markdown.tsx、PlanReview 与既有 proposal diff。C01 UI 使用待接线的精确比较契约，既有 proposals 数字比较入口保持。首批静态预览只用 GFM 表格、步骤清单、标题、文件路径和列表形式的组件层级。不把裸 Mermaid 作为可渲染图。预览投影禁止原始 HTML 与自动加载远端图片，冻结正文回退仍遵守现有安全渲染限制。简单任务不强制复杂预览。
 
 | CorrectionCategory | 中文入口 |
 | --- | --- |
@@ -22,11 +22,13 @@
 | missing-requirement | 缺少某项要求 |
 | outcome-change | 修改预期结果 |
 
-修订完成后展示完整 v2 及相邻 v1→v2 差异。v1 可回看，v2 必须独立批准。旧字段未知时显示“未知”。
+修订完成后展示完整 v2 及相邻 v1→v2 差异。v1 可回看，v2 必须独立批准。旧字段未知时显示“未知”。`getReviewState.versions` 从 Main 已保存历史返回原始 ProposalRef、父版本与历史状态，按 version 升序排列；已提供列表且为空时表示无冻结版本。用列表中的原始哈希发起历史预览与比较，历史查询不打开或捕获草稿。
 
 ## Batch 2 约束
 
 M1/M2 由 TS Main 按 projectId 隔离。Native 更新先通过受控操作与用户确认。可以从任务结果提炼候选记忆，复核后才能保存，仍保留来源、更新时间与过时状态。项目级按 Runtime 的分享白名单默认拒绝，允许项仍需确切上下文授权。内容/修订、陈旧状态、白名单、Runtime、项目或代次改变后重新核对。记录实际附送的来源、版本与发送状态。Restricted ACP 仅接收明确授权的只读投影；原先的文件/Bridge 安全边界不变。
+
+保留后续扩展位置 `GalaxyApi.memory`（M1/M2）和 `execution.getScopeCheck(taskId)`（S1）。版本、项目和任务关系均由 Main 校验。本轮未为其添加 TypeScript 方法、handler 或权限。
 
 S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户看到“在方案预计范围内”“方案未明确提到”“暂时无法判断”“未观察到变化”。范围不明确或证据不充足时保持 Uncertain，AgentActivity 不当作变化证据。“范围核对基于已观察到的变化，不能阻止写入”。
 
@@ -216,6 +218,16 @@ S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户�
 | item.type | 'removed' \| 'added' \| 'unchanged' | 必填 | 不可空 |
 | item.text | string | 必填 | 不可空 |
 
+### ProposalComparisonRequest
+
+- **来源与权威** Renderer 提交选择，Main 在同一只读聚合内核对 chatId/项目及两份精确 ProposalRef，再复用现有逐行 diff。
+- **兼容** `proposals.compare(chatId, fromNumber, toNumber)` 保留原行为。待接线 `compareRefs` 是 C01 受审阅流程的精确请求，不回退到数字编号请求。未匹配版本号或哈希不得返回替代版本的差异。
+
+| 字段 | 类型 | 传输 | 空值/未提供语义 |
+| --- | --- | --- | --- |
+| chatId | string | 必填 | 不可空 |
+| from / to | ProposalRef | 必填 | 两边均含 proposalId、version、contentHash，且 proposalId 必须相同并归属该聊天 |
+
 ### IntentSummary
 
 - **分类与权威** 只读 DTO，Electron Main / ProposalManager + ProposalRepository。
@@ -230,6 +242,8 @@ S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户�
 | steps | readonly string[] \| null | 必填 | null 为未知，[] 为明确无步骤 |
 | expectedFiles | readonly ExpectedFile[] \| null | 必填 | null 为未知，[] 为明确未预计文件 |
 | assumptions / uncertainties | readonly string[] \| null | 必填 | null 为未知，[] 为明确无此项 |
+| previousMisunderstanding | string \| null | 可选 | 缺省为 host 未提供；null 为该版本无可验证的误解摘要 |
+| correctionCategory | CorrectionCategory \| null | 可选 | 缺省为 host 未提供；null 为该版本未绑定可验证纠正类别 |
 
 ### ExpectedFile
 
@@ -301,6 +315,20 @@ S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户�
 | governed | boolean | 必填 | 不可空；可能无最新版本仍受治理 |
 | latest | {ref: ProposalRef, status: ProposalStatus, buildBlocker: BuildBlocker \| null} \| null | 必填 | null 为无最新版本；blocker null 为未发现方案级阻塞 |
 | correctionMode | 'native-plan' \| 'switch-to-native' \| 'unavailable' | 必填 | 不可空 |
+| versions | readonly ProposalVersionSummary[] | 可选 | 缺省为历史未提供；[] 为无已保存版本 |
+| planPath | string \| null | 可选 | 缺省为 host 未提供；null 为 Main 没有可供显式审阅的当前计划路径 |
+
+### ProposalVersionSummary
+
+- **权威与来源** Main 读取已保存聚合。ref 保留该历史版本的原始 contentHash；status 表示该版本的历史状态，不授予当前 Build。
+- **兼容** 只读加法投影；不写入历史，也不持有 approvalId。planPath 只在 Main 核实为本聊天的当前计划入口后给出，不能用于读取历史正文或作为批准。
+
+| 字段 | 类型 | 传输 | 空值/未提供语义 |
+| --- | --- | --- | --- |
+| ref | ProposalRef | 必填 | 不可空 |
+| parentVersion | number \| null | 必填 | null 为初版 |
+| createdAt | ISO UTC string | 必填 | 不可空 |
+| status | ProposalStatus | 必填 | 不可空；历史状态与当前准入分开 |
 
 ### BuildBlocker
 
@@ -398,10 +426,13 @@ S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户�
 | --- | --- | --- | --- |
 | TaskSummary / TaskDetail | 既有完整对应字段 | 必填 | 按现有 TaskSummary / TaskDetail |
 | projectName / chatTitle / userGoal | string \| null | 可选 | null 为已读未找到；省略为旧 host 未提供 |
+| failureCode | ExecutionFailureCode \| null | 可选 | 缺省为旧 host 未提供；null 为无失败原因可分类；UNKNOWN 为发生失败但无可靠分类 |
 | proposalState | {boundApproval: confirmed\|unavailable, versionRelation: current\|superseded\|unknown, currentStateForBoundVersion: ProposalStatus \| null} \| null | 详情可选 | null 无法核对；嵌套状态 null 无版本状态证据 |
 | executionCapabilitySnapshotId | CapabilitySnapshotReference \| null | 详情可选 | null 为尚无实际启动快照引用 |
 | admissionCapability / executionCapability | CapabilityObservation \| null | 详情可选 | null 为缺对应可核验归档；关联 ID 保留在顶层 |
 | recovery | RecoveryState \| null | 详情可选 | null 为已知无需恢复；省略为 host 未提供 |
+
+Main 在 C03 通过受控映射发出 `PROPOSAL_CHANGED`、`RUNTIME_UNAVAILABLE`、`WORKSPACE_UNAVAILABLE`、`TERMINATION_UNCONFIRMED` 或 `UNKNOWN`。Renderer 用本地化文案，不解析旧 failureReason，也不暴露原始错误细节。此字段仅是展示投影。
 
 ### RecoveryState
 
@@ -473,6 +504,8 @@ S1 以任务绑定的批准版本和宿主实际观察为基准。普通用户�
 | observation.observedAt | ISO UTC string | 必填 | 不可空 |
 | observation.routes | readonly CapabilityRouteSummary[] | 必填 | 空没有该摘要中的被披露项 |
 | route.route | string | 必填 | 不可空 |
+| route.category | keyof CapabilityRoutes | 必填 | 不可空；来自 Registry 的七组键 |
+| route.phase | CapabilityRoute['phase'] | 必填 | analysis / execution / both；来自该 route 记录 |
 | route.classification | CapabilityClass | 必填 | 不可空 |
 | route.executionOwner | ExecutionOwner | 必填 | 不可空 |
 | route.enforcementAuthority | EnforcementAuthority | 必填 | 不可空 |
