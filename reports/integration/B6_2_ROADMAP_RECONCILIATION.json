@@ -1,0 +1,1141 @@
+{
+  "schema_version": "1.0",
+  "report_type": "roadmap_reconciliation",
+  "status": "completed",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b6-2-roadmap-reconciliation-01",
+  "progress": {
+    "source_review": "completed",
+    "mapping": "completed",
+    "first_batch_proposal": "completed",
+    "planning": "completed",
+    "implementation": "not_started"
+  },
+  "summary": "归并 20 个产品 GAP、19 个 Codex 候选任务和 11 个 Antigravity 功能分组。优先交付最小意图对齐闭环，延后 Memory/ETA，真实 Runtime 单独放行。",
+  "sources": [
+    {
+      "path": "PROJECT_BRIEF.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "OMNIHARNESS_ARCHITECTURE.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "TECHNICAL_DECISIONS.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "ROADMAP.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/product-audit/B6_PRODUCT_AUDIT.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/product-audit/B6_PRODUCT_AUDIT.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/integration/B6_INTEGRATION_REPORT.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/integration/B6_INTEGRATION_REPORT.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/integration/B7_PROPOSED_ROADMAP.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/integration/B7_PROPOSED_ROADMAP.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-PRODUCT-AUDIT/HANDOFF.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-INTEGRATION/HANDOFF.md",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/handoffs/B6-INTEGRATION/HANDOFF.json",
+      "branch": "integration/phase-b6-audit",
+      "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+      "availability": "reviewed_on_baseline"
+    },
+    {
+      "path": "reports/product-audit/B6_PRODUCT_PRIORITY.md",
+      "branch": "agent-b-b6-product-priority",
+      "commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+      "availability": "reviewed_in_source_worktree"
+    },
+    {
+      "path": "reports/product-audit/B6_PRODUCT_PRIORITY.json",
+      "branch": "agent-b-b6-product-priority",
+      "commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+      "availability": "reviewed_in_source_worktree"
+    },
+    {
+      "path": "reports/handoffs/B6-PRODUCT-PRIORITY/HANDOFF.md",
+      "branch": "agent-b-b6-product-priority",
+      "commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+      "availability": "reviewed_in_source_worktree"
+    },
+    {
+      "path": "reports/handoffs/B6-PRODUCT-PRIORITY/HANDOFF.json",
+      "branch": "agent-b-b6-product-priority",
+      "commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+      "availability": "reviewed_in_source_worktree"
+    }
+  ],
+  "missingSources": [],
+  "gapMapping": [
+    {
+      "gapId": "GAP-01",
+      "title": "Action chips and ordinary follow-ups error on proposal-governed chats",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-02"
+      ],
+      "antigravityItems": [
+        "B1-3"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C02",
+        "B7-C03",
+        "B7-U01",
+        "B7-U02",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-02",
+      "title": "Incomplete pre-execution Intent Alignment loop and cramped raw Markdown review popover",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-06"
+      ],
+      "antigravityItems": [
+        "B1-1"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C02",
+        "B7-U01",
+        "B7-I01",
+        "B7-U04",
+        "B7-C05",
+        "B7-U06"
+      ]
+    },
+    {
+      "gapId": "GAP-03",
+      "title": "Live IPC adapter drops Runtime Capability Snapshots and Proposal Status",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-01",
+        "B7-03"
+      ],
+      "antigravityItems": [
+        "B1-4",
+        "B2-2"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03",
+        "B7-U02",
+        "B7-U03",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-04",
+      "title": "Runtime and Permission pickers misrepresent Restricted OpenCode ACP capabilities",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-03"
+      ],
+      "antigravityItems": [
+        "B2-2"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03",
+        "B7-U02",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-05",
+      "title": "Task recovery dead-end, misleading re-approval error, and stripped failure reasons",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-01",
+        "B7-02"
+      ],
+      "antigravityItems": [
+        "B1-3"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C02",
+        "B7-C03",
+        "B7-U02",
+        "B7-U03",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-06",
+      "title": "Execution Monitor lacks live updates for active tasks and human-readable task identity",
+      "priority": "P0",
+      "codexCandidates": [
+        "B7-04",
+        "B7-05"
+      ],
+      "antigravityItems": [
+        "B1-4"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03",
+        "B7-U03",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-07",
+      "title": "Cross-runtime handoff silently drops replay on governed builds and lacks structured handoff UI",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-10"
+      ],
+      "antigravityItems": [
+        "B2-3"
+      ],
+      "finalTasks": [
+        "B7-C06",
+        "B7-U07"
+      ]
+    },
+    {
+      "gapId": "GAP-08",
+      "title": "Global-only MEMORY.md causes cross-project contamination and ACP memory blindness",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-11"
+      ],
+      "antigravityItems": [
+        "B2-1"
+      ],
+      "finalTasks": [
+        "AFTER-B7-MEMORY"
+      ]
+    },
+    {
+      "gapId": "GAP-09",
+      "title": "Timeline operation-mapping bugs and developer jargon overload",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-05"
+      ],
+      "antigravityItems": [
+        "B3-1"
+      ],
+      "finalTasks": [
+        "B7-U03",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-10",
+      "title": "Chat timeline lacks provenance cues; Changes tab has tracked/untracked contradiction and no scope-deviation alert",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-08",
+        "B7-09"
+      ],
+      "antigravityItems": [
+        "B3-1"
+      ],
+      "finalTasks": [
+        "B7-C04",
+        "B7-U05",
+        "AFTER-B7-SCOPE"
+      ]
+    },
+    {
+      "gapId": "GAP-11",
+      "title": "No cross-conversation search or project filtering for historical tasks and proposals",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-12"
+      ],
+      "antigravityItems": [
+        "B2-4"
+      ],
+      "finalTasks": [
+        "B7-C04",
+        "B7-U05"
+      ]
+    },
+    {
+      "gapId": "GAP-12",
+      "title": "Raw Electron IPC errors and bare Python Core failure notice lack actionable guidance",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-01",
+        "B7-02"
+      ],
+      "antigravityItems": [
+        "B1-3"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03",
+        "B7-U02",
+        "B7-U03",
+        "B7-I01"
+      ]
+    },
+    {
+      "gapId": "GAP-13",
+      "title": "Proposal version comparison limited to adjacent versions inside raw popover",
+      "priority": "P1",
+      "codexCandidates": [
+        "B7-07"
+      ],
+      "antigravityItems": [
+        "B1-1"
+      ],
+      "finalTasks": [
+        "B7-U04"
+      ]
+    },
+    {
+      "gapId": "GAP-14",
+      "title": "ProgressPanel occupies top of Task Detail Overview with permanent Unavailable placeholders",
+      "priority": "P2",
+      "codexCandidates": [
+        "B7-13"
+      ],
+      "antigravityItems": [
+        "B3-2"
+      ],
+      "finalTasks": [
+        "B7-U05"
+      ]
+    },
+    {
+      "gapId": "GAP-15",
+      "title": "Light-mode card flatness, wide @2xl split breakpoint, silent side-panel close, and YAML frontmatter leak",
+      "priority": "P2",
+      "codexCandidates": [
+        "B7-13"
+      ],
+      "antigravityItems": [
+        "B3-2"
+      ],
+      "finalTasks": [
+        "B7-U03",
+        "B7-I01",
+        "B7-U05"
+      ]
+    },
+    {
+      "gapId": "GAP-16",
+      "title": "Missing User Collaboration Profile in Settings",
+      "priority": "P2",
+      "codexCandidates": [
+        "B7-14"
+      ],
+      "antigravityItems": [
+        "B1-1",
+        "B3-3"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-U08"
+      ]
+    },
+    {
+      "gapId": "GAP-17",
+      "title": "Empty TaskList lacks guided CTA and RuntimeStatusPanel lacks side-by-side comparison matrix",
+      "priority": "P2",
+      "codexCandidates": [
+        "B7-13"
+      ],
+      "antigravityItems": [
+        "B2-2",
+        "B3-2"
+      ],
+      "finalTasks": [
+        "B7-U05"
+      ]
+    },
+    {
+      "gapId": "GAP-18",
+      "title": "No task-type-adapted visual previews bound to immutable proposal versions",
+      "priority": "P3",
+      "codexCandidates": [
+        "B7-15"
+      ],
+      "antigravityItems": [
+        "B1-2"
+      ],
+      "finalTasks": [
+        "B7-C05",
+        "B7-U06"
+      ]
+    },
+    {
+      "gapId": "GAP-19",
+      "title": "No persisted historical duration samples or stage progress emitters for live ETA",
+      "priority": "P3",
+      "codexCandidates": [
+        "B7-16"
+      ],
+      "antigravityItems": [
+        "B3-3"
+      ],
+      "finalTasks": [
+        "AFTER-B7-ETA"
+      ]
+    },
+    {
+      "gapId": "GAP-20",
+      "title": "Sidebar Execution Monitor button lacks live badge and concurrent project-task overlap warning",
+      "priority": "P3",
+      "codexCandidates": [
+        "B7-17"
+      ],
+      "antigravityItems": [
+        "B3-3"
+      ],
+      "finalTasks": [
+        "B7-U08"
+      ]
+    }
+  ],
+  "candidateMapping": [
+    {
+      "candidateId": "B7-RT-01",
+      "originalGaps": [],
+      "finalTasks": [
+        "B7-R01"
+      ]
+    },
+    {
+      "candidateId": "B7-RT-02",
+      "originalGaps": [],
+      "finalTasks": [
+        "B7-R02"
+      ]
+    },
+    {
+      "candidateId": "B7-01",
+      "originalGaps": [
+        "GAP-03",
+        "GAP-05",
+        "GAP-12"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03"
+      ]
+    },
+    {
+      "candidateId": "B7-02",
+      "originalGaps": [
+        "GAP-01",
+        "GAP-05",
+        "GAP-12"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-C03",
+        "B7-U01",
+        "B7-U02",
+        "B7-U03"
+      ]
+    },
+    {
+      "candidateId": "B7-03",
+      "originalGaps": [
+        "GAP-03",
+        "GAP-04"
+      ],
+      "finalTasks": [
+        "B7-C03",
+        "B7-U02",
+        "B7-U03"
+      ]
+    },
+    {
+      "candidateId": "B7-04",
+      "originalGaps": [
+        "GAP-06"
+      ],
+      "finalTasks": [
+        "B7-C03",
+        "B7-U03"
+      ]
+    },
+    {
+      "candidateId": "B7-05",
+      "originalGaps": [
+        "GAP-06",
+        "GAP-09"
+      ],
+      "finalTasks": [
+        "B7-U03"
+      ]
+    },
+    {
+      "candidateId": "B7-06",
+      "originalGaps": [
+        "GAP-02"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-U04",
+        "B7-C05",
+        "B7-U06"
+      ]
+    },
+    {
+      "candidateId": "B7-07",
+      "originalGaps": [
+        "GAP-13"
+      ],
+      "finalTasks": [
+        "B7-U04"
+      ]
+    },
+    {
+      "candidateId": "B7-08",
+      "originalGaps": [
+        "GAP-10"
+      ],
+      "finalTasks": [
+        "B7-C04",
+        "B7-U05"
+      ]
+    },
+    {
+      "candidateId": "B7-09",
+      "originalGaps": [
+        "GAP-10"
+      ],
+      "finalTasks": [
+        "AFTER-B7-SCOPE"
+      ]
+    },
+    {
+      "candidateId": "B7-10",
+      "originalGaps": [
+        "GAP-07"
+      ],
+      "finalTasks": [
+        "B7-C06",
+        "B7-U07"
+      ]
+    },
+    {
+      "candidateId": "B7-11",
+      "originalGaps": [
+        "GAP-08"
+      ],
+      "finalTasks": [
+        "AFTER-B7-MEMORY"
+      ]
+    },
+    {
+      "candidateId": "B7-12",
+      "originalGaps": [
+        "GAP-11"
+      ],
+      "finalTasks": [
+        "B7-C04",
+        "B7-U05"
+      ]
+    },
+    {
+      "candidateId": "B7-13",
+      "originalGaps": [
+        "GAP-14",
+        "GAP-15",
+        "GAP-17"
+      ],
+      "finalTasks": [
+        "B7-U03",
+        "B7-U05"
+      ]
+    },
+    {
+      "candidateId": "B7-14",
+      "originalGaps": [
+        "GAP-16"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-U08"
+      ]
+    },
+    {
+      "candidateId": "B7-15",
+      "originalGaps": [
+        "GAP-18"
+      ],
+      "finalTasks": [
+        "B7-C05",
+        "B7-U06"
+      ]
+    },
+    {
+      "candidateId": "B7-16",
+      "originalGaps": [
+        "GAP-19"
+      ],
+      "finalTasks": [
+        "AFTER-B7-ETA"
+      ]
+    },
+    {
+      "candidateId": "B7-17",
+      "originalGaps": [
+        "GAP-20"
+      ],
+      "finalTasks": [
+        "B7-U08"
+      ]
+    }
+  ],
+  "priorityItemMapping": [
+    {
+      "itemId": "B1-1",
+      "originalBatch": "batch_1",
+      "originalGaps": [
+        "GAP-02",
+        "GAP-13",
+        "GAP-16"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-U04",
+        "B7-U08"
+      ]
+    },
+    {
+      "itemId": "B1-2",
+      "originalBatch": "batch_1",
+      "originalGaps": [
+        "GAP-18"
+      ],
+      "finalTasks": [
+        "B7-C05",
+        "B7-U06"
+      ]
+    },
+    {
+      "itemId": "B1-3",
+      "originalBatch": "batch_1",
+      "originalGaps": [
+        "GAP-01",
+        "GAP-05",
+        "GAP-12"
+      ],
+      "finalTasks": [
+        "B7-C02",
+        "B7-C03",
+        "B7-U02",
+        "B7-U03"
+      ]
+    },
+    {
+      "itemId": "B1-4",
+      "originalBatch": "batch_1",
+      "originalGaps": [
+        "GAP-03",
+        "GAP-06"
+      ],
+      "finalTasks": [
+        "B7-C01",
+        "B7-C03",
+        "B7-U03"
+      ]
+    },
+    {
+      "itemId": "B2-1",
+      "originalBatch": "batch_2",
+      "originalGaps": [
+        "GAP-08"
+      ],
+      "finalTasks": [
+        "AFTER-B7-MEMORY"
+      ]
+    },
+    {
+      "itemId": "B2-2",
+      "originalBatch": "batch_2",
+      "originalGaps": [
+        "GAP-04",
+        "GAP-03",
+        "GAP-17"
+      ],
+      "finalTasks": [
+        "B7-C03",
+        "B7-U02",
+        "B7-U03",
+        "B7-U05"
+      ]
+    },
+    {
+      "itemId": "B2-3",
+      "originalBatch": "batch_2",
+      "originalGaps": [
+        "GAP-07"
+      ],
+      "finalTasks": [
+        "B7-C06",
+        "B7-U07"
+      ]
+    },
+    {
+      "itemId": "B2-4",
+      "originalBatch": "batch_2",
+      "originalGaps": [
+        "GAP-11"
+      ],
+      "finalTasks": [
+        "B7-C04",
+        "B7-U05"
+      ]
+    },
+    {
+      "itemId": "B3-1",
+      "originalBatch": "batch_3",
+      "originalGaps": [
+        "GAP-09",
+        "GAP-10"
+      ],
+      "finalTasks": [
+        "B7-U03",
+        "B7-C04",
+        "B7-U05",
+        "AFTER-B7-SCOPE"
+      ]
+    },
+    {
+      "itemId": "B3-2",
+      "originalBatch": "batch_3",
+      "originalGaps": [
+        "GAP-14",
+        "GAP-15",
+        "GAP-17"
+      ],
+      "finalTasks": [
+        "B7-U03",
+        "B7-U05"
+      ]
+    },
+    {
+      "itemId": "B3-3",
+      "originalBatch": "batch_3",
+      "originalGaps": [
+        "GAP-16",
+        "GAP-19",
+        "GAP-20"
+      ],
+      "finalTasks": [
+        "B7-U08",
+        "AFTER-B7-ETA"
+      ]
+    }
+  ],
+  "mergedWork": [
+    {
+      "theme": "契约与实时观察",
+      "decision": "Codex B7-01/04/05 与 Ant B1-4 构建同一条数据路径。只发布一个 Main 读取契约，Renderer 首批沿用 bounded polling；需求变大再评估推送。"
+    },
+    {
+      "theme": "纠错与恢复入口",
+      "decision": "Codex B7-02/06 与 Ant B1-1/B1-3 共享 PlanReview、Composer 和 SidePanel。一次核心修订命令和一次 UI 入口，恢复先检查/复审。"
+    },
+    {
+      "theme": "权限披露与展示",
+      "decision": "Codex B7-03 和 Ant B2-2 与 B1-4 共用能力投影。当前配置清楚即可禁用不支持的 ACP 模式，完整对比表延后。"
+    },
+    {
+      "theme": "Timeline 与来源",
+      "decision": "Codex B7-05/08/09 和 Ant B3-1 分开处理显示标签、证据归因和范围合同。事后证据不作为逐文件权限依据。"
+    },
+    {
+      "theme": "预览与历史比较",
+      "decision": "Codex B7-07/15 和 Ant B1-1/B1-2 复用同一方案评阅容器。先完整、可审批的文本与任意版本比较，再讨论外部视觉引用的安全和版本绑定。"
+    },
+    {
+      "theme": "设置与项目上下文",
+      "decision": "默认协作说明直接随 Native 纠错，其余设置延后。交接与历史检索可基于既有任务证据，Shared Project Memory 无强依赖。"
+    }
+  ],
+  "dependencyDecisions": {
+    "parallel": [
+      {
+        "group": [
+          "B7-C02",
+          "B7-U01",
+          "B7-U03"
+        ],
+        "rule": "C01 冻结后可并行。前端可先走 typed fixture，U01 和 U03 为不同 Renderer 文件；Antigravity 一人用同一分支可交错推进。"
+      },
+      {
+        "group": [
+          "B7-C03",
+          "B7-U02",
+          "B7-U03"
+        ],
+        "rule": "C02 后 Codex 串接 C03；U01 后 Antigravity 接 U02。U02 不写执行 adapter 或 TaskDetail；恢复卡由 U03 消费。"
+      },
+      {
+        "group": [
+          "B7-U04",
+          "B7-C04",
+          "B7-R01"
+        ],
+        "rule": "B7-I01 宿主验收后完整评阅和历史接口分属两侧。R01 单独授权，可在首批期间开始。"
+      }
+    ],
+    "serial": [
+      {
+        "chain": [
+          "B7-C01",
+          "B7-C02",
+          "B7-C03",
+          "B7-I01"
+        ],
+        "reason": "冻结输入，再接同一 manager/proposal/IPC 的写入序列，最后走真实 IPC。"
+      },
+      {
+        "chain": [
+          "B7-C01",
+          "B7-U01",
+          "B7-U02",
+          "B7-I01"
+        ],
+        "reason": "Composer/PlanReview/SidePanel 使用同一作者的单线顺序。U03 的真实验收也必须等 C03。"
+      },
+      {
+        "chain": [
+          "B7-U04",
+          "B7-C05",
+          "B7-U06"
+        ],
+        "reason": "完整评阅先确定旧版和长文结构，再绑定示意内容与其版本。"
+      },
+      {
+        "chain": [
+          "B7-C05",
+          "B7-C06",
+          "B7-U07"
+        ],
+        "reason": "核心分支写相同 Proposal/审批文件须串行；跨 Runtime 真实结论另受 R 轨约束。"
+      },
+      {
+        "chain": [
+          "B7-R01",
+          "B7-R02"
+        ],
+        "reason": "具备环境与独立授权才使用真实模型；R02 因首批产品流程验收还需要 B7-I01。"
+      }
+    ],
+    "oldCodex": {
+      "B7-RT-01": [],
+      "B7-RT-02": [
+        "B7-RT-01"
+      ],
+      "B7-01": [],
+      "B7-02": [
+        "B7-01"
+      ],
+      "B7-03": [
+        "B7-01"
+      ],
+      "B7-04": [
+        "B7-01"
+      ],
+      "B7-05": [
+        "B7-04"
+      ],
+      "B7-06": [
+        "B7-01",
+        "B7-02"
+      ],
+      "B7-07": [
+        "B7-06"
+      ],
+      "B7-08": [
+        "B7-01",
+        "B7-05"
+      ],
+      "B7-09": [
+        "B7-06",
+        "B7-08"
+      ],
+      "B7-10": [
+        "B7-01",
+        "B7-03",
+        "B7-06",
+        "B7-08"
+      ],
+      "B7-11": [
+        "B7-01"
+      ],
+      "B7-12": [
+        "B7-04",
+        "B7-05"
+      ],
+      "B7-13": [
+        "B7-03",
+        "B7-05",
+        "B7-06"
+      ],
+      "B7-14": [
+        "B7-06"
+      ],
+      "B7-15": [
+        "B7-06",
+        "B7-07"
+      ],
+      "B7-16": [
+        "B7-RT-02",
+        "B7-04",
+        "B7-05",
+        "B7-13"
+      ],
+      "B7-17": [
+        "B7-05"
+      ]
+    },
+    "oldAntigravity": {
+      "internal_edges": [
+        {
+          "from": "B1-1",
+          "to": "B1-2",
+          "kind": "required",
+          "reason": "Adaptive preview embeds into ProposalReviewPane and binds to ProposalVersion hash."
+        },
+        {
+          "from": "B1-1",
+          "to": "B1-3",
+          "kind": "soft",
+          "reason": "Governed Revise Proposal CTAs route to the new Proposal Review workspace."
+        },
+        {
+          "from": "B1-4",
+          "to": "B2-2",
+          "kind": "required",
+          "reason": "Runtime UI badges and matrix require live CapabilitySnapshot IPC data."
+        },
+        {
+          "from": "B1-4",
+          "to": "B2-3",
+          "kind": "required",
+          "reason": "Handoff brief uses verified task metadata and observed workspace changes."
+        },
+        {
+          "from": "B1-4",
+          "to": "B2-4",
+          "kind": "required",
+          "reason": "Cross-project task search requires projectName, chatTitle, and userGoal fields."
+        },
+        {
+          "from": "B2-1",
+          "to": "B2-3",
+          "kind": "optional",
+          "reason": "Handoff brief can include relevant project memory entries when available."
+        },
+        {
+          "from": "B1-4",
+          "to": "B3-1",
+          "kind": "required",
+          "reason": "Provenance consistency depends on live execution events and runtime snapshot."
+        },
+        {
+          "from": "B1-1",
+          "to": "B3-1",
+          "kind": "required",
+          "reason": "Scope-deviation alerts compare observed changes against structured ProposalScope."
+        },
+        {
+          "from": "B1-4",
+          "to": "B3-3",
+          "kind": "required",
+          "reason": "Sidebar badges and ETA sampling depend on live task updates."
+        }
+      ],
+      "external_dependencies": [
+        {
+          "id": "codex-b6-runtime-readiness",
+          "owner": "codex (integration/phase-b6-audit)",
+          "blocks": [
+            "B1-4",
+            "B2-2"
+          ],
+          "description": "Confirm verified CapabilitySnapshot IPC shape and Restricted OpenCode ACP runtime boundaries."
+        },
+        {
+          "id": "proposal-schema-authority",
+          "owner": "user + architecture lead",
+          "blocks": [
+            "B1-1",
+            "B1-2",
+            "B3-1"
+          ],
+          "description": "Decide whether structured ProposalVersion fields reside in TS B3 aggregate or Python Core P1 before coding."
+        },
+        {
+          "id": "live-opencode-verification",
+          "owner": "future live-test phase",
+          "blocks": [
+            "live acceptance of B2-2, B2-3"
+          ],
+          "description": "Real OpenCode ACP prompt execution is not yet run; required before claiming live multi-runtime readiness."
+        }
+      ],
+      "critical_path": [
+        "proposal-schema-authority -> B1-1 -> B1-2",
+        "codex-b6-runtime-readiness -> B1-4 -> B2-2 -> B2-3"
+      ]
+    }
+  },
+  "authority": [
+    {
+      "topic": "方案与批准",
+      "decision": "TS Main ProposalManager + ProposalRepository 继续唯一权威。当前 ProposalVersion 保存完整规范化 Markdown 与内容哈希，保留原版本、父版本、来源与 goal。ApprovalRecord 用 proposalId/version/contentHash、approvalId 以及 project/chat、Runtime/workspace 策略和配置指纹批准。审批历史追加。"
+    },
+    {
+      "topic": "任务关联",
+      "decision": "Main 持久化 ExecutionTask 中的 ProposalBuildBinding，含版本引用与 approvalId；在受批准 Build 创建任务时保存任务初始能力快照 capabilitySnapshotId 和指纹。工作区准备后绑定 workspaceId/目录身份/基准；在实际启动时另存 executionCapabilitySnapshotId/指纹和 runtimeSessionId。当前代码的 ApprovalRecord 不直接持有快照 ID。"
+    },
+    {
+      "topic": "事件与代次",
+      "decision": "ExecutionGovernance 唯一创建、迁移和废止任务/代次；运行时及宿主入口重新验证。取消、撤销、修订或重启不会从历史 task 恢复授权。事件按 taskId/sequence/eventId 引用，保留 source/evidence。"
+    },
+    {
+      "topic": "Python Core",
+      "decision": "保留既有 P0 sidecar 和健康接口，B7 的 Proposal、Approval、Task/Governance、Capability、Runtime 与 IPC 不依赖它。现有长期 Python 方向按独立决策保留；未来有明确需求及可证明的一次性切换才迁移单领域，禁双写和双审批。宿主 Gate 永远在实际操作入口。"
+    },
+    {
+      "topic": "Renderer 与 DTO",
+      "decision": "保留 window.galaxy.proposals/execution 的类型化 IPC 与同源校验。Renderer 发送意图、用户决定、明确 ID/期望版本，而不是内容权威或授权布尔值。展示用 projection 只读，缺数据使用 null/unknown；Main 汇总历史绑定与当前准入，读取过程无副作用。"
+    }
+  ],
+  "risks": [
+    "CORE-01 创建/删除 TOCTOU 与 Native 多文件 patch 可能部分应用。",
+    "ACP 自有工具和外部进程、Native 子进程与服务器委托效果没有逐项宿主管控。Git Worktree 提供目录/分支隔离，外部访问仍取决于 OS。",
+    "真实 Provider、OpenCode 和单任务硬费用上限未经验证。只有 R 轨独立授权且实际记录覆盖后才提高证据等级。",
+    "队列/修订与审批存在竞态风险。Main 同一串行边界校验期望引用、revocation 和实际启动；状态变更不会恢复历史代次。",
+    "不可信视觉 artifact、早期结构化 scope 和 Python 写权迁移扩大范围。需要独立设计评审，缺前置保留文本和旧格式。",
+    "旧记录缺少项目标签或历史快照，Renderer 要明确未知并维持读取兼容。Monitor 查询失败不得静默混入 fixture。"
+  ],
+  "blockers": [
+    "用户是否批准第一批产品任务和两个独立开发工作树。代码开始前两 Agent 冻结 C01 精确 DTO 示例与出错契约。",
+    "真实分支环境、Provider/模型和费用、OpenCode 路径/版本、数据出站、独立 OS 权限范围。各 Runtime 可独立审批与验收。",
+    "批次 3 外部视觉 artifact 是否进入批准哈希，以及既有 VisualView 安全复用范围；如果无法核验，只上线文本/Mermaid 安全路径。",
+    "长期 Python 领域迁移是否另立阶段。B7 保留 TS 唯一权威；结构化事实、范围约束与记忆/ETA 则另行评审。"
+  ],
+  "next_action": "等待用户批准 B7 首批，不启动实施。",
+  "deliverables": [
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.md",
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.md",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-2-roadmap-reconciliation-01.json"
+  ],
+  "changed_files": [
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.md",
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.md",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-2-roadmap-reconciliation-01.json"
+  ],
+  "git": {
+    "branch": "integration/phase-b6-2-roadmap",
+    "commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+    "commit_scope": "planning input checkpoint; resulting planning commit is recorded in handoff",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "priority_source_commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+    "source_branches_merged": false,
+    "pushed": false
+  },
+  "tests": [
+    {
+      "kind": "document_validation",
+      "command": "python3: verify mapping completeness, file paths, JSON fields and dependency graph",
+      "status": "passed"
+    },
+    {
+      "kind": "product_tests",
+      "command": "npm test / npm run typecheck / npm run build",
+      "status": "not_run",
+      "reason": "B6.2 planning only; prior B6.1 171/171 and typecheck not counted as new runs."
+    }
+  ]
+}
