@@ -1,0 +1,251 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b4-b5-ui-integration-01",
+  "status": "completed",
+  "progress": {
+    "git_protection": "complete",
+    "merge": "complete",
+    "implementation": "complete",
+    "verification": "complete",
+    "handoff": "complete"
+  },
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "scope": "Verified implementation snapshot before the evidence commit",
+    "pre_merge": "046c4f5f168fa59add52b0b9dc5695cef39d546b",
+    "agent_a": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+    "core_merge": "f0b54767b2f9bd3de534f698e18903b431662614",
+    "agent_b": "563934b8e753e54921d6a77695539f892795461b",
+    "original_ui": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+    "ui_merge": "6644d39a5c7872c6d29295bd36cb9adad65cc3c6",
+    "core_01_fix": "c098faa97087c0cddc36940179477019d94bf2c5",
+    "core_01_report": "80e3bf14aa0c59881fe8ddeb217159fe5eb2b687",
+    "main": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+    "main_uncommitted_changes": [
+      "AGENTS.md"
+    ],
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "tests": {
+    "agent_b_original": {
+      "command": "cd galaxy-code && npm test -- tests/renderer/execution",
+      "kind": "unit_and_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 3,
+      "passed": 25,
+      "failed": 0
+    },
+    "core_01_baseline": {
+      "command": "cd galaxy-code && npm test -- tests/main tests/shared",
+      "kind": "unit_and_integration",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 17,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0
+    },
+    "native_edit_final": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "integration_with_real_filesystem",
+      "status": "passed",
+      "exit_code": 0,
+      "suite": "tests/main/tools/editBoundary.test.ts",
+      "passed": 20,
+      "failed": 0
+    },
+    "restricted_acp_final": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "integration_with_local_projects_and_synthetic_peers",
+      "status": "passed",
+      "exit_code": 0,
+      "suites": {
+        "restrictedRead": 12,
+        "restrictedBridge": 2,
+        "restrictedWorktree": 4
+      },
+      "passed": 18,
+      "failed": 0,
+      "note": "Additional ACP lifecycle tests run within proposalIntegration and engineObservation."
+    },
+    "task_workspace_final": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "integration_with_real_git_projects",
+      "status": "passed",
+      "exit_code": 0,
+      "suite": "tests/main/omniharness/proposalIntegration.test.ts",
+      "assertions": [
+        "task-bound Git Diff",
+        "correct file resolution",
+        "symlink and traversal refusal",
+        "replaced directory conflict"
+      ]
+    },
+    "combined": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "unit_integration_and_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 21,
+      "passed": 171,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "renderer": 30,
+      "main_and_shared": 141
+    },
+    "race_and_fixture_isolation": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "renderer_unit",
+      "status": "passed",
+      "exit_code": 0,
+      "suite": "tests/renderer/execution/executionStore.test.ts",
+      "passed": 5,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    "electron_build": {
+      "command": "cd galaxy-code && npm run build",
+      "kind": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "warnings": "Existing Vite import and CSS optimization warnings."
+    },
+    "electron_ui": {
+      "command": "audit_dir=$(mktemp -d /tmp/omni-execution-ui.XXXXXX) && OMNI_GUI_FIXTURE=\"$audit_dir\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$audit_dir\" galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-execution-ui-audit.cjs\"",
+      "kind": "electron_smoke_with_local_model_response_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "assertions": {
+        "main_created_approved_tasks": 2,
+        "real_task_detail": true,
+        "timeline_event_types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "first_event_page": 30,
+        "next_page": true,
+        "task_switch": true,
+        "task_bound_diff_in_different_active_chat": true,
+        "task_bound_file_open": true,
+        "runtime_policy_ipc": true,
+        "ui_cancel": true,
+        "persisted_cancelled_state": true,
+        "ipc_failure_visible_without_fixture_or_task_rows": true
+      },
+      "screenshots": [
+        "reports/integration/screenshots/execution-timeline.png",
+        "reports/integration/screenshots/ipc-error.png",
+        "reports/integration/screenshots/task-cancelled.png",
+        "reports/integration/screenshots/task-workspace-diff.png"
+      ]
+    },
+    "electron_recovery": {
+      "command": "audit_dir=$(mktemp -d /tmp/omni-execution-ui.XXXXXX) && OMNI_GUI_FIXTURE=\"$audit_dir\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$audit_dir\" galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-execution-audit.cjs\"",
+      "kind": "electron_smoke_with_seeded_persistence",
+      "status": "passed",
+      "exit_code": 0,
+      "assertions": {
+        "startup_recovery_required": true,
+        "historical_host_events": true,
+        "event_pagination": true,
+        "terminal_cancel_idempotent": true,
+        "invalid_argument_preserved": true
+      }
+    },
+    "live_runtime": {
+      "kind": "live_runtime",
+      "status": "not_run",
+      "reason": "The runtime response stream was synthetic. No external API credentials or live OpenCode prompt were used."
+    }
+  },
+  "blockers": [],
+  "risks": [
+    "Node pathname creation and deletion retain the documented CORE-01 TOCTOU race.",
+    "Cancellation or I/O failure can leave a Native multi-file patch partially applied.",
+    "Task Git Diff displays tracked paths. Workspace checkpoint events can include untracked paths.",
+    "Historical runtime capability detail and ETA samples remain unavailable in this UI. Live provider and OpenCode acceptance was not run."
+  ],
+  "next_action": "Pause for user review. A fresh session can start from HANDOFF.md when authorized.",
+  "deliverables": [
+    "reports/integration/B4-B5_UI_INTEGRATION_REPORT.md",
+    "reports/integration/B4-B5_UI_INTEGRATION.json",
+    "reports/integration/SECURITY_REGRESSION_REPORT.json",
+    "reports/integration/E2E_TEST_REPORT.json",
+    "reports/integration/phase-b4-b5-integration.json",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b4-b5-ui-integration-01.json",
+    "reports/integration/screenshots/execution-timeline.png",
+    "reports/integration/screenshots/ipc-error.png",
+    "reports/integration/screenshots/task-cancelled.png",
+    "reports/integration/screenshots/task-workspace-diff.png"
+  ],
+  "changed_files": [
+    "B_AGENT_TEST_REPORT.md",
+    "EXECUTION_MONITOR_UI.md",
+    "EXECUTION_TIMELINE_UI.md",
+    "OMNIHARNESS_ARCHITECTURE.md",
+    "ROADMAP.md",
+    "RUNTIME_STATUS_UI.md",
+    "TASK_LIST_UI.md",
+    "TECHNICAL_DECISIONS.md",
+    "audit/launch-execution-ui-audit.cjs",
+    "docs/contracts/EXECUTION_UI_CONTRACT.md",
+    "galaxy-code/src/main/ipc.ts",
+    "galaxy-code/src/main/omniharness/governance/executionApi.ts",
+    "galaxy-code/src/main/services/review.ts",
+    "galaxy-code/src/preload/index.ts",
+    "galaxy-code/src/renderer/src/components/SessionCard.tsx",
+    "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+    "galaxy-code/src/renderer/src/components/Sidebar.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ProposalStatusCard.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+    "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+    "galaxy-code/src/renderer/src/components/execution/statusStyles.ts",
+    "galaxy-code/src/renderer/src/execution/adapter.ts",
+    "galaxy-code/src/renderer/src/execution/contract.ts",
+    "galaxy-code/src/renderer/src/execution/executionStore.ts",
+    "galaxy-code/src/renderer/src/execution/fixtures.ts",
+    "galaxy-code/src/renderer/src/execution/viewModels.ts",
+    "galaxy-code/src/renderer/src/store.ts",
+    "galaxy-code/src/shared/execution.ts",
+    "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+    "galaxy-code/tests/renderer/execution/adapter.test.ts",
+    "galaxy-code/tests/renderer/execution/components.test.ts",
+    "galaxy-code/tests/renderer/execution/executionStore.test.ts",
+    "galaxy-code/tests/renderer/execution/viewModels.test.ts",
+    "reports/agents/agent-b/execution-monitor-ui-phase1.json",
+    "reports/agents/codex-integration/phase-b4-b5-ui-integration-01.json",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.json",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md",
+    "reports/integration/B4-B5_UI_INTEGRATION.json",
+    "reports/integration/B4-B5_UI_INTEGRATION_REPORT.md",
+    "reports/integration/E2E_TEST_REPORT.json",
+    "reports/integration/SECURITY_REGRESSION_REPORT.json",
+    "reports/integration/phase-b4-b5-integration.json",
+    "reports/integration/screenshots/execution-timeline.png",
+    "reports/integration/screenshots/ipc-error.png",
+    "reports/integration/screenshots/task-cancelled.png",
+    "reports/integration/screenshots/task-workspace-diff.png"
+  ],
+  "summary": "Agent A and Agent B are integrated on the local integration branch. The execution monitor uses real Electron IPC. Fixture isolation, task-bound review and navigation, and stale paging and cancellation handling were verified.",
+  "report_type": "agent_completion"
+}

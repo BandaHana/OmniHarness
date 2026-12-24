@@ -1,52 +1,29 @@
-# Session Handoff
+# B4/B5 Integration Handoff
 
-## 1. Project State
+**状态** `completed`
 
-- **Project** OmniHarness
-- **Current Phase** B4/B5 UI Integration preparation
-- **Status** `review_required`. Source and worktree prerequisites passed. Start awaits user confirmation.
-- **Branch** `integration/phase-b4-b5`
-- **Latest Commit** Verified pre-handoff HEAD `80e3bf1`, including CORE-01 fix `c098faa`.
-- **Working Tree** Integration and Agent source worktrees were clean at preflight. Original main retains its unstaged `AGENTS.md` update.
+**分支** `integration/phase-b4-b5`
 
-## 2. Completed Work
+**验收代码提交** `da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd`
 
-- **Implemented** Agent A's Core is merged. Agent B's Execution Monitor exists on its own branch. This handoff changed reports only.
-- **Modified Modules** None in application code in this session.
-- **Important Architecture Changes** The shared contract exposes four Main-controlled operations through preload. Agent B's mirrored types are structurally compatible. See the [readiness details](INTEGRATION_READINESS.md).
+## 交付与 Git
 
-## 3. Verification
+- Agent A `8f79948` 通过 `f0b5476` 进入集成历史。CORE-01 修复 `c098faa`、历史证据 `80e3bf1` 保留。
+- Agent B `563934b` 通过普通 merge `6644d39` 进入集成历史，原始 UI `e00ef6e` 保留。
+- 合并前基线固定在 `refs/safety/integration/phase-b4-b5/pre-ui`。独立 Agent 工作树干净，主工作树仅保留用户既有的 `AGENTS.md` 改动。集成继续留在本地分支。
 
-- **Tests Passed** Committed evidence records 140 for the Core integration branch and 132 for the separate Agent B branch. The suites have overlapping coverage.
-- **Tests Failed** Zero in the recorded final runs.
-- **Typecheck and Build** Passed on each separate source baseline per its report. Combined checks remain pending.
-- **Runtime Verification** Electron ran separately with isolated data. Agent B used fixtures. Combined Electron IPC, UI and live Runtime verification remain pending.
+## 真实 IPC 与行为
 
-## 4. Unresolved Issues
+Monitor 查询任务及事件，通过 Main 取消任务并重取持久化状态。运行时摘要和策略来自 Main，方案状态来自任务绑定。Fixture 只有在配置了 `VITE_EXECUTION_FIXTURES=1` 的开发构建中手动选择才启用。缺失或失败的 IPC 显示错误。任务级请求隔离覆盖分页、取消、选择切换、来源切换与卸载。
 
-- **Blockers** User confirmation to start the merge and reconciliation.
-- **Known Limitations** CORE-01 pathname races and partial patch application remain. Core v1 emits unknown progress and has no UI IPC for historical duration samples or historical capability snapshot details.
-- **Risks** Automatic fixture fallback can mask missing IPC. The Changes action uses the active chat's workspace instead of the selected task's binding. Slow paging or cancel responses can update the wrong selection. No actual file-level merge conflict was found in the read-only preflight.
+Main 在工作区审阅和文件导航前验证任务绑定的目录身份。Git Diff 使用该任务基准，界面独立显示工作区检查点、Agent 自述和宿主记录。取消在同一任务 ID 上幂等，尚无法确认外部进程停止时显示 Recovery Required。
 
-## 5. Next Phase
+## 证据
 
-- **Objective** Run the Agent B monitor against the Core service using the real Electron preload bridge.
-- **Required Tasks** Recheck Git, merge the verified Agent B tip in the integration worktree, consume shared contracts, wire list/detail/events/cancel, address refresh and task/workspace consistency, and keep fixtures explicit.
-- **Acceptance Criteria** Verify real task and event data, cancellation and recovery states, evidence labels, empty and error handling, unknown ETA, and correct task-bound navigation in isolated Electron. Capture actual screenshots and run the combined test suite, typecheck and build.
+- Agent B 原始 25/25、CORE-01 原始 140/140、最终全量 171/171 通过。TypeScript typecheck 与 Electron build 通过。
+- 隔离 Electron 验收中，两个 Build 经审阅和批准后由 Main 创建任务。验收覆盖真实任务列表、详情、三类事件、事件翻页、跨任务选择、任务文件与 Diff、取消及 IPC 失败。模型流使用本地测试响应。恢复由独立 Electron IPC 探针验证。
+- 外部模型与真实 OpenCode 调用未运行。[集成报告与截图](../../integration/B4-B5_UI_INTEGRATION_REPORT.md)
 
-## 6. Important Constraints
+## 后续评审
 
-- **Confirmed Technical Decisions** Main owns task state and permissions. Shared TypeScript declarations define the live IPC contract. Runtime capabilities require evidence.
-- **Prohibited Changes** Keep source worktrees and main untouched. Preserve history. No push, policy changes, Shared Project Memory, Dogfooding or CORE-02.
-- **Security Requirements** Preserve CORE-01 and Restricted ACP. A workspace observation does not authorize an operation. Unknown external termination remains visibly uncertain.
-
-## 7. Required Reading
-
-1. Original root `AGENTS.md` and [PROJECT_BRIEF.md](../../../PROJECT_BRIEF.md).
-2. This handoff, [readiness details](INTEGRATION_READINESS.md), and [CORE-01 handoff](../CORE-01/HANDOFF.md).
-3. [OmniHarness architecture](../../../OMNIHARNESS_ARCHITECTURE.md) and [Execution UI Contract](../../../docs/contracts/EXECUTION_UI_CONTRACT.md).
-4. The shared contract, Main IPC handlers, preload and committed Agent B adapter, store, and monitor pane.
-
-## 8. Instructions for Next Session
-
-Verify the actual branch tips, worktrees, recorded approval to proceed and critical source paths before changes. Use the repository artifacts listed here and keep work within the assigned B4/B5 UI scope.
+CORE-01 路径创建或删除 TOCTOU 与多文件补丁部分应用仍开放。Git Diff 仅展示已跟踪文件。评审时可复验截图与 JSON 证据。下一阶段须另行授权，可由新会话读取本交接、共享契约及实际 Git 历史后再开始。
