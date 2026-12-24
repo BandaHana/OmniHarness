@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b6-2-roadmap-reconciliation-01",
+  "status": "completed",
+  "progress": {
+    "source_review": "completed",
+    "mapping": "completed",
+    "first_batch_proposal": "completed",
+    "planning": "completed",
+    "implementation": "not_started"
+  },
+  "summary": "归并 20 个产品 GAP、19 个 Codex 候选任务和 11 个 Antigravity 功能分组。优先交付最小意图对齐闭环，延后 Memory/ETA，真实 Runtime 单独放行。",
+  "deliverables": [
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.md",
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.md",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-2-roadmap-reconciliation-01.json"
+  ],
+  "changed_files": [
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.md",
+    "reports/integration/B6_2_ROADMAP_RECONCILIATION.json",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.md",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.json",
+    "reports/agents/codex-integration/phase-b6-2-roadmap-reconciliation-01.json"
+  ],
+  "tests": [
+    {
+      "kind": "document_validation",
+      "command": "python3: verify mapping completeness, file paths, JSON fields and dependency graph",
+      "status": "passed"
+    },
+    {
+      "kind": "product_tests",
+      "command": "npm test / npm run typecheck / npm run build",
+      "status": "not_run",
+      "reason": "B6.2 planning only; prior B6.1 171/171 and typecheck not counted as new runs."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b6-2-roadmap",
+    "commit": "ac2324491e6f8396fd217213767a75692f24d16a",
+    "commit_scope": "Committed roadmap and reconciliation checkpoint. The final branch tip also includes the handoff publication.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "priority_source_commit": "85356a25ab0e839b3f3a1cbe18f10b6ddb80bc98",
+    "source_branches_merged": false,
+    "pushed": false,
+    "worktree": "worktrees/phase-b6-2-roadmap",
+    "baseline_commit": "2bbd1ac6a9c79a9c3b538535d9e4869a207eda4b",
+    "production_diff_paths": [],
+    "main_existing_changes": [
+      "AGENTS.md"
+    ]
+  },
+  "blockers": [
+    "用户是否批准第一批产品任务和两个独立开发工作树。代码开始前两 Agent 冻结 C01 精确 DTO 示例与出错契约。",
+    "真实分支环境、Provider/模型和费用、OpenCode 路径/版本、数据出站、独立 OS 权限范围。各 Runtime 可独立审批与验收。",
+    "批次 3 外部视觉 artifact 是否进入批准哈希，以及既有 VisualView 安全复用范围；如果无法核验，只上线文本/Mermaid 安全路径。",
+    "长期 Python 领域迁移是否另立阶段。B7 保留 TS 唯一权威；结构化事实、范围约束与记忆/ETA 则另行评审。"
+  ],
+  "risks": [
+    "CORE-01 创建/删除 TOCTOU 与 Native 多文件 patch 可能部分应用。",
+    "ACP 自有工具和外部进程、Native 子进程与服务器委托效果没有逐项宿主管控。Git Worktree 提供目录/分支隔离，外部访问仍取决于 OS。",
+    "真实 Provider、OpenCode 和单任务硬费用上限未经验证。只有 R 轨独立授权且实际记录覆盖后才提高证据等级。",
+    "队列/修订与审批存在竞态风险。Main 同一串行边界校验期望引用、revocation 和实际启动；状态变更不会恢复历史代次。",
+    "不可信视觉 artifact、早期结构化 scope 和 Python 写权迁移扩大范围。需要独立设计评审，缺前置保留文本和旧格式。",
+    "旧记录缺少项目标签或历史快照，Renderer 要明确未知并维持读取兼容。Monitor 查询失败不得静默混入 fixture。"
+  ],
+  "next_action": "等待用户批准 B7 首批，不启动实施。",
+  "validation_counts": {
+    "productGaps": 20,
+    "codexCandidates": 19,
+    "antigravityItems": 11,
+    "plannedTasks": 17,
+    "deferred": 3
+  },
+  "report_type": "handoff",
+  "production_code_modified": false,
+  "implementationAuthorized": false,
+  "next_session_read_order": [
+    "AGENTS.md",
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/handoffs/B6-2-ROADMAP/HANDOFF.md",
+    "Specific source files for the selected task"
+  ],
+  "next_phase_acceptance": [
+    "User authorizes first batch. Both agents approve and freeze C01 contract from common commit.",
+    "TS Main stays the single authoritative implementation for B7. No project memory or ETA implementation.",
+    "Run normal macOS test, typecheck, build and isolated Electron product flow prior to integration.",
+    "Real Native/OpenCode use separate user authorization and recorded evidence."
+  ]
+}
