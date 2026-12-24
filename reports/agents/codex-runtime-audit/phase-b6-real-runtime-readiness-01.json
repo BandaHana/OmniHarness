@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-runtime-audit",
+  "task_id": "phase-b6-real-runtime-readiness-01",
+  "status": "completed",
+  "progress": {
+    "context_loading": "completed",
+    "git_verification": "completed",
+    "environment_audit": "completed",
+    "source_review": "completed",
+    "offline_evidence": "completed",
+    "reporting": "completed",
+    "handoff": "completed",
+    "live_runtime_validation": "pending"
+  },
+  "summary": "离线准备审查完成。Native 宿主链路与构建具备验收基础，真实 Provider 尚未确认。OpenCode 缺少可执行程序且当前沙箱阻断 Bridge 回环，真实验收需另行批准。",
+  "deliverables": [
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+  ],
+  "changed_files": [
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+  ],
+  "tests": [
+    {
+      "command": "cd galaxy-code && npm test",
+      "kind": "offline_unit_integration_fixture",
+      "status": "failed",
+      "exit_code": 1,
+      "passed": 167,
+      "failed": 4,
+      "total": 171,
+      "passed_groups": {
+        "CORE-01 editBoundary": 20,
+        "restrictedRead": 12,
+        "restrictedWorktree": 4,
+        "capabilityRegistry": 8,
+        "runtimeAdapter": 5,
+        "capabilityModel": 7,
+        "executionGovernance": 9,
+        "rendererExecution": 30
+      },
+      "failed_groups": {
+        "restrictedBridge": 1,
+        "engineObservation": 1,
+        "proposalIntegration": 2
+      },
+      "detail": "Restricted Bridge and proposal integration explicitly reported listen EPERM on the 127.0.0.1 host MCP listener. Two further ACP tests did not receive expected synthetic peer progress/fixture output. Related execution paused without escalation."
+    },
+    {
+      "command": "cd galaxy-code && npm run typecheck",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "cd galaxy-code && npm run build",
+      "kind": "electron_build",
+      "status": "passed",
+      "exit_code": 0,
+      "detail": "Vite dynamic import and CSS optimization warnings."
+    },
+    {
+      "command": "ELECTRON_RUN_AS_NODE=1 <integration Electron binary> -p 'JSON.stringify({electron:process.versions.electron,node:process.versions.node,arch:process.arch})'",
+      "kind": "local_binary_probe",
+      "status": "passed",
+      "exit_code": 0,
+      "detail": "41.10.7 / Node 24.18.0 / arm64. macOS task_name_for_pid emitted a diagnostic. Full app was not launched in B6."
+    },
+    {
+      "command": "node --version; npm --version; uname -sm; git --version",
+      "kind": "local_environment_probe",
+      "status": "passed",
+      "detail": "Node 24.15.0 / npm 11.12.1 / Darwin arm64 / Git 2.50.1 (Apple Git-155)."
+    },
+    {
+      "command": "Local Node read-only metadata probe for profile files, executable lookup, config/auth file presence and selected environment-variable presence",
+      "kind": "local_environment_metadata_only",
+      "status": "passed",
+      "detail": "No credential contents, endpoint URLs or auth file paths reported."
+    },
+    {
+      "command": "Bundle runtimeAdapter.ts with installed esbuild and enumerate both route tables with default and synthetic Restricted configuration",
+      "kind": "static_definition_extraction",
+      "status": "passed",
+      "detail": "25 native and 38 ACP routes. Synthetic configuration is not a live runtime observation."
+    },
+    {
+      "command": "OpenCode --version / initialize / session/new",
+      "kind": "real_binary_protocol",
+      "status": "not_run",
+      "detail": "No executable or discoverable managed install in the inspected environment. Current sandbox also denies bridge loopback."
+    },
+    {
+      "command": "Native provider request and OpenCode session/prompt",
+      "kind": "live_model_runtime",
+      "status": "not_run",
+      "detail": "B6 scope excludes model requests and provider authentication/refresh."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "verified_implementation_commit": "da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd",
+    "implementation_diff_since_baseline": false,
+    "evidence_only_commits_since_baseline": 1,
+    "worktree": "worktrees/phase-b4-b5-integration",
+    "working_tree_clean_before_audit": true,
+    "working_tree_clean": false,
+    "uncommitted_changes": [
+      "reports/runtime-validation/B6_READINESS_REPORT.md",
+      "reports/runtime-validation/B6_READINESS_REPORT.json",
+      "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+      "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+      "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+    ],
+    "agent_a_integrated_commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+    "agent_b_integrated_commit": "563934b8e753e54921d6a77695539f892795461b",
+    "main": {
+      "commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+      "preexisting_changes": [
+        "AGENTS.md"
+      ]
+    },
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "blockers": [
+    {
+      "id": "NATIVE-PROVIDER",
+      "applies_to": "galaxy-native",
+      "detail": "常规 Galaxy 配置目录未发现 settings.json 或 secrets.bin。Codex 登录文件仅确认存在，有效性、模型权限和计费均未知。用户须指定可用 Provider、模型与预算。"
+    },
+    {
+      "id": "ACP-BINARY",
+      "applies_to": "opencode-acp",
+      "detail": "当前 PATH、Galaxy 补充路径和常见安装位置未找到 OpenCode；没有发现可用的配置覆盖或 Galaxy 管理安装。当前版本、启动、握手、Session 均未知。"
+    },
+    {
+      "id": "ACP-LOOPBACK",
+      "applies_to": "opencode-acp",
+      "detail": "当前沙箱拒绝创建 127.0.0.1 Bridge listener。暂停相关测试。需要在可使用本地回环的验收环境重跑宿主回归。"
+    },
+    {
+      "id": "LIVE-AUTHORIZATION",
+      "applies_to": "both",
+      "detail": "当前授权仅覆盖离线准备审查。进入真实模型验收需要明确允许联网、测试数据外发、Provider/模型和费用边界。"
+    }
+  ],
+  "risks": [
+    {
+      "id": "CORE-01-TOCTOU",
+      "detail": "路径校验与 mkdir/open(create)/unlink 仍跨系统调用。O_NOFOLLOW、设备/inode 与写入前复核降低风险，无法提供原子路径约束。"
+    },
+    {
+      "id": "NATIVE-PARTIAL-PATCH",
+      "detail": "逐文件提交，I/O 失败或取消时可能部分应用，含单文件写入与截断之间的中断。取消后保留工作区核验。"
+    },
+    {
+      "id": "ACP-OWN-TOOLS",
+      "detail": "OpenCode 的自有读写、shell、扩展、配置和子进程由 Runtime/OS 控制。Git Worktree 仅提供目录与分支隔离。ACP permission 回复与事后 Diff 无法约束全部 Runtime 活动。"
+    },
+    {
+      "id": "DELEGATED-NATIVE",
+      "detail": "Bash、Lint、浏览器、桌面和 MCP 等委托效果无逐项宿主审批。Native 常规读、Notebook、Delete 等路径也没有共同的物理工作树沙箱保证。"
+    },
+    {
+      "id": "BILLING-FANOUT",
+      "detail": "使用真实应用可能触发模型目录/额度、Codex 凭据刷新、标题或其他辅助调用。Native 支持多步、重试与部分情形切换到 Auto。当前路径未证实有单 ExecutionTask 硬费用上限。"
+    },
+    {
+      "id": "CAPABILITY-REPORTING",
+      "detail": "Adapter 的通用 gate 文案混有旧基线语义；连接/工具目录启用和协议自报仅是配置观察。摘要缺少历史快照详情、真实健康与费用证明。"
+    },
+    {
+      "id": "APPROVAL-SCOPE",
+      "detail": "已关联方案的 Build 有任务级约束。独立普通聊天仍可启动 Runtime；批准范围绑定工作区身份与配置，未强制逐文件或逐命令允许列表。真实验收应使用批准的 Build 入口。"
+    }
+  ],
+  "next_action": "暂停。用户确认 Provider/模型与费用、OpenCode 版本来源和隔离验收环境后，从交接文档开启新会话。",
+  "report_type": "phase_completion",
+  "date": "2026-12-24",
+  "readiness_report": "reports/runtime-validation/B6_READINESS_REPORT.json",
+  "handoff": "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json"
+}

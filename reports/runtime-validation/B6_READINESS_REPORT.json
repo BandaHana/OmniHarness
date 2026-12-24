@@ -1,0 +1,2459 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-runtime-audit",
+  "task_id": "phase-b6-real-runtime-readiness-01",
+  "status": "completed",
+  "progress": {
+    "context_loading": "completed",
+    "git_verification": "completed",
+    "environment_audit": "completed",
+    "source_review": "completed",
+    "offline_evidence": "completed",
+    "reporting": "completed",
+    "handoff": "completed",
+    "live_runtime_validation": "pending"
+  },
+  "summary": "离线准备审查完成。Native 宿主链路与构建具备验收基础，真实 Provider 尚未确认。OpenCode 缺少可执行程序且当前沙箱阻断 Bridge 回环，真实验收需另行批准。",
+  "deliverables": [
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+  ],
+  "changed_files": [
+    "reports/runtime-validation/B6_READINESS_REPORT.md",
+    "reports/runtime-validation/B6_READINESS_REPORT.json",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+    "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+    "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+  ],
+  "tests": [
+    {
+      "command": "cd galaxy-code && npm test",
+      "kind": "offline_unit_integration_fixture",
+      "status": "failed",
+      "exit_code": 1,
+      "passed": 167,
+      "failed": 4,
+      "total": 171,
+      "passed_groups": {
+        "CORE-01 editBoundary": 20,
+        "restrictedRead": 12,
+        "restrictedWorktree": 4,
+        "capabilityRegistry": 8,
+        "runtimeAdapter": 5,
+        "capabilityModel": 7,
+        "executionGovernance": 9,
+        "rendererExecution": 30
+      },
+      "failed_groups": {
+        "restrictedBridge": 1,
+        "engineObservation": 1,
+        "proposalIntegration": 2
+      },
+      "detail": "Restricted Bridge and proposal integration explicitly reported listen EPERM on the 127.0.0.1 host MCP listener. Two further ACP tests did not receive expected synthetic peer progress/fixture output. Related execution paused without escalation."
+    },
+    {
+      "command": "cd galaxy-code && npm run typecheck",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "cd galaxy-code && npm run build",
+      "kind": "electron_build",
+      "status": "passed",
+      "exit_code": 0,
+      "detail": "Vite dynamic import and CSS optimization warnings."
+    },
+    {
+      "command": "ELECTRON_RUN_AS_NODE=1 <integration Electron binary> -p 'JSON.stringify({electron:process.versions.electron,node:process.versions.node,arch:process.arch})'",
+      "kind": "local_binary_probe",
+      "status": "passed",
+      "exit_code": 0,
+      "detail": "41.10.7 / Node 24.18.0 / arm64. macOS task_name_for_pid emitted a diagnostic. Full app was not launched in B6."
+    },
+    {
+      "command": "node --version; npm --version; uname -sm; git --version",
+      "kind": "local_environment_probe",
+      "status": "passed",
+      "detail": "Node 24.15.0 / npm 11.12.1 / Darwin arm64 / Git 2.50.1 (Apple Git-155)."
+    },
+    {
+      "command": "Local Node read-only metadata probe for profile files, executable lookup, config/auth file presence and selected environment-variable presence",
+      "kind": "local_environment_metadata_only",
+      "status": "passed",
+      "detail": "No credential contents, endpoint URLs or auth file paths reported."
+    },
+    {
+      "command": "Bundle runtimeAdapter.ts with installed esbuild and enumerate both route tables with default and synthetic Restricted configuration",
+      "kind": "static_definition_extraction",
+      "status": "passed",
+      "detail": "25 native and 38 ACP routes. Synthetic configuration is not a live runtime observation."
+    },
+    {
+      "command": "OpenCode --version / initialize / session/new",
+      "kind": "real_binary_protocol",
+      "status": "not_run",
+      "detail": "No executable or discoverable managed install in the inspected environment. Current sandbox also denies bridge loopback."
+    },
+    {
+      "command": "Native provider request and OpenCode session/prompt",
+      "kind": "live_model_runtime",
+      "status": "not_run",
+      "detail": "B6 scope excludes model requests and provider authentication/refresh."
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "7d10db120d54d9cc6821f426d93371446e8c9e1d",
+    "verified_implementation_commit": "da3c2744db1bc9b248d8c6ddc61b1a93f1ea1edd",
+    "implementation_diff_since_baseline": false,
+    "evidence_only_commits_since_baseline": 1,
+    "worktree": "worktrees/phase-b4-b5-integration",
+    "working_tree_clean_before_audit": true,
+    "working_tree_clean": false,
+    "uncommitted_changes": [
+      "reports/runtime-validation/B6_READINESS_REPORT.md",
+      "reports/runtime-validation/B6_READINESS_REPORT.json",
+      "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.md",
+      "reports/handoffs/B6-REAL-RUNTIME/HANDOFF.json",
+      "reports/agents/codex-runtime-audit/phase-b6-real-runtime-readiness-01.json"
+    ],
+    "agent_a_integrated_commit": "8f79948f6ae29247ba7751b74f8d85f00d391e56",
+    "agent_b_integrated_commit": "563934b8e753e54921d6a77695539f892795461b",
+    "main": {
+      "commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+      "preexisting_changes": [
+        "AGENTS.md"
+      ]
+    },
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "blockers": [
+    {
+      "id": "NATIVE-PROVIDER",
+      "applies_to": "galaxy-native",
+      "detail": "常规 Galaxy 配置目录未发现 settings.json 或 secrets.bin。Codex 登录文件仅确认存在，有效性、模型权限和计费均未知。用户须指定可用 Provider、模型与预算。"
+    },
+    {
+      "id": "ACP-BINARY",
+      "applies_to": "opencode-acp",
+      "detail": "当前 PATH、Galaxy 补充路径和常见安装位置未找到 OpenCode；没有发现可用的配置覆盖或 Galaxy 管理安装。当前版本、启动、握手、Session 均未知。"
+    },
+    {
+      "id": "ACP-LOOPBACK",
+      "applies_to": "opencode-acp",
+      "detail": "当前沙箱拒绝创建 127.0.0.1 Bridge listener。暂停相关测试。需要在可使用本地回环的验收环境重跑宿主回归。"
+    },
+    {
+      "id": "LIVE-AUTHORIZATION",
+      "applies_to": "both",
+      "detail": "当前授权仅覆盖离线准备审查。进入真实模型验收需要明确允许联网、测试数据外发、Provider/模型和费用边界。"
+    }
+  ],
+  "risks": [
+    {
+      "id": "CORE-01-TOCTOU",
+      "detail": "路径校验与 mkdir/open(create)/unlink 仍跨系统调用。O_NOFOLLOW、设备/inode 与写入前复核降低风险，无法提供原子路径约束。"
+    },
+    {
+      "id": "NATIVE-PARTIAL-PATCH",
+      "detail": "逐文件提交，I/O 失败或取消时可能部分应用，含单文件写入与截断之间的中断。取消后保留工作区核验。"
+    },
+    {
+      "id": "ACP-OWN-TOOLS",
+      "detail": "OpenCode 的自有读写、shell、扩展、配置和子进程由 Runtime/OS 控制。Git Worktree 仅提供目录与分支隔离。ACP permission 回复与事后 Diff 无法约束全部 Runtime 活动。"
+    },
+    {
+      "id": "DELEGATED-NATIVE",
+      "detail": "Bash、Lint、浏览器、桌面和 MCP 等委托效果无逐项宿主审批。Native 常规读、Notebook、Delete 等路径也没有共同的物理工作树沙箱保证。"
+    },
+    {
+      "id": "BILLING-FANOUT",
+      "detail": "使用真实应用可能触发模型目录/额度、Codex 凭据刷新、标题或其他辅助调用。Native 支持多步、重试与部分情形切换到 Auto。当前路径未证实有单 ExecutionTask 硬费用上限。"
+    },
+    {
+      "id": "CAPABILITY-REPORTING",
+      "detail": "Adapter 的通用 gate 文案混有旧基线语义；连接/工具目录启用和协议自报仅是配置观察。摘要缺少历史快照详情、真实健康与费用证明。"
+    },
+    {
+      "id": "APPROVAL-SCOPE",
+      "detail": "已关联方案的 Build 有任务级约束。独立普通聊天仍可启动 Runtime；批准范围绑定工作区身份与配置，未强制逐文件或逐命令允许列表。真实验收应使用批准的 Build 入口。"
+    }
+  ],
+  "next_action": "暂停。用户确认 Provider/模型与费用、OpenCode 版本来源和隔离验收环境后，从交接文档开启新会话。",
+  "report_type": "real_runtime_readiness_audit",
+  "date": "2026-12-24",
+  "readiness": {
+    "galaxy-native": "conditional_provider_unconfirmed",
+    "opencode-acp": "blocked",
+    "enter_live_testing_now": false,
+    "credential_data_access": "presence only for credential files; values not read or recorded"
+  },
+  "context_documents": [
+    "AGENTS.md",
+    "PROJECT_BRIEF.md",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.md",
+    "reports/handoffs/B4-B5-INTEGRATION/HANDOFF.json",
+    "reports/integration/phase-b4-b5-integration.json",
+    "OMNIHARNESS_ARCHITECTURE.md",
+    "TECHNICAL_DECISIONS.md"
+  ],
+  "historical_evidence": {
+    "reference": "reports/integration/phase-b4-b5-integration.json",
+    "tests_passed": 171,
+    "tests_total": 171,
+    "typecheck": "passed",
+    "electron_build": "passed",
+    "electron_ipc": "local model stream fixture and seeded storage recovery",
+    "live_native": "not_run",
+    "live_opencode_on_integrated_baseline": "not_run"
+  },
+  "environment": {
+    "host": {
+      "platform": "macOS Darwin arm64",
+      "node": "24.15.0",
+      "npm": "11.12.1",
+      "git": "2.50.1 (Apple Git-155)"
+    },
+    "electron": {
+      "version": "41.10.7",
+      "embeddedNode": "24.18.0",
+      "arch": "arm64",
+      "binaryProbe": "passed in ELECTRON_RUN_AS_NODE",
+      "fullAppB6": "not_run",
+      "build": "passed"
+    },
+    "native": {
+      "readiness": "conditional_provider_unconfirmed",
+      "configuredProfile": "not found in standard Galaxy Code and galaxy-code macOS userData paths",
+      "settingsPresent": false,
+      "secretStorePresent": false,
+      "codexAuthFilePresent": true,
+      "codexAuthValidity": "unverified",
+      "openRouterEnvPresent": false,
+      "openRouterUsesAppSecretStore": true,
+      "customLocalProvider": "not found in inspected profiles",
+      "ollamaOrLmsCliDetected": false,
+      "localServerAvailability": "unverified"
+    },
+    "acp": {
+      "readiness": "blocked",
+      "command": "opencode acp",
+      "binaryFound": false,
+      "version": null,
+      "settingsBinaryOverrideDetected": false,
+      "registryCacheDetected": false,
+      "globalConfigDetected": false,
+      "configOverrideEnvDetected": false,
+      "standardAuthFileDetected": false,
+      "registryInstallAttempted": false,
+      "launch": "not_run",
+      "initialize": "not_run",
+      "sessionNew": "not_run",
+      "bridgeLoopback": "blocked by audit sandbox",
+      "restrictedPolicy": {
+        "edit": "ask",
+        "bash": "ask",
+        "webfetch": "allow",
+        "hostRead": "verified worktree / active session on supported platforms",
+        "hostWrite": false,
+        "hostTerminal": false,
+        "galaxyMcp": [
+          "Ask",
+          "TodoWrite"
+        ],
+        "forwardUserMcp": false
+      },
+      "priorProtocolEvidence": "TECHNICAL_DECISIONS.md §4 records historical actual initialize/session creation. It does not establish current B4/B5 Restricted host compatibility."
+    },
+    "worktree": {
+      "restricted": "real temporary Git integration passed 4/4; immutable base at creation and registry/root/branch/common-dir identity verified on the host",
+      "native": "governance and task-bound IPC tests passed, local/worktree follows approved binding",
+      "osSandbox": false
+    }
+  },
+  "execution_chains": {
+    "galaxy-native": [
+      {
+        "stage": "Model and provider selection",
+        "source": "galaxy-code/src/main/agent/manager.ts#runEngine; galaxy-code/src/main/services/openrouter.ts#resolveRoute",
+        "detail": "ChatManager 解析 chat.modelKey。Default 用 OpenRouter、已配置直连 BYOK 或自定义兼容端点，Codex 进入 Native 的 ChatGPT Responses。默认模型没有确认的凭据来源。OAuth 刷新可能更新共享登录文件。"
+      },
+      {
+        "stage": "Approval and launch",
+        "source": "galaxy-code/src/main/agent/manager.ts#send; galaxy-code/src/main/omniharness/governance/executionGovernance.ts#open",
+        "detail": "Build 取冻结方案和批准。Main 建任务、准备工作区、复核批准后启动。Native 在请求前持久化实际能力快照与 runtime session，复核工作区并进入 running。"
+      },
+      {
+        "stage": "HTTP and SSE",
+        "source": "galaxy-code/src/main/services/openrouter.ts#streamChat; galaxy-code/src/main/engines/native.ts#loop",
+        "detail": "按路由使用 Chat Completions 或 Responses，接收 SSE 并解析文本、推理、用量与 tool calls。真实端点、模型工具协议和错误行为仍待确认。"
+      },
+      {
+        "stage": "Tool calling and file operations",
+        "source": "galaxy-code/src/main/tools/index.ts#runTool; galaxy-code/src/main/tools/fs.ts#prepareEdit; galaxy-code/src/main/tools/editPaths.ts#commitEditChanges",
+        "detail": "解析调用参数，经 task/generation/run-time/workspace 授权与适用的 Host Gate，执行前再次复核。Edit 复核实际文件/父目录身份并以文件句柄写入。规划产物例外有专门边界。"
+      },
+      {
+        "stage": "Events, finish and cancellation",
+        "source": "galaxy-code/src/main/omniharness/governance/executionGovernance.ts#cancelTask; galaxy-code/src/main/agent/manager.ts#runTurn",
+        "detail": "宿主工具结果、模型活动、工作区检查点分开记账，取消作废授权并传递 AbortSignal。外部效果未能确认终止时进入 Recovery Required；取消不回滚文件。"
+      }
+    ],
+    "opencode-acp": [
+      {
+        "stage": "Worktree and launch",
+        "source": "galaxy-code/src/main/services/git.ts#createRestrictedWorktree; galaxy-code/src/main/engines/acp.ts#acpLaunch",
+        "detail": "主会话 Build 需要登记 Git 根和独立工作树；基准固定，失败不回退项目原目录。启动按用户 binaryPath、可用 CLI 或选定 ACP Registry 条目；未触发下载。"
+      },
+      {
+        "stage": "JSON-RPC setup and capability",
+        "source": "galaxy-code/src/main/engines/acp.ts#connect; galaxy-code/src/main/engines/acp.ts#runAcp; galaxy-code/src/main/omniharness/runtime/capabilityRegistry.ts#observe",
+        "detail": "用 worktree cwd 启动进程，initialize v1 后 session/new 或绑定匹配时 session/load，传入 Galaxy MCP（HTTP 或 stdio relay）。应用选项后在 prompt 前观察 active Restricted 并把实际能力快照绑定到任务。均未用当前真实 OpenCode 验证。"
+      },
+      {
+        "stage": "Restricted host services",
+        "source": "galaxy-code/src/main/engines/acp.ts#runAcp; galaxy-code/src/main/omniharness/runtime/restrictedPolicy.ts#assertRestrictedBridgeCall; galaxy-code/src/main/omniharness/runtime/restrictedRead.ts#readRestrictedText",
+        "detail": "Read 验证活跃 session/任务与真实 worktree，仅允许单硬链接、普通且至多 5 MiB 的文件，拒绝越界、符号链接、Git 元数据路径和已发现替换。direct write 在宣告与 handler 双重关闭，无宿主 terminal。Bridge 只提供 Ask、TodoWrite，调用时复核连接、白名单、generation 和 worktree。"
+      },
+      {
+        "stage": "Runtime-owned permissions and activity",
+        "source": "galaxy-code/src/main/engines/acp.ts#runAcp; galaxy-code/src/main/omniharness/runtime/restrictedPolicy.ts",
+        "detail": "进程配置 edit=ask、bash=ask、webfetch=allow。外部 permission 只允许经用户决定的一次许可；宿主无法代外部 Runtime 强制自有工具执行。session/update 是外部上报，与宿主操作和工作区观察分别保存。"
+      },
+      {
+        "stage": "Cancellation and restart",
+        "source": "galaxy-code/src/main/engines/acp.ts#runAcp; galaxy-code/src/main/agent/manager.ts#cancelActive",
+        "detail": "取消先使受控操作失效，通知 session/cancel，等待最多 5 秒再清理本 turn 的 Restricted 连接与 Bridge。终止未确认保留 Recovery Required，旧任务不会自动恢复。真实进程及其子进程终止未验证。"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.read",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#readTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#readTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.grep",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#grepTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#grepTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.glob",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#globTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#globTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.list",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#listTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#listTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.edit",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "execution",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+          "galaxy-code/src/main/tools/index.ts#runTool",
+          "galaxy-code/src/main/omniharness/governance/executionGovernance.ts#open"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+        "galaxy-code/src/main/tools/index.ts#runTool",
+        "galaxy-code/src/main/omniharness/governance/executionGovernance.ts#open"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/tools/editBoundary.test.ts",
+          "evidence": "passed"
+        },
+        {
+          "path": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+          "evidence": "passed: approved edit, revocation and task workspace cases"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Ordinary project patch only; artifact edits have separate rules.",
+        "Governed Build additionally validates task generation, approval, snapshot and workspace in tools/index.ts. The adapter wording describes the generic gate.",
+        "CORE-01 pathname creation/deletion race and non-atomic multi-file application remain."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.artifact-edit",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+          "galaxy-code/src/main/tools/editPaths.ts#commitEditChanges"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+        "galaxy-code/src/main/tools/editPaths.ts#commitEditChanges"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/tools/editBoundary.test.ts",
+          "evidence": "passed"
+        }
+      ],
+      "limitations": [
+        "The approval exemption covers verified current-chat artifact additions and updates. Mixed patches use the ordinary gate. Physical path rechecks cannot make multi-file changes atomic."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.delete",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#deleteTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#deleteTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.notebook-in-workspace",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "In-workspace edits skip the approval gate."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.notebook-outside-workspace",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.memory",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts#memoryTool.execute"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts#memoryTool.execute"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Memory writes do not request tool approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.bash-launch",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#bashTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#bashTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Gate covers the command request; individual subprocess operations are not inspected."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.bash",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#startShell"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#startShell"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Subprocess file writes and Git operations have no per-file host approval or OS isolation."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.lint",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/lint.ts#lintTool.execute"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/lint.ts#lintTool.execute"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Project tooling runs as a subprocess; side effects are not individually governed."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.create-repo",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#createRepoTool.approval"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#createRepoTool.approval"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Git and GitHub CLI effects are delegated."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.computer",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/computer.ts#computerTool.execute"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/computer.ts#computerTool.execute"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Desktop actions can affect files outside the workspace."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.browser",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts#browserTool.execute"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts#browserTool.execute"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Browser effects are not covered by file-level approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.gate",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#runTool",
+          "galaxy-code/src/main/agent/approval.ts#gate",
+          "galaxy-code/src/main/omniharness/governance/executionGovernance.ts#open"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#runTool",
+        "galaxy-code/src/main/agent/approval.ts#gate",
+        "galaxy-code/src/main/omniharness/governance/executionGovernance.ts#open"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+          "evidence": "passed: proposal revision/revocation, operation approval; Native cases"
+        },
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "passed: Native operation-level approval case"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Governed Build additionally validates task generation, approval, snapshot and workspace in tools/index.ts. The adapter wording describes the generic gate."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.catalog",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#toolsForMode"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#toolsForMode"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "passed: Native tool selection case"
+        }
+      ],
+      "limitations": [
+        "Catalog controls offered tools only; delegated effects are outside this boundary."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.ask",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Chat interaction or task list only; Restricted Bridge checks admission without a separate operation approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.todowrite",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Chat interaction or task list only; Restricted Bridge checks admission without a separate operation approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.tool.timeline",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#runTool",
+          "galaxy-code/src/main/agent/session.ts#add"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "post-observation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#runTool",
+        "galaxy-code/src/main/agent/session.ts#add"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+          "evidence": "passed: approved Native edit and separate evidence"
+        }
+      ],
+      "limitations": [
+        "Galaxy tool timeline; no complete workspace change log."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "workspace.worktree-cwd",
+      "executionPath": {
+        "operationOrigin": "system",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/agent/session.ts#cwd"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/agent/session.ts#cwd"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+          "evidence": "passed: persisted Native task workspace and Git Diff"
+        }
+      ],
+      "limitations": [
+        "A separate working directory; no OS isolation."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "workspace.os-sandbox",
+      "executionPath": {
+        "operationOrigin": "system",
+        "executor": "none",
+        "executionOwner": "operating-system",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#startShell"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#startShell"
+      ],
+      "testReference": [],
+      "limitations": [
+        "The existing subprocess launch provides no OS sandbox."
+      ],
+      "baselineAvailability": "disabled",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.mcp.invoke",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#mcpAsTool"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#mcpAsTool"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Host can gate the request, with a readOnly exception; server effects are delegated."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "galaxy-native",
+      "operation": "native.history",
+      "executionPath": {
+        "operationOrigin": "native-agent",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/native.ts#runNative",
+          "galaxy-code/src/main/store.ts#EngineState"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/native.ts#runNative",
+        "galaxy-code/src/main/store.ts#EngineState"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Stored model history exists; live restart and continuation have not been tested."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": null,
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.read",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#readTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#readTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.grep",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#grepTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#grepTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.glob",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#globTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#globTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.list",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#listTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#listTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Approval is conditional on the resolved path.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.edit",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+          "galaxy-code/src/main/tools/index.ts#runTool"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+        "galaxy-code/src/main/tools/index.ts#runTool"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct allowlist exclusion; HTTP regression blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Ordinary project patch only; artifact edits have separate rules.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.artifact-edit",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+          "galaxy-code/src/main/tools/editPaths.ts#commitEditChanges"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#prepareEdit",
+        "galaxy-code/src/main/tools/editPaths.ts#commitEditChanges"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "The approval exemption covers verified current-chat artifact additions and updates. Mixed patches use the ordinary gate. Physical path rechecks cannot make multi-file changes atomic.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.delete",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#deleteTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#deleteTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.notebook-in-workspace",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "In-workspace edits skip the approval gate.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.notebook-outside-workspace",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/fs.ts#notebookTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.memory",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts#memoryTool.execute"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts#memoryTool.execute"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Memory writes do not request tool approval.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.bash-launch",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#bashTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#bashTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Gate covers the command request; individual subprocess operations are not inspected.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.bash",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#startShell"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#startShell"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Subprocess file writes and Git operations have no per-file host approval or OS isolation.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.lint",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/lint.ts#lintTool.execute"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/lint.ts#lintTool.execute"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Project tooling runs as a subprocess; side effects are not individually governed.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.create-repo",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/shell.ts#createRepoTool.approval"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/shell.ts#createRepoTool.approval"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Git and GitHub CLI effects are delegated.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.computer",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/computer.ts#computerTool.execute"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/computer.ts#computerTool.execute"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Desktop actions can affect files outside the workspace.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.browser",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/galaxy.ts#browserTool.execute"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/galaxy.ts#browserTool.execute"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Browser effects are not covered by file-level approval.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.gate",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#runTool",
+          "galaxy-code/src/main/agent/approval.ts#gate"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#runTool",
+        "galaxy-code/src/main/agent/approval.ts#gate"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct policy allowlist; HTTP catalog blocked by listener EPERM"
+        }
+      ],
+      "limitations": [
+        "Existing gate may auto-allow under permission mode or remembered session approvals.",
+        "No proposal-version authorization or physical filesystem boundary is established.",
+        "Restricted Bridge entry is not independently exposed; the Ask/TodoWrite allowlist is authoritative."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.catalog",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/services/bridge.ts#register"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/services/bridge.ts#register"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "passed: direct identity/allowlist; failed: actual HTTP listener EPERM"
+        },
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP end-to-end under current sandbox"
+        }
+      ],
+      "limitations": [
+        "Restricted Bridge validates the active connection, task, worktree and tool name before runTool."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.ask",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/services/bridge.ts#buildServer",
+          "galaxy-code/src/main/tools/galaxy.ts"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/services/bridge.ts#buildServer",
+        "galaxy-code/src/main/tools/galaxy.ts"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP Ask progress under current sandbox"
+        }
+      ],
+      "limitations": [
+        "Chat interaction or task list only; Restricted Bridge checks admission without a separate operation approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.todowrite",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/services/bridge.ts#buildServer",
+          "galaxy-code/src/main/tools/galaxy.ts"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/services/bridge.ts#buildServer",
+        "galaxy-code/src/main/tools/galaxy.ts"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+          "evidence": "failed: HTTP catalog under current sandbox; no successful live invocation"
+        }
+      ],
+      "limitations": [
+        "Chat interaction or task list only; Restricted Bridge checks admission without a separate operation approval."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.bridge.timeline",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/tools/index.ts#runTool",
+          "galaxy-code/src/main/agent/session.ts#add"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "post-observation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/tools/index.ts#runTool",
+        "galaxy-code/src/main/agent/session.ts#add"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Galaxy tool timeline; no complete workspace change log.",
+        "Enabled refers to host timeline for admitted tools; it does not enable denied bridge actions."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "workspace.worktree-cwd",
+      "executionPath": {
+        "operationOrigin": "system",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/services/git.ts#verifyRestrictedWorktree"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/services/git.ts#verifyRestrictedWorktree"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedWorktree.test.ts",
+          "evidence": "passed: 4 real temporary Git repository tests"
+        }
+      ],
+      "limitations": [
+        "A separate working directory; no OS isolation."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "workspace.os-sandbox",
+      "executionPath": {
+        "operationOrigin": "system",
+        "executor": "none",
+        "executionOwner": "operating-system",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#connect",
+          "galaxy-code/src/main/engines/jsonrpc.ts#RpcProcess"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#connect",
+        "galaxy-code/src/main/engines/jsonrpc.ts#RpcProcess"
+      ],
+      "testReference": [],
+      "limitations": [
+        "The existing subprocess launch provides no OS sandbox."
+      ],
+      "baselineAvailability": "disabled",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.fs.read_text_file",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp/fs/read_text_file"
+        ]
+      },
+      "capabilityClass": "restricted",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp/fs/read_text_file"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/restrictedRead.test.ts",
+          "evidence": "passed: 12 filesystem helper cases"
+        },
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP handler sequence under current sandbox"
+        }
+      ],
+      "limitations": [
+        "Regular files in the verified worktree only; concurrent filesystem namespace changes are not fully isolated."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.fs.write_text_file",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp/fs/write_text_file"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp/fs/write_text_file"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP handler sequence under current sandbox; historical fixture passed"
+        }
+      ],
+      "limitations": [
+        "Restricted handler rejects before any file write. External tools remain separate."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.fs.read_file",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp/onRequest"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp/onRequest"
+      ],
+      "testReference": [],
+      "limitations": [
+        "No such request handler."
+      ],
+      "baselineAvailability": "disabled",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.fs.write_file",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp/onRequest"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp/onRequest"
+      ],
+      "testReference": [],
+      "limitations": [
+        "No such request handler."
+      ],
+      "baselineAvailability": "disabled",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.external.read",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "runtime",
+      "enforcementStage": "runtime-policy",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "OpenCode manages this behavior; actual enforcement by the external process is unverified."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.external.write",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "runtime",
+      "enforcementStage": "runtime-policy",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "OpenCode manages this behavior; actual enforcement by the external process is unverified."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.external.shell",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "external-process",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "runtime",
+      "enforcementStage": "runtime-policy",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "OpenCode manages this behavior; actual enforcement by the external process is unverified."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.external.tools",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "runtime",
+      "enforcementStage": "runtime-policy",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "OpenCode manages this behavior; actual enforcement by the external process is unverified."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.external-mcp",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#mcpServerList"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#mcpServerList"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Restricted host does not forward user-configured MCP servers. Runtime-owned MCP remains unverified.",
+        "The host owns omission from the forwarded list; external process owns independently loaded MCP effects."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.session.request_permission",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp/session/request_permission",
+          "galaxy-code/src/shared/acp-registry.ts#AcpLibrary"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp/session/request_permission",
+        "galaxy-code/src/shared/acp-registry.ts#AcpLibrary"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP permission sequence under current sandbox"
+        }
+      ],
+      "limitations": [
+        "Host controls its protocol response only; external Runtime controls compliance."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.terminal",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "none",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#connect"
+        ]
+      },
+      "capabilityClass": "unsupported",
+      "enforcementOwner": "host",
+      "enforcementStage": "pre-operation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#connect"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Host terminal API is not provided; OpenCode may have its own shell."
+      ],
+      "baselineAvailability": "disabled",
+      "restrictedConfiguredAvailability": "disabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.session.update",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "post-observation",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "Agent activity is self-reported; full live event coverage is unverified."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.notification-mapping",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "host",
+        "executionOwner": "host",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "host-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "post-observation",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP notification sequence under current sandbox"
+        }
+      ],
+      "limitations": [
+        "Host maps received reports to timeline entries."
+      ],
+      "baselineAvailability": "enabled",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.session.load",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "unverified",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [],
+      "limitations": [
+        "initialize.loadSession is a claim. The engine may fall back to session/new if load fails.",
+        "Restricted load requires the stored matching workspace binding; load failure may open a new session. Task crash recovery is separate."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "unknown",
+      "currentLiveAvailability": "unverified"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "operation": "acp.session.new",
+      "executionPath": {
+        "operationOrigin": "external-runtime",
+        "executor": "runtime",
+        "executionOwner": "runtime",
+        "phase": "both",
+        "entryPoints": [
+          "galaxy-code/src/main/engines/acp.ts#runAcp"
+        ]
+      },
+      "capabilityClass": "runtime-controlled",
+      "enforcementOwner": "none",
+      "enforcementStage": "none",
+      "evidenceLevel": "source-reviewed",
+      "verification": "unverified",
+      "sourceReference": [
+        "galaxy-code/src/main/engines/acp.ts#runAcp"
+      ],
+      "testReference": [
+        {
+          "path": "galaxy-code/tests/main/omniharness/runtime/engineObservation.test.ts",
+          "evidence": "failed: synthetic ACP turn under current sandbox; earlier historical real protocol only"
+        }
+      ],
+      "limitations": [
+        "Session setup path exists; a session ID alone does not prove model execution.",
+        "Current OpenCode binary and version are unavailable; historical initialize/session creation does not transfer."
+      ],
+      "baselineAvailability": "unknown",
+      "restrictedConfiguredAvailability": "enabled",
+      "currentLiveAvailability": "unverified"
+    }
+  ],
+  "product_readiness": [
+    {
+      "item": "Proposal 创建和修订",
+      "state": "host_integration_passed",
+      "detail": "Plan 产物捕获、显式导入、不可变新版本与旧批准失效已覆盖；真实模型生成规划未验证。"
+    },
+    {
+      "item": "Approval 绑定",
+      "state": "host_integration_passed",
+      "detail": "Main 按冻结版本、内容摘要、批准引用、Runtime 和 workspace/policy scope 复核；修订、撤销、陈旧队列路径已有覆盖。"
+    },
+    {
+      "item": "ExecutionTask 创建",
+      "state": "host_integration_passed",
+      "detail": "Main 通过批准入口建任务；批准期与实际启动快照分别绑定，重复 Build 拒绝。 独立无方案的普通聊天仍可启动 Runtime，且没有批准绑定的 ExecutionTask。"
+    },
+    {
+      "item": "Runtime 启动",
+      "state": "live_unverified",
+      "detail": "Native 走真实引擎代码和测试流；ACP 曾用合成 peer 测宿主，当前 OpenCode 二进制不可用且回环受限。"
+    },
+    {
+      "item": "执行事件接收",
+      "state": "host_integration_passed",
+      "detail": "HostExecutionEvent、AgentActivity、WorkspaceChangeEvent 分开持久化并分页；真实 Provider 和 OpenCode 事件仍待验。"
+    },
+    {
+      "item": "Timeline 更新",
+      "state": "partial",
+      "detail": "真实 IPC 获取历史记录；打开、选择、手动刷新、分页和取消流程可重取，取消中有定时重取。正常执行期间未发现持续订阅或定时刷新。"
+    },
+    {
+      "item": "Task 取消",
+      "state": "partial",
+      "detail": "Main 使授权失效、处理排队/运行取消，测试覆盖待审批 Native 写入的撤销。真实 Provider 中止和 OpenCode 整个进程树终止均待验。"
+    },
+    {
+      "item": "Recovery",
+      "state": "partial",
+      "detail": "启动标记 interrupted/recovery_required 并保留证据，既有 Electron IPC 种子状态探针通过。当前没有已验证的原任务安全恢复和再次运行入口。"
+    },
+    {
+      "item": "Workspace Diff",
+      "state": "host_integration_passed",
+      "detail": "按任务目录身份与 Git 基准获取已跟踪变更；未跟踪文件通过检查点呈现，外部/瞬时变更可能缺失。"
+    },
+    {
+      "item": "Runtime 状态展示",
+      "state": "partial",
+      "detail": "Main 提供运行时、策略、最近观察时间和活跃任务数；缺少可用性/认证健康的直接证明、历史能力详情和实时 ETA。"
+    }
+  ],
+  "next_test_plan": [
+    {
+      "order": 1,
+      "phase": "offline prerequisites",
+      "action": "确认现用 Provider、模型、辅助调用允许范围和费用上限，并确认 OpenCode 安装或提供现有二进制路径。准备权限受限的独立测试账号或环境、隔离 Galaxy 数据目录、仅含无敏感测试文件的全新本地 Git 仓库。对无法容忍额外调用的预算使用 Provider 侧可执行限额或获批的本地端点。"
+    },
+    {
+      "order": 2,
+      "phase": "offline ACP control verification",
+      "action": "在允许本地回环但限制外部网络的验收环境复验两个宿主测试路径。核验 OpenCode 版本、受限配置、真实 initialize/session/new、绑定 cwd、MCP 工具清单及连接清理。不发送 session/prompt。"
+    },
+    {
+      "order": 3,
+      "phase": "authorized Native smoke",
+      "action": "单独批准后使用明确 Provider/模型先做最小流式测试，再从批准版本执行一个已有文件的单文件 Edit；证明允许、拒绝、撤销、运行中取消、事件顺序和任务 Diff。避免启用 Bash/委托工具；检查实际发出的请求和用量。"
+    },
+    {
+      "order": 4,
+      "phase": "authorized OpenCode smoke",
+      "action": "先在受限 OS 测试环境中确认真实流式活动，再分别检查宿主只读、直接写入拒绝和 Ask/TodoWrite 的兼容性。仅使用无敏感哨兵目录核验 Runtime 自有操作的一次审批、拒绝、取消及观测边界。出现权限偏差立即停测。"
+    },
+    {
+      "order": 5,
+      "phase": "recovery and evidence",
+      "action": "独立测试重启和取消，核对旧代次失效、宿主动作与外部自报的区别、任务 diff 与实际磁盘内容。只将真实配置、版本、路径上成功验证的能力登记为 live-tested。"
+    }
+  ],
+  "user_confirmations": [
+    "Native Provider/模型、凭据沿用或本地端点，以及明确费用上限和允许的辅助请求。",
+    "OpenCode 可执行路径或批准安装及版本，选择模型/账户与费用范围。",
+    "批准仅用临时仓库、独立应用数据和受限环境的真实测试，并确认 OpenCode 自有工具的非宿主边界。"
+  ],
+  "restrictions_observed": {
+    "real_api_requests": false,
+    "api_configuration_modified": false,
+    "production_changes": false,
+    "live_runtime_started": false,
+    "shared_project_memory_changes": false,
+    "new_ui": false,
+    "CORE-01_changes": false,
+    "restricted_acp_changes": false
+  }
+}
