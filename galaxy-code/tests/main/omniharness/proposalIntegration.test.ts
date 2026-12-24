@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -81,6 +81,7 @@ beforeAll(async () => {
   await mkdir(join(fixture.root, 'home'))
   workspace = join(fixture.root, 'project')
   await mkdir(workspace)
+  workspace = await realpath(workspace)
   await writeFile(join(workspace, 'fixture.txt'), 'original\n')
   for (const args of [['init', '-q'], ['config', 'user.name', 'Fixture'], ['config', 'user.email', 'fixture@example.invalid'],
     ['add', '.'], ['commit', '-qm', 'base']]) execFileSync('git', args, { cwd: workspace })
@@ -212,6 +213,51 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     await manager.send(build(chat, latest(again), second.approvalId))
     await idle(chat)
     expect(new Set((await tasks(chat)).map(({ taskId }) => taskId)).size).toBe(2)
+  })
+
+  it('reads Git changes and files from the persisted task workspace after another task starts', async () => {
+    const other = await mkdtemp(join(fixture.root, 'other-project-'))
+    await writeFile(join(other, 'fixture.txt'), 'other workspace\n')
+    store.projects.push({ id: 'other', name: 'Other', path: other, createdAt: Date.now(), isGit: false })
+    const first = createChat()
+    const firstPlan = await plan(first)
+    const firstApproval = await approve(first, firstPlan)
+    await manager.send(build(first, latest(firstPlan), firstApproval.approvalId))
+    await idle(first)
+    const [task] = await tasks(first)
+
+    const second = manager.create({ projectId: 'other', modelKey: first.modelKey, effort: null, ultra: false, fast: false,
+      permissionMode: 'ask', workspace: 'local' })
+    const secondPlan = await plan(second)
+    const secondApproval = await approve(second, secondPlan)
+    await manager.send(build(second, latest(secondPlan), secondApproval.approvalId))
+    await idle(second)
+
+    try {
+      await writeFile(join(workspace, 'fixture.txt'), 'only in the first workspace\n')
+      await symlink(join(other, 'fixture.txt'), join(workspace, 'linked.txt'))
+      const diff = await manager.execution.reviewWorkspace(task.taskId)
+      expect(diff).toMatchObject({ ok: true, data: {
+        worktreePath: workspace, isRepo: true, diffs: [expect.objectContaining({ path: join(workspace, 'fixture.txt') })]
+      } })
+      const file = await manager.execution.resolveWorkspaceFile(task.taskId, 'fixture.txt')
+      expect(file).toEqual({ ok: true, data: join(workspace, 'fixture.txt') })
+      await expect(manager.execution.resolveWorkspaceFile(task.taskId, 'linked.txt')).resolves.toMatchObject({ ok: false, error: { code: 'CONFLICT' } })
+      await expect(manager.execution.resolveWorkspaceFile(task.taskId, '../other.txt')).resolves.toMatchObject({ ok: false, error: { code: 'CONFLICT' } })
+      const moved = workspace + '-moved'
+      await rename(workspace, moved)
+      try {
+        await mkdir(workspace)
+        await expect(manager.execution.reviewWorkspace(task.taskId)).resolves.toMatchObject({ ok: false, error: { code: 'CONFLICT' } })
+        await expect(manager.execution.resolveWorkspaceFile(task.taskId, 'fixture.txt')).resolves.toMatchObject({ ok: false, error: { code: 'CONFLICT' } })
+      } finally {
+        await rm(workspace, { recursive: true })
+        await rename(moved, workspace)
+      }
+    } finally {
+      await rm(join(workspace, 'linked.txt'), { force: true })
+      await writeFile(join(workspace, 'fixture.txt'), 'original\n')
+    }
   })
 
   it('cancels a queued task through the typed API without making a runtime call', async () => {

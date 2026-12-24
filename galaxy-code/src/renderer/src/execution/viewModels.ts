@@ -689,7 +689,7 @@ export function mapProposalStatus(
     approvalId: fallbackTask.approvalId,
     approvedRuntimeId: fallbackTask.runtimeId,
     approvedRuntimeLabel: runtimeLabel(fallbackTask.runtimeId),
-    approvedWorkspace: fallbackTask.worktreePath ? 'worktree' : null,
+    approvedWorkspace: null,
     userGoal: null,
     requiresApproval: true,
     isComplexTask: true,

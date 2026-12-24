@@ -51,6 +51,7 @@ export function TaskDetail({
   onDetailTabChange,
   onOpenChat,
   onOpenDiff,
+  workspaceReview,
   onCancel,
   onToggleFoldLowValue,
   onToggleGroup,
@@ -78,6 +79,7 @@ export function TaskDetail({
   onRefresh?: () => void
   onDetailTabChange(tab: TaskDetailTab): void
   onOpenChat?: (chatId: string) => void
+  workspaceReview?: ReactNode
   onOpenDiff?: (filePath: string) => void
   onCancel?: () => void
   onToggleFoldLowValue(next: boolean): void
@@ -396,6 +398,8 @@ export function TaskDetail({
                 </div>
               )}
             </section>
+
+            {workspaceReview}
 
             <section className="rounded-xl border border-dashed border-line-strong bg-bg p-3.5" aria-label="Agent-reported file paths">
               <div className="flex items-center gap-2">

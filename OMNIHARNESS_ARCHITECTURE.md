@@ -1,5 +1,12 @@
 # OmniHarness 正式架构设计
 
+### B4/B5 执行监控集成
+
+Electron Main 持久化审批绑定、任务、运行能力快照引用与三类执行事件。Preload 提供类型化查询与取消。Renderer 将共享 DTO 转为界面 ViewModel，按请求序列隔离任务切换、翻页、取消和数据源重置。缺失或失败的 IPC 显示连接错误。开发构建须显式配置并选择 Fixtures。
+
+Changes 使用任务 ID 让 Main 验证持久化的工作区路径与目录身份。Git Diff 比较任务记录的基准提交，展示该工作区的已跟踪文件变更。文件导航同样由 Main 核验任务工作区。检查点观测与 Agent 自述独立显示。此路径复用 Galaxy 的 Git Diff 与文件编辑器，执行授权仍由现有宿主门禁负责。
+
+
 **版本 v2.0（Python Core Foundation）**
 
 日期 2026-12-23 | 目标 macOS 本地桌面应用 | 课程交付截止 2027-01-12

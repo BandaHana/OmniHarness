@@ -285,7 +285,6 @@ describe('execution UI components', () => {
   it('renders ExecutionMonitorView with explicit fixture banner in fixture mode and hides it in IPC mode', () => {
     const baseProps = {
       sourcePreference: 'auto' as const,
-      fallbackReason: 'Backend window.galaxy.execution IPC is not yet connected.',
       activeTab: 'tasks' as const,
       detailTab: 'overview' as const,
       tasks: FIXTURE_TASKS,
@@ -338,7 +337,6 @@ describe('execution UI components', () => {
       createElement(ExecutionMonitorView, {
         ...baseProps,
         isFixture: false,
-        fallbackReason: null,
         tasks: [],
         selectedTaskId: null,
         selectedTaskDetail: null,

@@ -139,7 +139,11 @@ async function loadReview(cwd: string, options?: ReviewOptions): Promise<{ isRep
   return { isRepo: true, diffs: results.flatMap((result) => result.diffs) }
 }
 
-async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ isRepo: boolean; diffs: FileDiff[] }> {
+export function readTaskReview(cwd: string, baseCommit: string | null): Promise<{ isRepo: boolean; diffs: FileDiff[] }> {
+  return loadRepoReview(cwd, baseCommit ? { mode: 'branch', base: baseCommit } : { mode: 'unstaged' }, false)
+}
+
+async function loadRepoReview(cwd: string, options?: ReviewOptions, includeUntracked = true): Promise<{ isRepo: boolean; diffs: FileDiff[] }> {
   if (!(await gitInfo(cwd)).isRepo) return { isRepo: false, diffs: [] }
   const mode = options?.mode ?? 'uncommitted'
   const flags = ['--relative', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--no-quiet', '--no-exit-code', '--src-prefix=a/', '--dst-prefix=b/']
@@ -167,7 +171,7 @@ async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ i
   const diffArgs = args.slice(0, split)
   const [stats, untracked] = await Promise.all([
     git(cwd, [...diffArgs, '--numstat', '-z', '--', '.'], 0),
-    mode === 'uncommitted' || mode === 'unstaged' || mode === 'branch' ? git(cwd, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']) : Promise.resolve('')
+    includeUntracked && (mode === 'uncommitted' || mode === 'unstaged' || mode === 'branch') ? git(cwd, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']) : Promise.resolve('')
   ])
   // Discover text files first; do not generate image or binary patches at all.
   const paths = stats.split('\0').flatMap((entry) => {

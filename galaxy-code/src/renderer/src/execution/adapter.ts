@@ -1,4 +1,3 @@
-import type { GalaxyApi } from '@shared/api'
 import type {
   ExecutionApi,
   ExecutionEventDTO,
@@ -30,11 +29,7 @@ export interface ExecutionDataAdapter {
   getProposalStatus(task: TaskDetail): Promise<ProposalStatusRecord | null>
 }
 
-export type GalaxyApiWithOptionalExecution = Partial<GalaxyApi> & {
-  execution?: ExecutionApi & {
-    listRuntimes?: () => Promise<RuntimeStatusRecord[]>
-  }
-}
+export type GalaxyApiWithOptionalExecution = { execution?: ExecutionApi }
 
 const DEFAULT_PAGE_LIMIT = 30
 const MAX_PAGE_LIMIT = 100
@@ -70,8 +65,12 @@ function normalizeLimit(limit: number | undefined): ExecutionResult<number> {
   return { ok: true, data: limit }
 }
 
+function transportMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 function transportError(err: unknown): ExecutionResult<never> {
-  const message = err instanceof Error ? err.message : String(err)
+  const message = transportMessage(err)
   return { ok: false, error: { code: 'UNAVAILABLE', message } }
 }
 
@@ -83,10 +82,11 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
   readonly mode = 'ipc' as const
   readonly isFixture = false
 
-  constructor(private readonly api: NonNullable<GalaxyApiWithOptionalExecution['execution']>) {}
+  constructor(private readonly api: ExecutionApi | undefined) {}
 
   async listTasks(query?: TaskListQuery): Promise<ExecutionResult<ExecutionPage<TaskSummary>>> {
     try {
+      if (!this.api) throw new Error('Connection unavailable: window.galaxy.execution is missing or incomplete.')
       return await this.api.listTasks(query)
     } catch (err) {
       return transportError(err)
@@ -95,6 +95,7 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
 
   async getTask(taskId: string): Promise<ExecutionResult<TaskDetail>> {
     try {
+      if (!this.api) throw new Error('Connection unavailable: window.galaxy.execution is missing or incomplete.')
       return await this.api.getTask(taskId)
     } catch (err) {
       return transportError(err)
@@ -103,6 +104,7 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
 
   async listEvents(taskId: string, query?: ExecutionPageQuery): Promise<ExecutionResult<ExecutionPage<ExecutionEventDTO>>> {
     try {
+      if (!this.api) throw new Error('Connection unavailable: window.galaxy.execution is missing or incomplete.')
       return await this.api.listEvents(taskId, query)
     } catch (err) {
       return transportError(err)
@@ -111,6 +113,7 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
 
   async cancelTask(taskId: string): Promise<ExecutionResult<TaskDetail>> {
     try {
+      if (!this.api) throw new Error('Connection unavailable: window.galaxy.execution is missing or incomplete.')
       return await this.api.cancelTask(taskId)
     } catch (err) {
       return transportError(err)
@@ -118,37 +121,26 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
   }
 
   async listRuntimes(): Promise<RuntimeStatusRecord[]> {
-    if (this.api.listRuntimes) {
-      try {
-        return await this.api.listRuntimes()
-      } catch {
-        // Fall through to honest unverified records below (never infer capabilities).
-      }
+    if (!this.api) return []
+    let result
+    try {
+      result = await this.api.listRuntimes()
+    } catch (error) {
+      throw new Error(`UNAVAILABLE: ${transportMessage(error)}`)
     }
-    return [
-      {
-        runtimeId: 'galaxy-native',
-        displayName: 'Galaxy Native',
-        status: 'unverified',
-        policySummary: 'Runtime capability snapshot IPC is not yet connected.',
-        capabilitySnapshot: null,
-        lastCheckedAt: null,
-        activeTaskCount: 0,
-        errorDetail: null,
-        isFixture: false
-      },
-      {
-        runtimeId: 'opencode-acp',
-        displayName: 'OpenCode ACP',
-        status: 'unverified',
-        policySummary: 'Runtime capability snapshot IPC is not yet connected.',
-        capabilitySnapshot: null,
-        lastCheckedAt: null,
-        activeTaskCount: 0,
-        errorDetail: null,
-        isFixture: false
-      }
-    ]
+    if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
+    return result.data.map((runtime) => ({
+      runtimeId: runtime.runtimeId,
+      displayName: runtime.runtimeId === 'galaxy-native' ? 'Galaxy Native' : 'OpenCode ACP',
+      status: runtime.policy === 'restricted' ? 'restricted' : 'unverified',
+      policySummary: runtime.policy === 'restricted' ? 'Host operations use the Restricted ACP policy.'
+        : 'Live capability verification is unavailable.',
+      capabilitySnapshot: null,
+      lastCheckedAt: runtime.observedAt,
+      activeTaskCount: runtime.activeTaskCount,
+      errorDetail: null,
+      isFixture: false
+    }))
   }
 
   async getProposalStatus(_task: TaskDetail): Promise<ProposalStatusRecord | null> {
@@ -336,15 +328,7 @@ export function hasLiveExecutionApi(galaxy: GalaxyApiWithOptionalExecution | und
 export function createExecutionAdapter(
   preference: 'auto' | 'fixture',
   galaxy?: GalaxyApiWithOptionalExecution
-): { adapter: ExecutionDataAdapter; fallbackReason: string | null } {
-  if (preference === 'fixture') {
-    return { adapter: new FixtureExecutionDataAdapter(), fallbackReason: null }
-  }
-  if (hasLiveExecutionApi(galaxy) && galaxy?.execution) {
-    return { adapter: new IpcExecutionDataAdapter(galaxy.execution), fallbackReason: null }
-  }
-  return {
-    adapter: new FixtureExecutionDataAdapter(),
-    fallbackReason: 'Backend window.galaxy.execution IPC is not yet connected.'
-  }
+): ExecutionDataAdapter {
+  if (preference === 'fixture') return new FixtureExecutionDataAdapter()
+  return new IpcExecutionDataAdapter(hasLiveExecutionApi(galaxy) ? galaxy?.execution : undefined)
 }

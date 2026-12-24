@@ -1,3 +1,4 @@
+import type { FileDiff } from './types'
 import type { RuntimeId } from './omniharness'
 import type { ProposalBuildBinding } from './proposals'
 
@@ -57,10 +58,27 @@ export type ExecutionResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: { code: 'INVALID_ARGUMENT' | 'NOT_FOUND' | 'CONFLICT' | 'UNAVAILABLE'; message: string } }
 
+export interface TaskWorkspaceReview {
+  worktreePath: string
+  baseCommit: string | null
+  isRepo: boolean
+  diffs: FileDiff[]
+}
+
+export interface ExecutionRuntimeSummary {
+  runtimeId: RuntimeId
+  policy: 'managed' | 'restricted'
+  observedAt: string | null
+  activeTaskCount: number
+}
+
 export interface ExecutionApi {
+  listRuntimes(): Promise<ExecutionResult<ExecutionRuntimeSummary[]>>
   listTasks(query?: TaskListQuery): Promise<ExecutionResult<ExecutionPage<TaskSummary>>>
   getTask(taskId: string): Promise<ExecutionResult<TaskDetail>>
   listEvents(taskId: string, query?: ExecutionPageQuery): Promise<ExecutionResult<ExecutionPage<ExecutionEventDTO>>>
+  reviewWorkspace(taskId: string): Promise<ExecutionResult<TaskWorkspaceReview>>
+  resolveWorkspaceFile(taskId: string, relativePath: string): Promise<ExecutionResult<string>>
   cancelTask(taskId: string): Promise<ExecutionResult<TaskDetail>>
 }
 export interface TaskWorkspace {

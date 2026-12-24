@@ -1,5 +1,13 @@
 # OmniHarness · 技术决策记录
 
+## B4/B5 执行监控集成
+
+- 共享契约以 `galaxy-code/src/shared/execution.ts` 为准。Renderer 的运行时、方案与进度 ViewModel 只承担展示。运行时摘要由 Main 提供，当前能力证据不足时保持 Unverified。
+- 工作区审阅使用执行任务的持久化目录身份与基准。Git Diff 只读已跟踪的变动。未跟踪文件的证据由检查点事件展示。
+- 取消使用 Main 的幂等操作。界面重新读取持久化结果，保留 Recovery Required 的运行终止不确定性。
+- CORE-01 的 Node 路径创建与删除竞态、多文件补丁部分应用风险仍开放。
+
+
 最后更新 2026-12-23（Python Core Foundation）。第 0 节记录已确认的产品方向与本轮架构决定。第 1–4 节保留首轮审查决策及证据，相关旧待讨论项已标记处理结果。正式技术架构见 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md)，开发顺序见 [ROADMAP.md](ROADMAP.md)。
 
 ## Python Core Foundation 正式决定

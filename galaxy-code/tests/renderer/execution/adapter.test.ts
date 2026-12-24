@@ -68,11 +68,17 @@ describe('FixtureExecutionDataAdapter', () => {
 })
 
 describe('IpcExecutionDataAdapter and selection', () => {
-  it('selects IPC adapter when window.galaxy.execution is available and falls back honestly otherwise', () => {
+  it('selects IPC adapter when window.galaxy.execution is available and reports missing IPC without fixtures', async () => {
     const mockApi: ExecutionApi = {
       listTasks: vi.fn().mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } }),
       getTask: vi.fn(),
       listEvents: vi.fn(),
+      listRuntimes: vi.fn().mockResolvedValue({ ok: true, data: [
+        { runtimeId: 'galaxy-native', policy: 'managed', observedAt: null, activeTaskCount: 0 },
+        { runtimeId: 'opencode-acp', policy: 'restricted', observedAt: null, activeTaskCount: 0 }
+      ] }),
+      resolveWorkspaceFile: vi.fn(),
+      reviewWorkspace: vi.fn(),
       cancelTask: vi.fn()
     }
 
@@ -80,14 +86,14 @@ describe('IpcExecutionDataAdapter and selection', () => {
     expect(hasLiveExecutionApi({ execution: mockApi })).toBe(true)
 
     const live = createExecutionAdapter('auto', { execution: mockApi })
-    expect(live.adapter.mode).toBe('ipc')
-    expect(live.adapter.isFixture).toBe(false)
-    expect(live.fallbackReason).toBeNull()
+    expect(live.mode).toBe('ipc')
+    expect(live.isFixture).toBe(false)
 
-    const fallback = createExecutionAdapter('auto', undefined)
-    expect(fallback.adapter.mode).toBe('fixture')
-    expect(fallback.adapter.isFixture).toBe(true)
-    expect(fallback.fallbackReason).toContain('window.galaxy.execution')
+    const unavailable = createExecutionAdapter('auto', undefined)
+    expect(unavailable.mode).toBe('ipc')
+    expect(unavailable.isFixture).toBe(false)
+    expect(await unavailable.listTasks()).toMatchObject({ ok: false, error: { code: 'UNAVAILABLE' } })
+    expect(createExecutionAdapter('fixture').isFixture).toBe(true)
   })
 
   it('never mixes fixture data into IPC responses and wraps transport rejections cleanly', async () => {
@@ -95,6 +101,12 @@ describe('IpcExecutionDataAdapter and selection', () => {
       listTasks: vi.fn().mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } }),
       getTask: vi.fn().mockResolvedValue({ ok: false, error: { code: 'NOT_FOUND', message: 'Missing' } }),
       listEvents: vi.fn().mockRejectedValue(new Error('IPC channel closed')),
+      listRuntimes: vi.fn().mockResolvedValue({ ok: true, data: [
+        { runtimeId: 'galaxy-native', policy: 'managed', observedAt: null, activeTaskCount: 0 },
+        { runtimeId: 'opencode-acp', policy: 'restricted', observedAt: null, activeTaskCount: 0 }
+      ] }),
+      resolveWorkspaceFile: vi.fn(),
+      reviewWorkspace: vi.fn(),
       cancelTask: vi.fn().mockResolvedValue({ ok: false, error: { code: 'CONFLICT', message: 'State changed' } })
     }
 
@@ -118,6 +130,7 @@ describe('IpcExecutionDataAdapter and selection', () => {
     expect(cancel).toEqual({ ok: false, error: { code: 'CONFLICT', message: 'State changed' } })
 
     const runtimes = await adapter.listRuntimes()
-    expect(runtimes.every((runtime) => runtime.status === 'unverified' && runtime.capabilitySnapshot === null && !runtime.isFixture)).toBe(true)
+    expect(runtimes.map((runtime) => runtime.status)).toEqual(['unverified', 'restricted'])
+    expect(runtimes.every((runtime) => runtime.capabilitySnapshot === null && !runtime.isFixture)).toBe(true)
   })
 })

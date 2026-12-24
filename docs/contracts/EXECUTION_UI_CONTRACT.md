@@ -1,6 +1,6 @@
 # Execution UI Contract v1
 
-Owner: Agent A. Agent B can use the declarations in [execution.ts](../../galaxy-code/src/shared/execution.ts) or implement a temporary fixture with the same shape. The preload namespace is `window.galaxy.execution`. Main is the only source of authoritative task state. The UI may poll these queries and refetch after cancelling. Existing Galaxy chat streaming stays in place.
+Owner: Agent A. The authoritative declarations are in [execution.ts](../../galaxy-code/src/shared/execution.ts). The preload namespace is `window.galaxy.execution`. Main owns authoritative task state. The monitor refreshes through IPC and refetches after cancellation. Existing chat streaming is independent. In a development build with `VITE_EXECUTION_FIXTURES=1`, the user can select Fixtures. Missing or failed IPC surfaces a connection error.
 
 ## Operations
 
@@ -10,6 +10,10 @@ Owner: Agent A. Agent B can use the declarations in [execution.ts](../../galaxy-
 | `execution.getTask` | Task UUID | `TaskDetail` |
 | `execution.listEvents` | Task UUID, optional `{cursor?, limit?}` | `{items: ExecutionEventDTO[], nextCursor: string \| null}` |
 | `execution.cancelTask` | Task UUID | `TaskDetail` after the cancellation request is persisted |
+| `execution.listRuntimes` | None | Runtime policy, last host observation and active task count |
+| `execution.reviewWorkspace` | Task UUID | Bound workspace path, base commit, Git availability and tracked-file diffs |
+| `execution.resolveWorkspaceFile` | Task UUID and workspace-relative path | Validated absolute file path for the existing editor |
+
 
 Responses use `{ok:true,data}` or `{ok:false,error:{code,message}}`. Codes are `INVALID_ARGUMENT` (invalid input or cursor), `NOT_FOUND` (unknown task), `CONFLICT` (state or ownership changed), and `UNAVAILABLE` (storage or service unavailable). The IPC transport can still reject a promise if the window or connection closes. Cancellation is idempotent for a terminal or already cancelling task. `cancelling` means the request is accepted and authorization invalidated. Completion is confirmed by subsequent reads.
 
@@ -42,3 +46,5 @@ Example for a workspace observation:
 ```
 
 Runtime activity may describe a change. A workspace observation proves a difference between snapshots. Neither attributes that difference to a specific agent or establishes a host approval. Host authorization and workspace observation must render as separate evidence.
+
+Workspace review and navigation fail with `CONFLICT` when the task has no workspace or its directory identity changed. Git review uses the bound path and base. File navigation requires an existing regular file at a canonical path inside the workspace. Git status and diffs describe current workspace contents. Workspace change events describe historical checkpoints.

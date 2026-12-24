@@ -1,5 +1,10 @@
 # OmniHarness 开发路线图
 
+## B4/B5 当前集成状态
+
+执行任务与统一事件已接入 Execution Monitor 的真实 Electron IPC。任务详情、时间线、审批绑定、运行时摘要、取消及按任务工作区进行的变更审阅落在本地集成分支。验收与保留限制见 [B4/B5 集成报告](reports/integration/B4-B5_UI_INTEGRATION_REPORT.md)。B6 及后续阶段等待独立评审。
+
+
 更新日期 2026-12-23 | 课程截止 2027-01-12
 
 以 [PROJECT_BRIEF.md](PROJECT_BRIEF.md) 和 [OMNIHARNESS_ARCHITECTURE.md](OMNIHARNESS_ARCHITECTURE.md) 为依据，承接 [INTEGRATION_PLAN.md](INTEGRATION_PLAN.md) 中原有 P0/P1 排期。B0/B1/B2 已验收，B3 方案版本、审批与 Build 启动门禁已实施并通过回归。真实外部行为、完整任务治理和完全竞态保护仍有未验收项。日期是建议安排，实际取决于验收进度。

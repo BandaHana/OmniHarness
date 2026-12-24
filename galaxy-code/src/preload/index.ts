@@ -19,9 +19,12 @@ function subscribe<T>(channel: string, listener: (event: T) => void): () => void
 
 const api: GalaxyApi = {
   execution: {
+    listRuntimes: call('execution.listRuntimes'),
     listTasks: call('execution.listTasks'),
     getTask: call('execution.getTask'),
     listEvents: call('execution.listEvents'),
+    reviewWorkspace: call('execution.reviewWorkspace'),
+    resolveWorkspaceFile: call('execution.resolveWorkspaceFile'),
     cancelTask: call('execution.cancelTask')
   },
   pythonCore: { status: call('pythonCore.status'), ping: call('pythonCore.ping') },

@@ -27,7 +27,6 @@ interface ExecutionState {
   sourcePreference: DataSourcePreference
   activeSource: 'ipc' | 'fixture'
   isFixture: boolean
-  fallbackReason: string | null
   activeTab: ExecutionMonitorTab
   detailTab: TaskDetailTab
 
@@ -52,6 +51,7 @@ interface ExecutionState {
   loadingTasks: boolean
   loadingDetail: boolean
   loadingRuntimes: boolean
+  runtimeError: string | null
   cancellingTaskId: string | null
   error: string | null
   detailError: string | null
@@ -68,6 +68,7 @@ interface ExecutionState {
   setDetailTab(tab: TaskDetailTab): void
   setSourcePreference(pref: DataSourcePreference): Promise<void>
   resetFixtures(): Promise<void>
+  deactivate(): void
   setStatusFilter(filter: TaskStatusFilter): void
   setRuntimeFilter(filter: RuntimeFilter): void
   setSearchQuery(query: string): void
@@ -86,29 +87,36 @@ function getGalaxy(): GalaxyApiWithOptionalExecution | undefined {
   return window.galaxy as GalaxyApiWithOptionalExecution | undefined
 }
 
-function ensureAdapter(preference: DataSourcePreference, forceRecreate = false): {
-  adapter: ExecutionDataAdapter
-  fallbackReason: string | null
-} {
-  if (!forceRecreate && currentAdapter && currentPreference === preference) {
-    return {
-      adapter: currentAdapter,
-      fallbackReason: currentAdapter.isFixture && preference === 'auto'
-        ? 'Backend window.galaxy.execution IPC is not yet connected.'
-        : null
-    }
+let taskRequest = 0
+let listRequest = 0
+let lifecycle = 0
+const pendingCancels = new Map<string, symbol>()
+
+function ensureAdapter(preference: DataSourcePreference): ExecutionDataAdapter {
+  if (!currentAdapter || currentPreference !== preference) {
+    currentAdapter = createExecutionAdapter(preference, getGalaxy())
+    currentPreference = preference
   }
-  const created = createExecutionAdapter(preference, getGalaxy())
-  currentAdapter = created.adapter
-  currentPreference = preference
-  return created
+  return currentAdapter
+}
+
+function invalidateRequests(): void {
+  lifecycle++
+  listRequest++
+  taskRequest++
+  pendingCancels.clear()
+}
+
+const emptySelection = {
+  selectedTaskId: null, selectedTaskDetail: null, events: [], nextEventsCursor: null,
+  proposalStatus: null, detailError: null, cancelError: null, loadingDetail: false,
+  cancellingTaskId: null
 }
 
 export const useExecutionStore = create<ExecutionState>((set, get) => ({
   sourcePreference: 'auto',
-  activeSource: 'fixture',
-  isFixture: true,
-  fallbackReason: null,
+  activeSource: 'ipc',
+  isFixture: false,
   activeTab: 'tasks',
   detailTab: 'overview',
 
@@ -133,22 +141,24 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   loadingTasks: false,
   loadingDetail: false,
   loadingRuntimes: false,
+  runtimeError: null,
   cancellingTaskId: null,
   error: null,
   detailError: null,
   cancelError: null,
 
   async loadTasks(reset = true) {
-    const { adapter, fallbackReason } = ensureAdapter(get().sourcePreference)
+    const adapter = ensureAdapter(get().sourcePreference)
     set({
       loadingTasks: true,
       error: null,
       activeSource: adapter.mode,
-      isFixture: adapter.isFixture,
-      fallbackReason
+      isFixture: adapter.isFixture
     })
 
+    const request = ++listRequest
     const result = await adapter.listTasks({ limit: 30 })
+    if (request !== listRequest) return
     if (!result.ok) {
       set({
         loadingTasks: false,
@@ -166,18 +176,16 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       error: null
     })
 
-    const selected = get().selectedTaskId
-    if (selected && !sorted.some((task) => task.taskId === selected)) {
-      set({ selectedTaskId: null, selectedTaskDetail: null, events: [], nextEventsCursor: null, proposalStatus: null })
-    }
   },
 
   async loadMoreTasks() {
     const cursor = get().nextTasksCursor
     if (!cursor || get().loadingTasks) return
-    const { adapter } = ensureAdapter(get().sourcePreference)
+    const adapter = ensureAdapter(get().sourcePreference)
     set({ loadingTasks: true, error: null })
+    const request = ++listRequest
     const result = await adapter.listTasks({ cursor, limit: 30 })
+    if (request !== listRequest) return
     if (!result.ok) {
       set({ loadingTasks: false, error: `${result.error.code}: ${result.error.message}` })
       return
@@ -192,35 +200,28 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   },
 
   async loadRuntimes() {
-    const { adapter, fallbackReason } = ensureAdapter(get().sourcePreference)
+    const adapter = ensureAdapter(get().sourcePreference)
     set({
       loadingRuntimes: true,
+      runtimeError: null,
       activeSource: adapter.mode,
-      isFixture: adapter.isFixture,
-      fallbackReason
+      isFixture: adapter.isFixture
     })
-    const runtimes = await adapter.listRuntimes()
-    set({ runtimes, loadingRuntimes: false })
+    const generation = lifecycle
+    try {
+      const runtimes = await adapter.listRuntimes()
+      if (generation === lifecycle) set({ runtimes, loadingRuntimes: false })
+    } catch (error) {
+      if (generation === lifecycle) set({ runtimes: [], loadingRuntimes: false, runtimeError: error instanceof Error ? error.message : String(error) })
+    }
   },
 
   async selectTask(taskId) {
-    if (!taskId) {
-      set({
-        selectedTaskId: null,
-        selectedTaskDetail: null,
-        events: [],
-        nextEventsCursor: null,
-        proposalStatus: null,
-        detailError: null,
-        cancelError: null
-      })
-      return
-    }
+    taskRequest++
     set({
+      ...emptySelection,
       selectedTaskId: taskId,
-      loadingDetail: true,
-      detailError: null,
-      cancelError: null,
+      cancellingTaskId: taskId && pendingCancels.has(taskId) ? taskId : null,
       expandedFoldGroups: {}
     })
     await get().refreshSelectedTask()
@@ -229,15 +230,16 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   async refreshSelectedTask() {
     const taskId = get().selectedTaskId
     if (!taskId) return
-    const { adapter } = ensureAdapter(get().sourcePreference)
+    const adapter = ensureAdapter(get().sourcePreference)
+    const request = ++taskRequest
     set({ loadingDetail: true, detailError: null })
 
     const [detailResult, eventsResult] = await Promise.all([
       adapter.getTask(taskId),
-      adapter.listEvents(taskId, { limit: 100 })
+      adapter.listEvents(taskId, { limit: 30 })
     ])
 
-    if (get().selectedTaskId !== taskId) return
+    if (request !== taskRequest || get().selectedTaskId !== taskId) return
 
     if (!detailResult.ok) {
       set({
@@ -251,8 +253,12 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
       return
     }
 
+    if (detailResult.data.taskId !== taskId || (eventsResult.ok && eventsResult.data.items.some((event) => event.taskId !== taskId))) {
+      set({ loadingDetail: false, detailError: 'CONFLICT: Execution response belongs to another task.' })
+      return
+    }
     const proposalStatus = await adapter.getProposalStatus(detailResult.data)
-    if (get().selectedTaskId !== taskId) return
+    if (request !== taskRequest || get().selectedTaskId !== taskId) return
 
     set((state) => ({
       selectedTaskDetail: detailResult.data,
@@ -282,11 +288,17 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
     const taskId = get().selectedTaskId
     const cursor = get().nextEventsCursor
     if (!taskId || !cursor || get().loadingDetail) return
-    const { adapter } = ensureAdapter(get().sourcePreference)
+    const adapter = ensureAdapter(get().sourcePreference)
+    const request = ++taskRequest
     set({ loadingDetail: true, detailError: null })
-    const result = await adapter.listEvents(taskId, { cursor, limit: 100 })
+    const result = await adapter.listEvents(taskId, { cursor, limit: 30 })
+    if (request !== taskRequest || get().selectedTaskId !== taskId) return
     if (!result.ok) {
       set({ loadingDetail: false, detailError: `${result.error.code}: ${result.error.message}` })
+      return
+    }
+    if (result.data.items.some((event) => event.taskId !== taskId)) {
+      set({ loadingDetail: false, detailError: 'CONFLICT: Events belong to another task.' })
       return
     }
     const existingIds = new Set(get().events.map((event) => event.eventId))
@@ -300,17 +312,24 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
 
   async cancelSelectedTask() {
     const taskId = get().selectedTaskId
-    if (!taskId || get().cancellingTaskId) return
-    const { adapter } = ensureAdapter(get().sourcePreference)
+    if (!taskId || pendingCancels.has(taskId)) return
+    const adapter = ensureAdapter(get().sourcePreference)
+    const token = Symbol()
+    pendingCancels.set(taskId, token)
     set({ cancellingTaskId: taskId, cancelError: null })
     const result = await adapter.cancelTask(taskId)
-    if (!result.ok) {
+    if (pendingCancels.get(taskId) !== token) return
+    pendingCancels.delete(taskId)
+    if (get().selectedTaskId !== taskId) return
+    if (!result.ok || result.data.taskId !== taskId) {
       set({
         cancellingTaskId: null,
-        cancelError: `${result.error.code}: ${result.error.message}`
+        cancelError: result.ok ? 'CONFLICT: Cancellation response belongs to another task.'
+          : `${result.error.code}: ${result.error.message}`
       })
       return
     }
+    // Refetch Main's current state and invalidate any older detail/page request.
     set({ cancellingTaskId: null, selectedTaskDetail: result.data })
     await get().refreshSelectedTask()
   },
@@ -324,37 +343,24 @@ export const useExecutionStore = create<ExecutionState>((set, get) => ({
   },
 
   async setSourcePreference(pref) {
-    ensureAdapter(pref, true)
+    invalidateRequests()
+    currentAdapter = null
     set({
+      ...emptySelection,
       sourcePreference: pref,
-      selectedTaskId: null,
-      selectedTaskDetail: null,
-      events: [],
-      nextEventsCursor: null,
-      proposalStatus: null,
-      cancelError: null,
-      detailError: null,
-      error: null
+      tasks: [], nextTasksCursor: null, runtimes: [], loadingTasks: false,
+      loadingRuntimes: false, runtimeError: null, error: null
     })
-    await Promise.all([get().loadTasks(true), get().loadRuntimes()])
+    await Promise.all([get().loadTasks(), get().loadRuntimes()])
   },
 
   async resetFixtures() {
-    if (get().sourcePreference === 'auto') {
-      ensureAdapter('auto', true)
-    } else {
-      ensureAdapter('fixture', true)
-    }
-    set({
-      selectedTaskId: null,
-      selectedTaskDetail: null,
-      events: [],
-      nextEventsCursor: null,
-      proposalStatus: null,
-      cancelError: null,
-      detailError: null
-    })
-    await Promise.all([get().loadTasks(true), get().loadRuntimes()])
+    if (get().sourcePreference === 'fixture') await get().setSourcePreference('fixture')
+  },
+
+  deactivate() {
+    invalidateRequests()
+    set({ ...emptySelection, loadingTasks: false, loadingRuntimes: false })
   },
 
   setStatusFilter(statusFilter) {
