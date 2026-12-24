@@ -16,6 +16,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
@@ -74,6 +75,8 @@ import { FileIcon as ProjectFileIcon, ProjectFilesPane } from './ProjectFiles'
 import { CodeEditor, InlineEditBox } from './CodeEditor'
 import { InlineModel, usableUtilityModels } from '@shared/models'
 import { CloseSideChatDialog, SideChatPane } from './SideChat'
+import { ExecutionMonitorPane } from './execution/ExecutionMonitorPane'
+import { useExecutionStore } from '../execution/executionStore'
 import { cleanError } from './Settings'
 import { addComment, requestSend } from '../lib/comments'
 import { MARKUP_TOOLS, PageMarkup, type MarkupTool } from './PageMarkup'
@@ -93,6 +96,15 @@ export function openArtifactsTab(): void {
   const existing = store.panelTabs.find((tab) => tab.type === 'artifacts' && tab.chatId === chatId)
   if (existing) store.setPanel(true, existing.id)
   else store.addPanelTab({ id: `artifacts:${crypto.randomUUID()}`, type: 'artifacts', title: 'Artifacts', chatId })
+}
+
+/** Opens the unified Execution Monitor in the side panel, reusing an existing tab. */
+export function openExecutionMonitorTab(taskId?: string): void {
+  const store = useStore.getState()
+  const existing = store.panelTabs.find((tab) => tab.type === 'execution')
+  if (existing) store.setPanel(true, existing.id)
+  else store.addPanelTab({ id: 'execution-monitor', type: 'execution', title: 'Execution' })
+  if (taskId) void useExecutionStore.getState().selectTask(taskId)
 }
 
 /** Set just before Browser is picked from a menu, so the next blank tab opens on its search screen and not the tool grid. */
@@ -1348,7 +1360,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
     const titles = Object.fromEntries(browserTabs.filter((entry) => entry.customTitle).map((entry) => [entry.id, entry.customTitle!]))
     void window.galaxy.browser.setTabOrder(browserTabs.map((entry) => entry.id), titles).catch(() => {})
   }, [tabs])
-  const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers }
+  const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
   const contextTab = tabs.find((entry) => entry.id === context?.id)
   const titleFor = (entry: PanelTab): string => (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
   /** The file a tab shows: a file tab's own, or the one open in a Files tab. Project actions need it inside a project. */
@@ -1546,7 +1558,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
           if (entry.type === 'files') return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}><ProjectFilesPane tab={entry} available={!!root} renderFile={(file) => <FilePane file={file} visible={activeTab === entry.id} root={entry.root} />} /></div>
           if (entry.type === 'file') { const file = openFiles.find((file) => file.path === entry.path); return file ? <FilePane key={entry.id} file={file} visible={activeTab === entry.id} root={root} /> : null }
           return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}>
-            {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
+            {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
           </div>
         })}
         {!activeTab && <Placeholder icon={<Plus size={22} />} title="Open a tab" detail="Select a tab above, or use + to open a new tab." />}
@@ -1564,7 +1576,8 @@ const NEW_TAB_MENU = [
   { type: 'browser', label: 'Browser', Icon: Globe },
   { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
-  { type: 'artifacts', label: 'Artifacts', Icon: Layers }
+  { type: 'artifacts', label: 'Artifacts', Icon: Layers },
+  { type: 'execution', label: 'Execution Monitor', Icon: Activity }
 ] as const
 
 const URL_LIKE = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+(:\d+)?(\/|$))/i
@@ -1581,6 +1594,7 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
     close()
     const store = useStore.getState()
     if (type === 'artifacts') openArtifactsTab()
+    else if (type === 'execution') openExecutionMonitorTab()
     else if (type === 'side') void store.openSideChat()
     else if (type === 'desktop') store.addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })
     else { if (type === 'browser') openBrowserNext(); void store.createPanelTab(type, root) }
@@ -1662,7 +1676,8 @@ const NEW_TAB_TOOLS = [
   { type: 'browser', label: 'Browser', Icon: Globe },
   { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
-  { type: 'artifacts', label: 'Artifacts', Icon: Layers }
+  { type: 'artifacts', label: 'Artifacts', Icon: Layers },
+  { type: 'execution', label: 'Execution Monitor', Icon: Activity }
 ] as const
 
 function openNewTabTool(type: NewTabTool, tabId: string, root: string | null): void {
@@ -1682,7 +1697,7 @@ function NewTabTools({ tabId, root, onBrowse }: { tabId: string; root: string | 
           type="button"
           disabled={type === 'file' && !root}
           title={type === 'file' && !root ? 'Select a project to browse files' : label}
-          onClick={() => (type === 'browser' ? onBrowse() : type === 'artifacts' ? (useStore.getState().closePanelTab(tabId), openArtifactsTab()) : openNewTabTool(type, tabId, root))}
+          onClick={() => (type === 'browser' ? onBrowse() : type === 'artifacts' ? (useStore.getState().closePanelTab(tabId), openArtifactsTab()) : type === 'execution' ? (useStore.getState().closePanelTab(tabId), openExecutionMonitorTab()) : openNewTabTool(type, tabId, root))}
           className="flex h-[95px] min-w-0 flex-col items-center justify-center gap-2.5 rounded-xl border border-line text-[13px] text-fg transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <Icon size={16} className="text-muted" />
