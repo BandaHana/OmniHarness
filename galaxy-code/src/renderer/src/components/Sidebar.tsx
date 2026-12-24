@@ -1,4 +1,5 @@
 import {
+  Activity,
   Blocks,
   ChevronRight,
   Ellipsis,
@@ -20,6 +21,7 @@ import { cn, relativeTime } from '../lib/utils'
 import { useStore } from '../store'
 import { Button, IconButton, MenuItem, MenuSeparator, Modal, Popover, Spinner } from './ui'
 import { ChatMenu } from './ChatMenu'
+import { openExecutionMonitorTab } from './SidePanel'
 
 const PAGE = 6
 
@@ -356,6 +358,14 @@ export function Sidebar(): ReactNode {
         >
           <Blocks size={14.5} className="text-muted" />
           <span className="flex-1 text-left">Customize</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => openExecutionMonitorTab()}
+          className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover"
+        >
+          <Activity size={14.5} className="text-muted" />
+          <span className="flex-1 text-left">Execution Monitor</span>
         </button>
       </div>
 

@@ -1,0 +1,217 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-b",
+  "task_id": "execution-monitor-ui-phase1",
+  "report_type": "phase_completion",
+  "status": "review_required",
+  "progress": {
+    "planned_steps_completed": 6,
+    "planned_steps_total": 6,
+    "implementation_state": "implemented",
+    "verification_state": "unit_component_fixture_tested_and_electron_fixture_smoked",
+    "integration_state": "not_integrated"
+  },
+  "summary": "Implemented the Execution Monitor UI, Task List, Task Detail, Execution Timeline, Runtime Status, Proposal Status, Progress/ETA view, basic inline cancellation UX, isolated fixtures, Data Adapter aligned with EXECUTION_UI_CONTRACT.md v1 (commit a732111 on agent-a-core), 25 renderer tests, and 5 documentation deliverables on branch agent-b-ui (commit e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b). Not merged into main and not yet connected to live window.galaxy.execution IPC.",
+  "deliverables": [
+    {
+      "name": "Execution UI Data Layer & Adapter (contract.ts, viewModels.ts, fixtures.ts, adapter.ts, executionStore.ts)",
+      "implemented": true,
+      "tested": true,
+      "integrated": false
+    },
+    {
+      "name": "Execution Monitor UI Components (ExecutionMonitorPane, TaskList, TaskDetail, ExecutionTimeline, RuntimeStatusPanel, ProposalStatusCard, ProgressPanel, statusStyles)",
+      "implemented": true,
+      "tested": true,
+      "integrated": false
+    },
+    {
+      "name": "Minimal Galaxy Code Shell Integration (store.ts, SidePanel.tsx, Sidebar.tsx, SessionCard.tsx)",
+      "implemented": true,
+      "tested": true,
+      "integrated": false
+    },
+    {
+      "name": "Renderer Automated Tests (viewModels.test.ts, adapter.test.ts, components.test.ts)",
+      "implemented": true,
+      "tested": true,
+      "integrated": false
+    },
+    {
+      "name": "Documentation Deliverables (EXECUTION_MONITOR_UI.md, TASK_LIST_UI.md, EXECUTION_TIMELINE_UI.md, RUNTIME_STATUS_UI.md, B_AGENT_TEST_REPORT.md)",
+      "implemented": true,
+      "tested": false,
+      "integrated": false
+    }
+  ],
+  "changed_files": {
+    "added": [
+      "B_AGENT_TEST_REPORT.md",
+      "EXECUTION_MONITOR_UI.md",
+      "EXECUTION_TIMELINE_UI.md",
+      "RUNTIME_STATUS_UI.md",
+      "TASK_LIST_UI.md",
+      "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+      "galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx",
+      "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx",
+      "galaxy-code/src/renderer/src/components/execution/ProposalStatusCard.tsx",
+      "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+      "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+      "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+      "galaxy-code/src/renderer/src/components/execution/statusStyles.ts",
+      "galaxy-code/src/renderer/src/execution/adapter.ts",
+      "galaxy-code/src/renderer/src/execution/contract.ts",
+      "galaxy-code/src/renderer/src/execution/executionStore.ts",
+      "galaxy-code/src/renderer/src/execution/fixtures.ts",
+      "galaxy-code/src/renderer/src/execution/viewModels.ts",
+      "galaxy-code/tests/renderer/execution/adapter.test.ts",
+      "galaxy-code/tests/renderer/execution/components.test.ts",
+      "galaxy-code/tests/renderer/execution/viewModels.test.ts"
+    ],
+    "modified": [
+      "galaxy-code/src/renderer/src/components/SessionCard.tsx",
+      "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+      "galaxy-code/src/renderer/src/components/Sidebar.tsx",
+      "galaxy-code/src/renderer/src/store.ts"
+    ],
+    "deleted": [],
+    "untouched_boundaries": [
+      "AGENTS.md",
+      "galaxy-code/package.json",
+      "galaxy-code/package-lock.json",
+      "galaxy-code/vitest.config.ts",
+      "galaxy-code/src/main/**",
+      "galaxy-code/src/preload/**",
+      "galaxy-code/src/shared/**",
+      "galaxy-code/tests/main/**",
+      "galaxy-code/tests/shared/**"
+    ]
+  },
+  "tests": {
+    "summary": {
+      "passed": 132,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 3
+    },
+    "suites": [
+      {
+        "name": "Existing backend and shared regression tests (15 files, B0-B3 + P0)",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npm test",
+        "kind": "unit_and_integration",
+        "passed": 107,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "2 loopback tests (restrictedBridge.test.ts, engineObservation.test.ts) required running outside the default sandbox due to EPERM on 127.0.0.1."
+      },
+      {
+        "name": "Renderer View Model tests",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+        "kind": "unit",
+        "passed": 14,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "Covers all 11 TaskStatus values, 8 RuntimeLifecycleStatus values (restricted != failed, unverified != available), multi-task coexistence, timeline sorting, folding, change separation, and honest Progress/ETA."
+      },
+      {
+        "name": "Renderer Data Adapter tests",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+        "kind": "unit_and_mocked_ipc",
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "Covers FixtureExecutionDataAdapter pagination/cursor validation/idempotent cancel and IpcExecutionDataAdapter isolation from fixtures and error propagation."
+      },
+      {
+        "name": "Renderer Component static markup tests",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npx vitest run tests/renderer/execution/",
+        "kind": "fixture_render",
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "Uses react-dom/server renderToStaticMarkup; no DOM/jsdom interaction tests added."
+      },
+      {
+        "name": "TypeScript typecheck",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npm run typecheck",
+        "kind": "typecheck",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "tsconfig.node.json and tsconfig.web.json passed with 0 errors (not counted in the 132 Vitest test total)."
+      },
+      {
+        "name": "Electron build",
+        "command": "cd worktrees/agent-b-ui/galaxy-code && npm run build",
+        "kind": "build",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "Exit code 0; main, preload, and renderer built successfully. Sandboxed prebuild prepare:computer logged a non-fatal swiftc ModuleCache permission warning (not counted in the 132 Vitest test total)."
+      },
+      {
+        "name": "Isolated Electron UI smoke run and screenshot capture (fixture mode)",
+        "command": "electron scratch/capture-ui.cjs",
+        "kind": "fixture_gui_smoke",
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 0,
+        "notes": "Exit code 0, consoleErrors: []; verified fixture banner, 7 tasks, Cancel Task button, Host Verified / Workspace Observed labels, folded group, and 8 runtime status fixture cards. Not live runtime verification (not counted in the 132 Vitest test total)."
+      },
+      {
+        "name": "Live window.galaxy.execution IPC integration tests",
+        "command": null,
+        "kind": "integration",
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 1,
+        "notes": "Backend IPC handlers and preload namespace are not yet integrated on branch agent-b-ui."
+      },
+      {
+        "name": "Live Galaxy Native / OpenCode ACP end-to-end execution UI tests",
+        "command": null,
+        "kind": "live",
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 1,
+        "notes": "Pending Agent A backend integration and live runtime execution."
+      },
+      {
+        "name": "DOM interactive component tests (Testing Library / jsdom)",
+        "command": null,
+        "kind": "interactive_ui",
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "not_run": 1,
+        "notes": "jsdom/@testing-library not installed in repository; no new dependencies added."
+      }
+    ]
+  },
+  "git": {
+    "branch": "agent-b-ui",
+    "commit": "e00ef6e4cc2d05b5bb2d16000c12d5ee9af0823b",
+    "working_tree_clean": true,
+    "uncommitted_changes": []
+  },
+  "blockers": [
+    "window.galaxy.execution preload/main IPC implementation from Agent A is not yet integrated into agent-b-ui.",
+    "EXECUTION_UI_CONTRACT.md v1 does not yet define backend IPC contracts for runtime capability snapshot listing, proposal detail lookup, task titles, or historical duration samples."
+  ],
+  "risks": [
+    "src/renderer/src/execution/contract.ts temporarily mirrors Agent A's src/shared/execution.ts (commit a732111 on agent-a-core) and can drift until replaced with @shared/execution during integration.",
+    "Electron smoke verification ran strictly in fixture mode; live cancellation timing, worktree Git diff targeting, and external runtime process exit confirmation remain unverified.",
+    "Minor UI redundancy noted in TaskList screenshot: task-fx-004 displays both 'Recovery Required' and 'Recovery' badges side by side.",
+    "prepare:computer emits a non-fatal swiftc ModuleCache warning inside the sandbox during npm run build."
+  ],
+  "next_action": "Pause for integration review; upon integration with Agent A's branch, replace contract.ts mirrored types with @shared/execution, connect window.galaxy.execution IPC, add backend contracts for runtime capability snapshots/proposal lookup/task titles/historical durations if needed, and run live integration verification."
+}

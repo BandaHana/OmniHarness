@@ -1,0 +1,396 @@
+import { create } from 'zustand'
+import {
+  createExecutionAdapter,
+  type ExecutionDataAdapter,
+  type GalaxyApiWithOptionalExecution
+} from './adapter'
+import type {
+  ExecutionEventDTO,
+  ProposalStatusRecord,
+  RuntimeStatusRecord,
+  TaskDetail,
+  TaskSummary
+} from './contract'
+import {
+  sortTasks,
+  sortTimelineEvents,
+  type EventSourceFilter,
+  type RuntimeFilter,
+  type TaskStatusFilter
+} from './viewModels'
+
+export type ExecutionMonitorTab = 'tasks' | 'runtimes'
+export type TaskDetailTab = 'overview' | 'execution' | 'changes'
+export type DataSourcePreference = 'auto' | 'fixture'
+
+interface ExecutionState {
+  sourcePreference: DataSourcePreference
+  activeSource: 'ipc' | 'fixture'
+  isFixture: boolean
+  fallbackReason: string | null
+  activeTab: ExecutionMonitorTab
+  detailTab: TaskDetailTab
+
+  tasks: TaskSummary[]
+  nextTasksCursor: string | null
+  selectedTaskId: string | null
+  selectedTaskDetail: TaskDetail | null
+  events: ExecutionEventDTO[]
+  nextEventsCursor: string | null
+  runtimes: RuntimeStatusRecord[]
+  proposalStatus: ProposalStatusRecord | null
+
+  statusFilter: TaskStatusFilter
+  runtimeFilter: RuntimeFilter
+  searchQuery: string
+  showTaskIds: boolean
+  foldLowValueEvents: boolean
+  expandedFoldGroups: Record<string, boolean>
+  eventSourceFilter: EventSourceFilter
+  showAllRuntimeFixtures: boolean
+
+  loadingTasks: boolean
+  loadingDetail: boolean
+  loadingRuntimes: boolean
+  cancellingTaskId: string | null
+  error: string | null
+  detailError: string | null
+  cancelError: string | null
+
+  loadTasks(reset?: boolean): Promise<void>
+  loadMoreTasks(): Promise<void>
+  loadRuntimes(): Promise<void>
+  selectTask(taskId: string | null): Promise<void>
+  refreshSelectedTask(): Promise<void>
+  loadMoreEvents(): Promise<void>
+  cancelSelectedTask(): Promise<void>
+  setActiveTab(tab: ExecutionMonitorTab): void
+  setDetailTab(tab: TaskDetailTab): void
+  setSourcePreference(pref: DataSourcePreference): Promise<void>
+  resetFixtures(): Promise<void>
+  setStatusFilter(filter: TaskStatusFilter): void
+  setRuntimeFilter(filter: RuntimeFilter): void
+  setSearchQuery(query: string): void
+  setShowTaskIds(show: boolean): void
+  setFoldLowValueEvents(fold: boolean): void
+  toggleFoldGroup(groupId: string): void
+  setEventSourceFilter(filter: EventSourceFilter): void
+  setShowAllRuntimeFixtures(show: boolean): void
+}
+
+let currentAdapter: ExecutionDataAdapter | null = null
+let currentPreference: DataSourcePreference | null = null
+
+function getGalaxy(): GalaxyApiWithOptionalExecution | undefined {
+  if (typeof window === 'undefined') return undefined
+  return window.galaxy as GalaxyApiWithOptionalExecution | undefined
+}
+
+function ensureAdapter(preference: DataSourcePreference, forceRecreate = false): {
+  adapter: ExecutionDataAdapter
+  fallbackReason: string | null
+} {
+  if (!forceRecreate && currentAdapter && currentPreference === preference) {
+    return {
+      adapter: currentAdapter,
+      fallbackReason: currentAdapter.isFixture && preference === 'auto'
+        ? 'Backend window.galaxy.execution IPC is not yet connected.'
+        : null
+    }
+  }
+  const created = createExecutionAdapter(preference, getGalaxy())
+  currentAdapter = created.adapter
+  currentPreference = preference
+  return created
+}
+
+export const useExecutionStore = create<ExecutionState>((set, get) => ({
+  sourcePreference: 'auto',
+  activeSource: 'fixture',
+  isFixture: true,
+  fallbackReason: null,
+  activeTab: 'tasks',
+  detailTab: 'overview',
+
+  tasks: [],
+  nextTasksCursor: null,
+  selectedTaskId: null,
+  selectedTaskDetail: null,
+  events: [],
+  nextEventsCursor: null,
+  runtimes: [],
+  proposalStatus: null,
+
+  statusFilter: 'all',
+  runtimeFilter: 'all',
+  searchQuery: '',
+  showTaskIds: false,
+  foldLowValueEvents: true,
+  expandedFoldGroups: {},
+  eventSourceFilter: 'all',
+  showAllRuntimeFixtures: false,
+
+  loadingTasks: false,
+  loadingDetail: false,
+  loadingRuntimes: false,
+  cancellingTaskId: null,
+  error: null,
+  detailError: null,
+  cancelError: null,
+
+  async loadTasks(reset = true) {
+    const { adapter, fallbackReason } = ensureAdapter(get().sourcePreference)
+    set({
+      loadingTasks: true,
+      error: null,
+      activeSource: adapter.mode,
+      isFixture: adapter.isFixture,
+      fallbackReason
+    })
+
+    const result = await adapter.listTasks({ limit: 30 })
+    if (!result.ok) {
+      set({
+        loadingTasks: false,
+        error: `${result.error.code}: ${result.error.message}`,
+        ...(reset ? { tasks: [], nextTasksCursor: null } : {})
+      })
+      return
+    }
+
+    const sorted = sortTasks(result.data.items)
+    set({
+      tasks: sorted,
+      nextTasksCursor: result.data.nextCursor,
+      loadingTasks: false,
+      error: null
+    })
+
+    const selected = get().selectedTaskId
+    if (selected && !sorted.some((task) => task.taskId === selected)) {
+      set({ selectedTaskId: null, selectedTaskDetail: null, events: [], nextEventsCursor: null, proposalStatus: null })
+    }
+  },
+
+  async loadMoreTasks() {
+    const cursor = get().nextTasksCursor
+    if (!cursor || get().loadingTasks) return
+    const { adapter } = ensureAdapter(get().sourcePreference)
+    set({ loadingTasks: true, error: null })
+    const result = await adapter.listTasks({ cursor, limit: 30 })
+    if (!result.ok) {
+      set({ loadingTasks: false, error: `${result.error.code}: ${result.error.message}` })
+      return
+    }
+    const existingIds = new Set(get().tasks.map((task) => task.taskId))
+    const merged = [...get().tasks, ...result.data.items.filter((task) => !existingIds.has(task.taskId))]
+    set({
+      tasks: sortTasks(merged),
+      nextTasksCursor: result.data.nextCursor,
+      loadingTasks: false
+    })
+  },
+
+  async loadRuntimes() {
+    const { adapter, fallbackReason } = ensureAdapter(get().sourcePreference)
+    set({
+      loadingRuntimes: true,
+      activeSource: adapter.mode,
+      isFixture: adapter.isFixture,
+      fallbackReason
+    })
+    const runtimes = await adapter.listRuntimes()
+    set({ runtimes, loadingRuntimes: false })
+  },
+
+  async selectTask(taskId) {
+    if (!taskId) {
+      set({
+        selectedTaskId: null,
+        selectedTaskDetail: null,
+        events: [],
+        nextEventsCursor: null,
+        proposalStatus: null,
+        detailError: null,
+        cancelError: null
+      })
+      return
+    }
+    set({
+      selectedTaskId: taskId,
+      loadingDetail: true,
+      detailError: null,
+      cancelError: null,
+      expandedFoldGroups: {}
+    })
+    await get().refreshSelectedTask()
+  },
+
+  async refreshSelectedTask() {
+    const taskId = get().selectedTaskId
+    if (!taskId) return
+    const { adapter } = ensureAdapter(get().sourcePreference)
+    set({ loadingDetail: true, detailError: null })
+
+    const [detailResult, eventsResult] = await Promise.all([
+      adapter.getTask(taskId),
+      adapter.listEvents(taskId, { limit: 100 })
+    ])
+
+    if (get().selectedTaskId !== taskId) return
+
+    if (!detailResult.ok) {
+      set({
+        loadingDetail: false,
+        selectedTaskDetail: null,
+        events: [],
+        nextEventsCursor: null,
+        proposalStatus: null,
+        detailError: `${detailResult.error.code}: ${detailResult.error.message}`
+      })
+      return
+    }
+
+    const proposalStatus = await adapter.getProposalStatus(detailResult.data)
+    if (get().selectedTaskId !== taskId) return
+
+    set((state) => ({
+      selectedTaskDetail: detailResult.data,
+      events: eventsResult.ok ? sortTimelineEvents(eventsResult.data.items) : [],
+      nextEventsCursor: eventsResult.ok ? eventsResult.data.nextCursor : null,
+      proposalStatus,
+      loadingDetail: false,
+      detailError: eventsResult.ok ? null : `${eventsResult.error.code}: ${eventsResult.error.message}`,
+      tasks: sortTasks(
+        state.tasks.map((task) =>
+          task.taskId === detailResult.data.taskId
+            ? {
+                ...task,
+                status: detailResult.data.status,
+                progress: detailResult.data.progress,
+                updatedAt: detailResult.data.updatedAt,
+                completedAt: detailResult.data.completedAt,
+                failureReason: detailResult.data.failureReason
+              }
+            : task
+        )
+      )
+    }))
+  },
+
+  async loadMoreEvents() {
+    const taskId = get().selectedTaskId
+    const cursor = get().nextEventsCursor
+    if (!taskId || !cursor || get().loadingDetail) return
+    const { adapter } = ensureAdapter(get().sourcePreference)
+    set({ loadingDetail: true, detailError: null })
+    const result = await adapter.listEvents(taskId, { cursor, limit: 100 })
+    if (!result.ok) {
+      set({ loadingDetail: false, detailError: `${result.error.code}: ${result.error.message}` })
+      return
+    }
+    const existingIds = new Set(get().events.map((event) => event.eventId))
+    const merged = [...get().events, ...result.data.items.filter((event) => !existingIds.has(event.eventId))]
+    set({
+      events: sortTimelineEvents(merged),
+      nextEventsCursor: result.data.nextCursor,
+      loadingDetail: false
+    })
+  },
+
+  async cancelSelectedTask() {
+    const taskId = get().selectedTaskId
+    if (!taskId || get().cancellingTaskId) return
+    const { adapter } = ensureAdapter(get().sourcePreference)
+    set({ cancellingTaskId: taskId, cancelError: null })
+    const result = await adapter.cancelTask(taskId)
+    if (!result.ok) {
+      set({
+        cancellingTaskId: null,
+        cancelError: `${result.error.code}: ${result.error.message}`
+      })
+      return
+    }
+    set({ cancellingTaskId: null, selectedTaskDetail: result.data })
+    await get().refreshSelectedTask()
+  },
+
+  setActiveTab(tab) {
+    set({ activeTab: tab })
+  },
+
+  setDetailTab(tab) {
+    set({ detailTab: tab })
+  },
+
+  async setSourcePreference(pref) {
+    ensureAdapter(pref, true)
+    set({
+      sourcePreference: pref,
+      selectedTaskId: null,
+      selectedTaskDetail: null,
+      events: [],
+      nextEventsCursor: null,
+      proposalStatus: null,
+      cancelError: null,
+      detailError: null,
+      error: null
+    })
+    await Promise.all([get().loadTasks(true), get().loadRuntimes()])
+  },
+
+  async resetFixtures() {
+    if (get().sourcePreference === 'auto') {
+      ensureAdapter('auto', true)
+    } else {
+      ensureAdapter('fixture', true)
+    }
+    set({
+      selectedTaskId: null,
+      selectedTaskDetail: null,
+      events: [],
+      nextEventsCursor: null,
+      proposalStatus: null,
+      cancelError: null,
+      detailError: null
+    })
+    await Promise.all([get().loadTasks(true), get().loadRuntimes()])
+  },
+
+  setStatusFilter(statusFilter) {
+    set({ statusFilter })
+  },
+
+  setRuntimeFilter(runtimeFilter) {
+    set({ runtimeFilter })
+  },
+
+  setSearchQuery(searchQuery) {
+    set({ searchQuery })
+  },
+
+  setShowTaskIds(showTaskIds) {
+    set({ showTaskIds })
+  },
+
+  setFoldLowValueEvents(foldLowValueEvents) {
+    set({ foldLowValueEvents })
+  },
+
+  toggleFoldGroup(groupId) {
+    set((state) => ({
+      expandedFoldGroups: {
+        ...state.expandedFoldGroups,
+        [groupId]: !state.expandedFoldGroups[groupId]
+      }
+    }))
+  },
+
+  setEventSourceFilter(eventSourceFilter) {
+    set({ eventSourceFilter })
+  },
+
+  setShowAllRuntimeFixtures(showAllRuntimeFixtures) {
+    set({ showAllRuntimeFixtures })
+  }
+}))

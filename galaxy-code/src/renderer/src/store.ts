@@ -102,6 +102,7 @@ export type PanelTab = (
   | { id: string; type: 'agent'; title: string; agentId: string; chatId: string; root: string | null }
   | { id: string; type: 'side'; title: string; chatId: string; root: string | null }
   | { id: string; type: 'artifacts'; title: string; chatId: string }
+  | { id: string; type: 'execution'; title: string }
   | { id: string; type: 'files'; title: string; projectId: string; chatId: string | null; root: string; /** The file the tab shows, which names the tab. */ path?: string }
 ) & { pinned?: boolean; customTitle?: string; nonce?: number }
 
