@@ -24,6 +24,8 @@ export interface GateRequest {
   /** Shown to the user in place of the approval model's reason. */
   reason?: string
   fullAccess?: boolean
+  /** The host has already prepared a preview of the exact operation it will apply. */
+  filePreviewPrepared?: boolean
 }
 
 export type GateResult = { allowed: true } | { allowed: false; message: string }
@@ -32,7 +34,7 @@ const DENIED = 'The user declined this action.'
 
 /** Prepare the actual proposed patch before displaying a file permission request. */
 async function prepareFilePreview(session: Session, request: GateRequest): Promise<void> {
-  if (request.kind !== 'edit' && request.kind !== 'create') return
+  if (request.filePreviewPrepared || (request.kind !== 'edit' && request.kind !== 'create')) return
   const item = session.item<ToolItem>(request.itemId)
   if (!item || item.meta?.diffs?.some((diff) => diff.patch)) return
   const input = item.input as Record<string, unknown> | null

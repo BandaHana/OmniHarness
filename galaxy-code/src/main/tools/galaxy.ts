@@ -15,7 +15,7 @@ import { webFetch, webSearch } from '../services/web'
 import { store } from '../store'
 import { displayPath, errorMessage, exists, isAbortError, isImagePath, mimeOf, newId, oneLine, resolvePath, slugify, truncateEnd } from '../util'
 import { makeDiff } from './diff'
-import { num, plural, str, ToolInputError, type ToolDef, type ToolImage } from './types'
+import { num, plural, str, ToolInputError, type ToolContext, type ToolDef, type ToolImage } from './types'
 
 export const webSearchTool: ToolDef = {
   name: 'WebSearch',
@@ -344,7 +344,7 @@ Examples: {"title":"Open example.com and read the page","steps":[{"action":"navi
 
 async function runBrowserSteps(
   input: Record<string, unknown>,
-  ctx: Parameters<ToolDef['execute']>[1],
+  ctx: ToolContext,
   target: 'embedded' | 'chrome'
 ) {
   const steps = browserSteps(input)
