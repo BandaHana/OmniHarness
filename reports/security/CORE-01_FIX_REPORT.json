@@ -1,0 +1,146 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "core-01-native-edit-01",
+  "status": "completed",
+  "progress": {
+    "implementation": "complete",
+    "verification": "complete",
+    "integration": "paused"
+  },
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "c098faa97087c0cddc36940179477019d94bf2c5",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "scope": "Verified fix snapshot before writing the separate evidence commit"
+  },
+  "blockers": [],
+  "next_action": "Wait for user review. Keep Agent B integration paused.",
+  "report_type": "security_fix",
+  "summary": "Native Edit validates a single immutable-in-use patch plan and uses it for preview, approval and execution. The verified file handle protects existing targets against late pathname replacement.",
+  "finding": "CORE-01",
+  "previous_commit": "8d2fbd2cba819ef5f77c959006774d602cb2fde2",
+  "root_cause": "The artifact exemption checked the name and home path without validating the physical target or current chat. Mixed patches invoked an early artifact write before consulting the operation gate.",
+  "original_path": [
+    "Native tool call to runTool in engines/native.ts",
+    "runTool to editTool.approval / isFreeArtifact in tools/fs.ts. artifactOnly in tools/index.ts omitted the gate in Ask or Plan",
+    "runTool could invoke editTool.beforeApproval before gate in agent/approval.ts",
+    "editTool.execute to applyEditPatch in tools/patch.ts, which used pathname writeFile or unlink"
+  ],
+  "fixed_path": [
+    "Native tool call to runTool in engines/native.ts",
+    "prepareEdit in tools/fs.ts binds the current chat root and prepares a single full patch",
+    "prepareEditPatch in tools/patch.ts enumerates source and destination paths. inspectEditTarget in tools/editPaths.ts binds the normalized request, canonical physical target, parent identity and original file identity",
+    "runTool calls the existing host gate where required, then revalidates active execution before invoking the prepared operation",
+    "commitEditChanges revalidates the whole batch and each mutation. Existing writes use an identity-checked descriptor without O_TRUNC. New writes use exclusive creation and verify the opened handle and parent before writing bytes."
+  ],
+  "deliverables": [
+    "reports/security/CORE-01_FIX_REPORT.json",
+    "reports/security/CORE-01_SECURITY_TESTS.json",
+    "reports/security/CORE-01_FIX_REPORT.md",
+    "reports/agents/codex-integration/core-01-native-edit-01.json"
+  ],
+  "changed_files": {
+    "fix_commit": [
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/agent/approval.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/omniharness/runtime/runtimeAdapter.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/src/main/tools/editPaths.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/fs.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/galaxy.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/index.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/patch.ts"
+      },
+      {
+        "status": "M",
+        "path": "galaxy-code/src/main/tools/types.ts"
+      },
+      {
+        "status": "A",
+        "path": "galaxy-code/tests/main/tools/editBoundary.test.ts"
+      }
+    ],
+    "evidence_commit": [
+      "reports/security/CORE-01_FIX_REPORT.json",
+      "reports/security/CORE-01_SECURITY_TESTS.json",
+      "reports/security/CORE-01_FIX_REPORT.md",
+      "reports/agents/codex-integration/core-01-native-edit-01.json"
+    ]
+  },
+  "tests": {
+    "targeted_host": {
+      "command": "cd galaxy-code && npm test -- tests/main/tools/editBoundary.test.ts",
+      "kind": "integration_with_real_filesystem_and_controlled_timing",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0
+    },
+    "regression": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "unit_and_integration",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 17,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "notes": "Includes the 20 targeted cases and all 120 pre-fix checks. Native model and ACP peer are fixtures when used."
+    },
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    "build": {
+      "command": "cd galaxy-code && npm run build",
+      "kind": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "notes": "Existing mixed static/dynamic import and CSS ::highlight warnings remain."
+    },
+    "electron_desktop": {
+      "command": "fixture=\"$(mktemp -d /tmp/omni-core01-electron.XXXXXX)\" && OMNI_GUI_FIXTURE=\"$fixture\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$fixture\" OMNI_GUI_PROPOSAL=1 OMNI_GUI_TERMINAL=1 galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-audit.cjs\"",
+      "kind": "real_electron_smoke_with_temporary_profile_and_project",
+      "status": "passed",
+      "exit_code": 0,
+      "notes": "Verified file read/write/list, Git Diff, PTY, proposal approval, stale Build refusal, diff, history and rejection. This smoke test did not invoke a live model or replay the link tests."
+    },
+    "live_model_and_opencode": {
+      "kind": "live_runtime",
+      "status": "not_run",
+      "notes": "No real API key was used. Agent B integration acceptance remains on hold."
+    }
+  },
+  "integrity_evidence": "The targeted suite compares Buffer contents of existing project and artifact targets before a decision and after denial. It verifies expected bytes after approval, and confirms absent paths remain absent in covered denial cases.",
+  "risks": [
+    "Node pathname APIs do not expose directory-relative creation or unlink in this implementation. A concurrent same-user namespace change in the last syscall window may leave an empty new file or directory at a redirected location, or race an approved deletion. The host rechecks parent and target identity and withholds content when it observes a mismatch. The regression cases do not establish race-free pathname mutation.",
+    "Existing writes use a checked file descriptor without truncation at open. A separate process with the same OS privileges can still move that inode or modify it concurrently after the final checks. There is no OS sandbox.",
+    "Multi-file changes have a read-only preflight and a shared approval decision. After approval, disk failure or cancellation can leave a partial result, including a partially updated file. There is no atomic multi-file commit or automatic rollback.",
+    "The exemption only covers additions and in-place updates of verified current-chat Markdown or HTML in ordinary mode and Markdown in Ask or Plan. Destructive changes use the existing permission gate. If O_NOFOLLOW is unavailable, the host does not apply the artifact exemption. Windows and Linux were not exercised."
+  ]
+}

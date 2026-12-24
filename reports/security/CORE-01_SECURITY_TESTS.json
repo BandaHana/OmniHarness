@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "core-01-native-edit-01",
+  "status": "completed",
+  "progress": {
+    "implementation": "complete",
+    "verification": "complete",
+    "integration": "paused"
+  },
+  "git": {
+    "branch": "integration/phase-b4-b5",
+    "commit": "c098faa97087c0cddc36940179477019d94bf2c5",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "scope": "Verified fix snapshot before writing the separate evidence commit"
+  },
+  "blockers": [],
+  "next_action": "Wait for user review. Keep Agent B integration paused.",
+  "report_type": "security_tests",
+  "summary": "Native host regression inspected real file bytes in temporary directories. The filesystem timing shim delegates to Node's actual open call.",
+  "deliverables": [
+    "reports/security/CORE-01_SECURITY_TESTS.json"
+  ],
+  "changed_files": [
+    {
+      "status": "A",
+      "path": "galaxy-code/tests/main/tools/editBoundary.test.ts"
+    }
+  ],
+  "platform": {
+    "os": "macOS",
+    "node": "v24.15.0"
+  },
+  "tests": {
+    "targeted_host": {
+      "command": "cd galaxy-code && npm test -- tests/main/tools/editBoundary.test.ts",
+      "kind": "integration_with_real_filesystem_and_controlled_timing",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0
+    },
+    "regression": {
+      "command": "cd galaxy-code && npm test",
+      "kind": "unit_and_integration",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 17,
+      "passed": 140,
+      "failed": 0,
+      "skipped": 0,
+      "not_run": 0,
+      "notes": "Includes the 20 targeted cases and all 120 pre-fix checks. Native model and ACP peer are fixtures when used."
+    },
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "kind": "static",
+      "status": "passed",
+      "exit_code": 0
+    },
+    "build": {
+      "command": "cd galaxy-code && npm run build",
+      "kind": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "notes": "Existing mixed static/dynamic import and CSS ::highlight warnings remain."
+    },
+    "electron_desktop": {
+      "command": "fixture=\"$(mktemp -d /tmp/omni-core01-electron.XXXXXX)\" && OMNI_GUI_FIXTURE=\"$fixture\" OMNI_GALAXY_SOURCE=\"$PWD/galaxy-code\" ZDOTDIR=\"$fixture\" OMNI_GUI_PROPOSAL=1 OMNI_GUI_TERMINAL=1 galaxy-code/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron \"$PWD/audit/launch-audit.cjs\"",
+      "kind": "real_electron_smoke_with_temporary_profile_and_project",
+      "status": "passed",
+      "exit_code": 0,
+      "notes": "Verified file read/write/list, Git Diff, PTY, proposal approval, stale Build refusal, diff, history and rejection. This smoke test did not invoke a live model or replay the link tests."
+    },
+    "live_model_and_opencode": {
+      "kind": "live_runtime",
+      "status": "not_run",
+      "notes": "No real API key was used. Agent B integration acceptance remains on hold."
+    }
+  },
+  "targeted_cases": [
+    {
+      "coverage": "A",
+      "count": 1,
+      "status": "passed",
+      "observed": "Existing current-chat artifact update succeeds without a prompt and its final bytes match exactly."
+    },
+    {
+      "coverage": "B",
+      "count": 3,
+      "status": "passed",
+      "observed": "Ordinary, Ask and Plan entry points refuse a linked file and preserve the destination bytes and link."
+    },
+    {
+      "coverage": "C",
+      "count": 1,
+      "status": "passed",
+      "observed": "A link chain is rejected and both reads of the outside data match their baseline bytes."
+    },
+    {
+      "coverage": "D",
+      "count": 1,
+      "status": "passed",
+      "observed": "A cyclic target is rejected and the other scheduled file retains its original bytes."
+    },
+    {
+      "coverage": "E",
+      "count": 2,
+      "status": "passed",
+      "observed": "A new file is created with existing real parents. Multiple new artifacts also work when the app artifact directories need creation."
+    },
+    {
+      "coverage": "F",
+      "count": 2,
+      "status": "passed",
+      "observed": "Linked artifact and chat ancestor directories are rejected. The destination file stays absent and the outside sentinel bytes match."
+    },
+    {
+      "coverage": "G/H/I",
+      "count": 2,
+      "status": "passed",
+      "observed": "The whole mixed patch waits for one decision while existing bytes remain unchanged and the new path stays absent. Denial preserves those conditions. Allowance produces the three expected byte sequences."
+    },
+    {
+      "coverage": "J",
+      "count": 1,
+      "status": "passed",
+      "observed": "A non-directory component causes path inspection to fail and neither checked file changes."
+    },
+    {
+      "coverage": "K",
+      "count": 4,
+      "status": "passed",
+      "observed": "Replacement while approval is pending, replacement inode before writable open, linked parent before writable open and late file creation all leave the fixture bytes intact."
+    },
+    {
+      "coverage": "regression",
+      "count": 3,
+      "status": "passed",
+      "observed": "Accept-edits still supports normal project updates and nested creation. An approved move preserves the source until approval, then writes the destination. Other-chat artifacts and prefix siblings receive no exemption."
+    }
+  ],
+  "risks": [
+    "Node pathname APIs do not expose directory-relative creation or unlink in this implementation. A concurrent same-user namespace change in the last syscall window may leave an empty new file or directory at a redirected location, or race an approved deletion. The host rechecks parent and target identity and withholds content when it observes a mismatch. The regression cases do not establish race-free pathname mutation.",
+    "Existing writes use a checked file descriptor without truncation at open. A separate process with the same OS privileges can still move that inode or modify it concurrently after the final checks. There is no OS sandbox.",
+    "Multi-file changes have a read-only preflight and a shared approval decision. After approval, disk failure or cancellation can leave a partial result, including a partially updated file. There is no atomic multi-file commit or automatic rollback.",
+    "The exemption only covers additions and in-place updates of verified current-chat Markdown or HTML in ordinary mode and Markdown in Ask or Plan. Destructive changes use the existing permission gate. If O_NOFOLLOW is unavailable, the host does not apply the artifact exemption. Windows and Linux were not exercised."
+  ]
+}
