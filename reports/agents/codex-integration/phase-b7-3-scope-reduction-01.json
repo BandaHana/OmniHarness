@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "codex-integration",
+  "task_id": "phase-b7-3-scope-reduction-01",
+  "report_type": "scope_decision_handoff",
+  "status": "completed",
+  "progress": {
+    "roadmap": "completed",
+    "scope_decision": "completed",
+    "validation": "completed",
+    "handoff": "completed",
+    "implementation": "pending"
+  },
+  "summary": "B7.3 首发采用现有 Markdown 文本评阅与 Main 权威的粗略 ETA。高级视觉任务延期，首发保留核心治理、记忆、范围核对和双 Runtime 真实验收。",
+  "deliverables": [
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/integration/B7_3_SCOPE_REDUCTION.md",
+    "reports/integration/B7_3_SCOPE_REDUCTION.json",
+    "reports/handoffs/B7-3-SCOPE-REDUCTION/HANDOFF.md",
+    "reports/agents/codex-integration/phase-b7-3-scope-reduction-01.json"
+  ],
+  "changed_files": [
+    "reports/integration/B7_FINAL_ROADMAP.md",
+    "reports/integration/B7_FINAL_ROADMAP.json",
+    "reports/integration/B7_3_SCOPE_REDUCTION.md",
+    "reports/integration/B7_3_SCOPE_REDUCTION.json",
+    "reports/handoffs/B7-3-SCOPE-REDUCTION/HANDOFF.md",
+    "reports/agents/codex-integration/phase-b7-3-scope-reduction-01.json"
+  ],
+  "tests": [
+    {
+      "command": "python3 /tmp/omniharness-b73-validate.py",
+      "status": "passed",
+      "detail": "检查两份 JSON、23 个任务与依赖、估算、本地链接和文档变更范围。"
+    },
+    {
+      "command": "git diff --cached --check",
+      "status": "passed",
+      "detail": "路线图和决策提交的差异检查。"
+    },
+    {
+      "command": "git diff --exit-code b74f20d -- galaxy-code reports/contracts AGENTS.md",
+      "status": "passed",
+      "detail": "生产代码、C01 契约和 AGENTS.md 相对工作树基线无修改。"
+    },
+    {
+      "command": "npm test / npm run typecheck / npm run build",
+      "status": "not_run",
+      "detail": "本轮只修改规划、报告与交接文档。"
+    },
+    {
+      "kind": "live_runtime",
+      "status": "not_run",
+      "detail": "等待后续 R 轨的独立授权和真实验收。"
+    }
+  ],
+  "git": {
+    "branch": "integration/phase-b7-3-scope-reduction",
+    "worktree": "worktrees/phase-b7-3-scope-reduction",
+    "commit": "0c8f80b5496acb833ba1bf0e950bba1323e68e42",
+    "commit_scope": "路线图与范围决策检查点；本报告及交接由随后的文档提交发布。",
+    "baseline_commit": "b74f20d7757e8d6b5042e47fe415aaef68be6506",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "integrated_into_main": false,
+    "pushed": false
+  },
+  "blockers": [
+    "实施待用户批准与 Antigravity 签收 C01 v1.1。真实 Runtime 验收待 R 轨独立授权。"
+  ],
+  "risks": [
+    "人日估算依赖现有渲染与刷新路径。缺少实际工时及充分的真实历史样本，批准与外部 Runtime 可用性会影响课程窗口。"
+  ],
+  "next_action": "在交接处暂停。用户批准后启动新会话，并按相同 C01 版本、Agent 文件边界及验收标准推进。"
+}
