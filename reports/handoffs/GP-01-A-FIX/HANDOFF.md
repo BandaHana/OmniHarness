@@ -19,6 +19,7 @@
 
 - Branch: `agent-a-b7-core`
 - Starting commit: `f1d82295674c4846fe4a29115f77bdb0399bdeae`
+- Fix implementation commit: `bf8d078` (report finalization follows in a separate commit).
 - Files changed: Main manager/prompt/IPC/ProposalManager, Main ProposalIntegration tests, and Agent A fix reports.
 - The companion JSON records the local implementation commit.
 

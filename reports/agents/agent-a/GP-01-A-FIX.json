@@ -33,14 +33,14 @@
   "git": {
     "branch": "agent-a-b7-core",
     "base_commit": "f1d82295674c4846fe4a29115f77bdb0399bdeae",
-    "commit": "pending",
-    "working_tree_clean": false,
-    "uncommitted_changes": "Fix implementation and handoff reports awaiting local commit."
+    "commit": "bf8d078",
+    "working_tree_clean": true,
+    "uncommitted_changes": "None after report finalization commit."
   },
   "blockers": [],
   "risks": [
     "No paid provider or live runtime was used; proposal behavior was exercised through the existing synthetic Native model path.",
     "The model is instructed to provide the prior misunderstanding and category inside the complete frozen plan; Preview returns null for absent/unrecognized fields and does not invent them."
   ],
-  "next_action": "Commit the fix locally, provide its commit and handoff to project control center, and stop for review."
+  "next_action": "Provide the local fix commit and handoff to project control center, then stop for review."
 }
