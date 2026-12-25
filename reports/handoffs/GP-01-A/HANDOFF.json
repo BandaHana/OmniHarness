@@ -9,8 +9,8 @@
   "deliverables": ["Four production Proposal routes", "Typed Preload and GalaxyApi wiring", "ProposalManager read-only and exact-ref tests"],
   "changed_files": ["galaxy-code/src/main/agent/manager.ts", "galaxy-code/src/main/ipc.ts", "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts", "galaxy-code/src/preload/index.ts", "galaxy-code/src/shared/api.ts", "galaxy-code/tests/main/omniharness/proposalManager.test.ts", "reports/agents/agent-a/GP-01-A.json", "reports/handoffs/GP-01-A/HANDOFF.md", "reports/handoffs/GP-01-A/HANDOFF.json"],
   "tests": {"status": "passed_with_build_warning", "commands": ["npx vitest run tests/main/omniharness/proposalManager.test.ts tests/shared/b7C01Contract.test.ts", "npm test", "npm run typecheck", "npm run build"], "passed": 184, "failed": 0, "skipped": 0, "details": "Targeted tests passed 32/32; full suite passed 184/184; typecheck passed. Electron Vite bundle succeeded; Swift helper compilation was blocked by cache permissions."},
-  "git": {"branch": "agent-a-b7-core", "base_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0", "commit": "pending", "working_tree_clean": false, "uncommitted_changes": "Awaiting local commit."},
+  "git": {"branch": "agent-a-b7-core", "base_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0", "commit": "7962700", "working_tree_clean": true, "uncommitted_changes": "None after report finalization commit."},
   "blockers": [],
   "risks": ["No live provider/runtime call was made.", "Swift helper was not rebuilt because its module cache was not writable."],
-  "next_action": "Record the local commit, report it to project control center, and stop for review."
+  "next_action": "Provide the local commit to project control center and stop for review."
 }

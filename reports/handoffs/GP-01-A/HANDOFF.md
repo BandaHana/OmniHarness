@@ -21,7 +21,7 @@ The C01 freeze `7b82b716957c6a1414732bd3cbba80dabf9d332c` is an ancestor of base
 - Base: `c49fadebfa74e8f3a170737c6fb6e406bce9f3c0`
 - C01 freeze: `7b82b716957c6a1414732bd3cbba80dabf9d332c`
 - Owned changes: Main manager/IPC/ProposalManager, Preload, shared API compatibility typing, ProposalManager tests, and Agent A reports.
-- Commit: recorded in the companion JSON after commit.
+- Implementation commit: `7962700` (the report finalization commit follows it).
 
 ## Limitations and next acceptance
 
