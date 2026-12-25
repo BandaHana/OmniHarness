@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-b",
+  "task_id": "golden-path-establishment-01",
+  "report_type": "handoff",
+  "status": "review_required",
+  "progress": {
+    "repository_audit": "complete",
+    "test_and_electron_verification": "complete",
+    "golden_path_spec": "complete",
+    "acceptance_matrix": "complete",
+    "progress_report": "complete",
+    "handoff": "complete",
+    "b7_batch_1_implementation": "not_started",
+    "live_native_acceptance": "not_run"
+  },
+  "summary": "Established Golden Path v1.0 spec, structured acceptance matrix, and factual B7 Batch 1 audit. Verified B7 Batch 1 is 0/6 implemented, C01 v1.1 sign-off is pending, Steps 3-4 are contract-only, Steps 2/5/8 have partial gaps, and live Native Runtime Electron acceptance is not_run. Host vitest (183/183), typecheck, Electron recovery probe, and synthetic-stream Electron UI smoke passed on 2026-12-25. Baseline tag omniharness-golden-path-v1.0 is NOT created.",
+  "deliverables": [
+    "reports/golden-path/GOLDEN_PATH_SPEC.md",
+    "reports/golden-path/GOLDEN_PATH_ACCEPTANCE.json",
+    "reports/golden-path/GOLDEN_PATH_PROGRESS.md",
+    "reports/handoffs/GOLDEN-PATH-ESTABLISHMENT/HANDOFF.md",
+    "reports/handoffs/GOLDEN-PATH-ESTABLISHMENT/HANDOFF.json",
+    "reports/agents/agent-b/golden-path-establishment-01.json"
+  ],
+  "changed_files": [
+    "reports/golden-path/GOLDEN_PATH_SPEC.md",
+    "reports/golden-path/GOLDEN_PATH_ACCEPTANCE.json",
+    "reports/golden-path/GOLDEN_PATH_PROGRESS.md",
+    "reports/handoffs/GOLDEN-PATH-ESTABLISHMENT/HANDOFF.md",
+    "reports/handoffs/GOLDEN-PATH-ESTABLISHMENT/HANDOFF.json",
+    "reports/agents/agent-b/golden-path-establishment-01.json"
+  ],
+  "tests": {
+    "passed": [
+      "npm run typecheck (worktrees/agent-a-b7-c01-contract/galaxy-code, exit 0)",
+      "npm test unsandboxed macOS host (22/22 files, 183/183 tests, 8.56s, exit 0)",
+      "Electron 41.10.7 recovery IPC probe audit/launch-execution-audit.cjs (seeded persistence, exit 0)",
+      "Electron 41.10.7 execution UI smoke audit/launch-execution-ui-audit.cjs (local synthetic model stream, exit 0)"
+    ],
+    "failed": [
+      "npm test sandboxed (180/183 passed, 3 failed due to sandbox connect EPERM 127.0.0.1 in restrictedBridge.test.ts, engineObservation.test.ts, proposalIntegration.test.ts; all passed unsandboxed)"
+    ],
+    "skipped": [],
+    "not_run": [
+      "Live Native Runtime end-to-end Electron acceptance (Provider/model/budget not yet authorized)",
+      "Live OpenCode Restricted ACP execution (out of Golden Path v1.0 Native-first baseline; binary previously not found)"
+    ]
+  },
+  "git": {
+    "branch": "agent-b-golden-path-establishment",
+    "worktree": "worktrees/agent-b-golden-path-establishment",
+    "base_branch": "integration/phase-b7-3-scope-reduction",
+    "base_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0",
+    "commit": "16c2ec1a73102ffd594b575975153f01d3f82f8c",
+    "commit_scope": "Golden Path v1.0 deliverables snapshot before handoff commit",
+    "latest_code_commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c",
+    "main_commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+    "main_uncommitted_changes": [
+      "AGENTS.md"
+    ],
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "integrated_into_main": false,
+    "pushed": false,
+    "baseline_tag_created": false
+  },
+  "blockers": [
+    "B7-C01 v1.1 (7b82b716957c6a1414732bd3cbba80dabf9d332c) pending Antigravity second-round sign-off and user approval for Batch 1.",
+    "Four C01 proposal IPC routes (getReviewState, getPreview, revise, compareRefs) are frozen types only and not registered.",
+    "C03 read-only Task/Capability/Proposal/Recovery projections are not implemented; adapter.ts drops capability snapshots and proposal status.",
+    "SidePanel Intent Preview (Markdown.tsx), 4-category correction UI, exact-ref v1->v2 comparison UX, governed quick-action cleanup, active Monitor polling, and actionable Recovery UI are not implemented.",
+    "Live Native Runtime Provider, model, budget ceiling, and isolated demo project are not yet confirmed."
+  ],
+  "risks": [
+    "CORE-01 path create/delete TOCTOU race remains open.",
+    "Multi-file Native Edit patches may be partially applied on I/O error or mid-run cancellation.",
+    "Task Git Diff shows tracked files only; untracked files appear only in WorkspaceChangeEvent checkpoints.",
+    "Real Native Runtime latency, retries, and auxiliary requests may affect demo budget and repeatability."
+  ],
+  "next_action": "Pause for user review. After user approval, sign off C01 v1.1 (7b82b71) and launch the minimal vertical slice B7-C02 (Codex) + B7-U01 (Antigravity) in independent worktrees.",
+  "handoff_document": "reports/handoffs/GOLDEN-PATH-ESTABLISHMENT/HANDOFF.md",
+  "golden_path_audit": {
+    "overall_status": "not_accepted",
+    "baseline_tag_eligible": false,
+    "b7_batch_1_implemented": "0/6",
+    "steps_fully_implemented_for_golden_path": 0,
+    "steps_core_backend_implemented": 3,
+    "steps_partially_implemented": 3,
+    "steps_contract_or_fixture_only": 2,
+    "steps_passed_electron_live_native": 0,
+    "estimated_remaining_person_days": "8–12 (5–7 working days in parallel)"
+  }
+}
