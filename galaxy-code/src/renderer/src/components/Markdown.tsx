@@ -75,10 +75,12 @@ interface MarkdownProps {
   root?: string | null
   /** Renders raw HTML through GitHub's allowlist. Off for chat, where tags in prose are usually code. */
   html?: boolean
+  /** Disables automatic loading of remote http(s) images when set to false (e.g. frozen C01 previews). */
+  allowRemoteImages?: boolean
   className?: string
 }
 
-export const Markdown = memo(function Markdown({ text, root, html, className }: MarkdownProps): ReactNode {
+export const Markdown = memo(function Markdown({ text, root, html, allowRemoteImages = true, className }: MarkdownProps): ReactNode {
   const openFile = useStore((s) => s.openFile)
 
   const components = useMemo<Components>(
@@ -127,11 +129,14 @@ export const Markdown = memo(function Markdown({ text, root, html, className }: 
       },
       img({ src, alt }) {
         const source = typeof src === 'string' ? src : ''
+        if (!allowRemoteImages && /^https?:/i.test(source)) {
+          return <span className="text-muted">[{alt || '远程图片已禁用'}]</span>
+        }
         if (!/^(https?:|data:)/i.test(source)) return <span className="text-muted">[{alt || 'image'}]</span>
         return <img src={source} alt={alt ?? ''} />
       }
     }),
-    [openFile, root]
+    [allowRemoteImages, openFile, root]
   )
 
   return (

@@ -10,6 +10,7 @@ import { unavailableAccounts } from '@shared/catalog'
 import { ChatMenuDivider, ChatMenuRow } from './ChatMenu'
 import { PLAN_FILE, planInfo } from '../lib/plan'
 import { BuildButton } from './PlanReview'
+import { IntentPreviewPanel } from './IntentPreviewPanel'
 import { ModelPicker } from './ModelPicker'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
@@ -611,6 +612,8 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
   const visualName = visual ? visualViewName(view?.content ?? '') : null
   /** Continuous Comment on a Visual View: picking goes on, one comment after another, until it is turned off. */
   const [picking, setPicking] = useState(false)
+  const [planView, setPlanView] = useState<'intent' | 'draft'>('intent')
+  const activeChatId = useStore((s) => s.activeChatId)
   const hasPreview = (isMarkdown || isSvg || visual) && !tasksFile && !locked
   // The document's or Visual View's name is its tab title.
   useEffect(() => {
@@ -684,6 +687,17 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
         )}
         {sending && <CommentBox send x={sending.x} y={sending.y} title="Message" onClose={() => setSending(null)} onSubmit={(note) => { const state = useStore.getState(); const key = state.activeChatId ?? 'new'; const current = state.composerText[key] ?? ''; state.setComposerText(key, current ? `${current.replace(/\s+$/, '')}\n${note.trim()}` : note.trim()) }} />}
         {commenting && <CommentBox x={commenting.x} y={commenting.y} title={`Comment on ${front?.meta.name || visualName || artifactTitle(file.path)}`} onClose={() => setCommenting(null)} onSubmit={(note) => addComment({ source: front?.meta.name || visualName || artifactTitle(file.path) || basename(file.path), note })} />}
+        {planFile && (
+          <Segmented<'intent' | 'draft'>
+            size="sm"
+            value={planView}
+            onChange={setPlanView}
+            options={[
+              { value: 'intent', label: '冻结方案', title: '正式方案预览、纠错与历史对比' },
+              { value: 'draft', label: '草稿', title: '编辑 plan.md 草稿文件' }
+            ]}
+          />
+        )}
         {planFile && <span className="plan-model flex min-w-0 items-center"><ModelPicker /></span>}
         {planFile && <span className={cn('ml-1', dirty && 'pointer-events-none opacity-50')} title={dirty ? 'Save the plan before building' : undefined}><BuildButton path={file.path} root={root} size="sm" openable={false} square /></span>}
       </div>
@@ -694,6 +708,8 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
           <Placeholder icon={<FileQuestion size={22} />} title="File not found" detail="It may have been moved or deleted." />
         ) : view.kind === 'binary' ? (
           <Placeholder icon={<FileText size={22} />} title="No preview for this file" detail="Open it with its default app instead." />
+        ) : planFile && planView === 'intent' ? (
+          <IntentPreviewPanel chatId={activeChatId} path={file.path} root={root} onSwitchToDraft={() => setPlanView('draft')} />
         ) : view.kind === 'image' && !(isSvg && mode === 'source') ? (
           <div className="flex h-full items-center justify-center overflow-auto p-6" style={{ background: 'repeating-conic-gradient(var(--bg-hover) 0% 25%, transparent 0% 50%) 50% / 18px 18px' }}>
             <CommentableImage src={view.dataUrl ?? ''} source={artifactTitle(file.path) ?? view.name} alt={view.name} className="rounded shadow-pop" />

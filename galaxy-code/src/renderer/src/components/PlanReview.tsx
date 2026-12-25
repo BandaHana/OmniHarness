@@ -176,7 +176,10 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
         <span className="block truncate text-fg">{summary.name}</span>
         {summary.overview && <span className="mt-1 line-clamp-3 block text-[14px] leading-[1.6] text-muted">{summary.overview}</span>}
       </button>
-      <div className="mt-3 flex justify-end">
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="rounded-md border border-line bg-bg px-3 py-1 text-[13px] text-fg transition-colors hover:bg-hover">
+          审阅与纠错
+        </button>
         <BuildButton path={latest.path} root={root} />
       </div>
     </div>
