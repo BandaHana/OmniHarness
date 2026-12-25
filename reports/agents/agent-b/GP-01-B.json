@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-b",
+  "task_id": "GP-01-B",
+  "report_type": "implementation",
+  "status": "review_required",
+  "progress": {
+    "stage": "fixture_and_unit_tested_renderer_complete",
+    "completed_items": [
+      "C01 v1.1 exact commit 7b82b716957c6a1414732bd3cbba80dabf9d332c signed off",
+      "GP-01-B1 IntentPreviewPanel with 6-item summary, legacy unknown handling, and Markdown.tsx safe rendering (no raw HTML, remote images disabled)",
+      "GP-01-B2 Four-category correction flow with pre-submit galaxy:chat-event subscription, receipt-waiting state, stop button, duplicate-submit lock, and STALE_PROPOSAL draft preservation",
+      "GP-01-B3 Version history selector, historical v1 read-only view, exact adjacent compareRefs with A->B->A RequestGenerationGuard and no numeric compare fallback",
+      "GP-01-B4 Independent Approve and Build flow preserving fresh proposals.review and exact ApprovalRecord validation",
+      "Minimal production C01 adapter with honest unavailable state and isolated typed fixtures"
+    ],
+    "pending_items": [
+      "Real C01 IPC integration testing after Codex wires proposals.getPreview, getReviewState, revise, and compareRefs",
+      "Interactive Electron GUI screenshot verification against live IPC",
+      "Real Native provider Golden Path end-to-end acceptance (requires separate user authorization)"
+    ]
+  },
+  "summary": "Implemented GP-01-B Intent Alignment Product Interface on branch agent-b-b7-product based on c49fadebfa74e8f3a170737c6fb6e406bce9f3c0. Signed off frozen C01 v1.1 (7b82b716957c6a1414732bd3cbba80dabf9d332c). Added C01 production adapter, test-only typed fixtures, IntentPreviewPanel, SidePanel plan toggle, PlanReview review/correction entry, Markdown allowRemoteImages option, and 14 new Renderer tests. Full test suite (24/24 files, 197/197 tests), typecheck, and electron-vite build all passed. Real IPC integration and live Electron GUI screenshots remain pending until Codex finishes Main/Preload wiring.",
+  "c01_signoff": {
+    "version": "1.1",
+    "commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c",
+    "status": "signed_off",
+    "b7c01_matches_base": true,
+    "blocking_issues": []
+  },
+  "deliverables": [
+    "galaxy-code/src/renderer/src/lib/proposalAdapter.ts",
+    "galaxy-code/src/renderer/src/lib/proposalFixtures.ts",
+    "galaxy-code/src/renderer/src/components/IntentPreviewPanel.tsx",
+    "galaxy-code/src/renderer/src/components/Markdown.tsx",
+    "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+    "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+    "galaxy-code/tests/renderer/proposals/proposalAdapter.test.ts",
+    "galaxy-code/tests/renderer/proposals/intentPreviewPanel.test.ts",
+    "reports/agents/agent-b/GP-01-B.json",
+    "reports/handoffs/GP-01-B/HANDOFF.md",
+    "reports/handoffs/GP-01-B/HANDOFF.json"
+  ],
+  "changed_files": [
+    { "path": "galaxy-code/src/renderer/src/components/IntentPreviewPanel.tsx", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/src/renderer/src/lib/proposalAdapter.ts", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/src/renderer/src/lib/proposalFixtures.ts", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/src/renderer/src/components/Markdown.tsx", "owner": "agent-b", "change": "modified" },
+    { "path": "galaxy-code/src/renderer/src/components/PlanReview.tsx", "owner": "agent-b", "change": "modified" },
+    { "path": "galaxy-code/src/renderer/src/components/SidePanel.tsx", "owner": "agent-b", "change": "modified" },
+    { "path": "galaxy-code/tests/renderer/proposals/proposalAdapter.test.ts", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/tests/renderer/proposals/intentPreviewPanel.test.ts", "owner": "agent-b", "change": "added" }
+  ],
+  "tests": {
+    "evidence_level": {
+      "unit_tested": true,
+      "fixture_tested": true,
+      "integration_tested": false,
+      "live_tested": false,
+      "electron_screenshots": "not_run"
+    },
+    "commands": [
+      {
+        "command": "npm test -- tests/renderer/proposals/proposalAdapter.test.ts tests/renderer/proposals/intentPreviewPanel.test.ts",
+        "status": "passed",
+        "result": "2 passed (2), 14 passed (14)"
+      },
+      {
+        "command": "npm test",
+        "status": "passed",
+        "result": "24 passed (24), 197 passed (197) (run outside sandbox for localhost MCP bridge tests)"
+      },
+      {
+        "command": "npm run typecheck",
+        "status": "passed",
+        "result": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json exited 0"
+      },
+      {
+        "command": "npx electron-vite build",
+        "status": "passed",
+        "result": "Main, preload, and renderer built successfully (1 pre-existing CSS ::highlight warning)"
+      }
+    ],
+    "passed": 197,
+    "failed": 0,
+    "skipped": 0,
+    "not_run": [
+      "Real C01 IPC integration tests (awaiting Codex Main/Preload wiring)",
+      "Electron GUI interactive screenshot capture (awaiting wired IPC environment)",
+      "Live Native provider run (not authorized in this task)"
+    ]
+  },
+  "git": {
+    "branch": "agent-b-b7-product",
+    "base_branch": "integration/phase-b7-3-scope-reduction",
+    "base_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0",
+    "implementation_commit": "80034d1e0db92f7118481aa775e3074a592919e4",
+    "commit": "80034d1e0db92f7118481aa775e3074a592919e4",
+    "worktree": "worktrees/agent-b-b7-product",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "pushed": false,
+    "merged": false
+  },
+  "blockers": [
+    "Main/Preload C01 routes (proposals.getPreview, getReviewState, revise, compareRefs) are not yet registered on base commit c49fade; real IPC verification awaits Codex GP-01-A integration."
+  ],
+  "risks": [
+    "Real IPC payloads from Codex GP-01-A must match frozen C01 v1.1 (7b82b71) exactly, including C01Result envelopes and error codes (STALE_PROPOSAL, BUSY, RUNTIME_UNSUPPORTED).",
+    "Container component event-loop behavior (pre-submit onChatEvent subscription and accepted-waiting transition) is implemented in IntentPreviewPanel.tsx and requires live IPC + Electron verification during integration."
+  ],
+  "next_action": "Stop and await Project Control Center review. Integrate agent-b-b7-product with Codex GP-01-A (Main/Preload C01 IPC) on a dedicated integration branch, then run live Electron IPC verification and capture screenshots."
+}
