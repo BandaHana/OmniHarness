@@ -8,6 +8,7 @@ import { freezeSnapshot } from '../runtime/capabilityModel'
 import { latestApproval, latestVersion, normalizeProposalContent, proposalContentHash, sameRef, sameScope } from './proposalModel'
 import { ProposalRepository } from './proposalRepository'
 import { readPlanDraft } from './planDraft'
+import type { ProposalComparisonRequest, IntentPreview } from '@shared/b7C01'
 
 export interface ProposalContext {
   readonly chatId: string
@@ -177,6 +178,57 @@ export class ProposalManager {
 
   getVersion(chatId: string, version: number): Promise<ProposalVersion | undefined> {
     return this.repository.transaction(chatId, (current) => current?.versions.find((entry) => entry.version === version))
+  }
+
+  getDocument(chatId: string): Promise<ProposalDocument | null> {
+    return this.repository.get(chatId)
+  }
+
+  async getPreview(context: ProposalContext, ref: ProposalRef): Promise<IntentPreview | null> {
+    return this.repository.transaction(context.chatId, (current) => {
+      if (!current) return null
+      assertOwner(current, context)
+      if (ref.proposalId !== current.proposal.proposalId) throw new Error('Proposal belongs to a different chat or project.')
+      const version = current.versions.find((entry) => entry.version === ref.version)
+      if (!version) return null
+      if (!sameRef(version, ref)) throw new Error('Proposal version hash is stale.')
+      const headings = ['任务目标', '预期结果', '主要步骤', '预计文件或模块', '技术假设', '不确定性']
+      const sections = new Map<string, string[]>()
+      let active: string | null = null
+      for (const line of version.content.split(/\r?\n/)) {
+        const heading = /^##\s+(.+?)\s*$/.exec(line)?.[1]
+        if (heading) { active = headings.includes(heading) ? heading : null; if (active && !sections.has(active)) sections.set(active, []); continue }
+        if (active) sections.get(active)!.push(line)
+      }
+      const value = (name: string): string | null => {
+        const lines = sections.get(name)
+        if (!lines) return null
+        const text = lines.join('\n').trim()
+        return text || null
+      }
+      const list = (name: string): readonly string[] | null => {
+        const text = value(name)
+        return text ? text.split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, '').trim()).filter(Boolean) : null
+      }
+      return freezeSnapshot({ version, previewMarkdown: version.content, summary: {
+        goal: value(headings[0]), expectedOutcome: value(headings[1]), steps: list(headings[2]),
+        expectedFiles: list(headings[3])?.map((label) => ({ kind: 'module' as const, label })) ?? null,
+        assumptions: list(headings[4]), uncertainties: list(headings[5])
+      } })
+    })
+  }
+
+  async compareRefs(input: ProposalComparisonRequest): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]> {
+    if (input.from.proposalId !== input.to.proposalId) throw new Error('Proposal references conflict.')
+    return this.repository.transaction(input.chatId, (current) => {
+      if (!current) throw new Error('Proposal version not found.')
+      if (current.proposal.proposalId !== input.from.proposalId || current.proposal.chatId !== input.chatId) throw new Error('Proposal references conflict.')
+      const from = current.versions.find((v) => v.version === input.from.version)
+      const to = current.versions.find((v) => v.version === input.to.version)
+      if (!from || !to) throw new Error('Proposal version not found.')
+      if (!sameRef(from, input.from) || !sameRef(to, input.to)) throw new Error('Proposal version hash is stale.')
+      return diffLines(from.content, to.content).map((part) => ({ type: part.added ? 'added' : part.removed ? 'removed' : 'unchanged', text: part.value }))
+    })
   }
 
   async compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]> {

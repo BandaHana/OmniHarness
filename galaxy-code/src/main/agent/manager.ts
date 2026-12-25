@@ -51,6 +51,7 @@ import { AgentTeam } from './team'
 import { observeRuntimeCapabilities, runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import type { RuntimeId } from '@shared/omniharness'
 import type { ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput } from '@shared/proposals'
+import type { CorrectionRequest, ProposalComparisonRequest, ProposalReviewState } from '@shared/b7C01'
 import { ProposalManager, type ApprovedBuild, type ProposalContext } from '../omniharness/collaboration/proposalManager'
 import { ProposalRepository } from '../omniharness/collaboration/proposalRepository'
 import { assertPlanPath, planDraftPath } from '../omniharness/collaboration/planDraft'
@@ -263,6 +264,58 @@ class ChatManager {
   compareProposal(chatId: string, from: number, to: number) {
     this.session(chatId)
     return this.proposals.compare(chatId, from, to)
+  }
+
+  async getProposalPreview(chatId: string, ref: import('@shared/proposals').ProposalRef) {
+    const session = this.session(chatId)
+    return this.proposals.getPreview(this.proposalContext(session), ref)
+  }
+
+  async getProposalReviewState(chatId: string): Promise<ProposalReviewState> {
+    const session = this.session(chatId)
+    const context = this.proposalContext(session)
+    const document = await this.proposals.getDocument(chatId)
+    if (!document) return { governed: false, latest: null, versions: [], planPath: null, correctionMode: context.scope?.runtimeId === 'galaxy-native' ? 'native-plan' : context.scope ? 'switch-to-native' : 'unavailable' }
+    if (document.proposal.chatId !== chatId || document.proposal.projectId !== context.projectId) throw new Error('Proposal belongs to a different chat or project.')
+    const latest = document.versions.at(-1)!
+    const approval = document.approvals.filter((entry) => entry.version === latest.version).at(-1)
+    const tasks = await this.governance.repository.list({ chatId })
+    let buildBlocker: ProposalReviewState['latest'] extends infer _T ? import('@shared/b7C01').BuildBlocker | null : never = null
+    if (tasks.some((task) => task.proposal.proposalId === latest.proposalId && task.proposal.version === latest.version)) buildBlocker = 'approval-consumed'
+    else if (session.running) buildBlocker = 'busy'
+    else if (!approval) buildBlocker = 'approval-required'
+    else if (approval.status === 'rejected') buildBlocker = 'rejected'
+    else if (approval.status === 'revoked') buildBlocker = 'revoked'
+    else if (approval.status === 'superseded') buildBlocker = 'superseded'
+    else if (!context.scope || !sameScope(approval.approvalScope, context.scope)) buildBlocker = 'scope-changed'
+    return { governed: true, latest: { ref: latest, status: document.proposal.status, buildBlocker },
+      versions: document.versions.map((version) => ({ ref: version, parentVersion: version.parentVersion, createdAt: version.createdAt,
+        status: document.approvals.filter((entry) => entry.version === version.version).at(-1)?.status ?? 'awaiting-approval' })),
+      planPath: planDraftPath(chatId), correctionMode: context.scope?.runtimeId === 'galaxy-native' ? 'native-plan' : context.scope ? 'switch-to-native' : 'unavailable' }
+  }
+
+  async compareProposalRefs(input: ProposalComparisonRequest) {
+    this.session(input.chatId)
+    return this.proposals.compareRefs(input)
+  }
+
+  async reviseProposal(input: CorrectionRequest): Promise<{ accepted: true }> {
+    const session = this.session(input.chatId)
+    const context = this.proposalContext(session)
+    if (!input || !['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(input.category) ||
+        typeof input.text !== 'string' || input.text.trim().length < 1 || input.text.trim().length > 4000) throw new Error('Invalid correction request.')
+    if (context.scope?.runtimeId !== 'galaxy-native') throw new Error('Proposal revision requires Galaxy Native Plan.')
+    if (session.running || session.chat.queued.length) throw new Error('A chat turn is already active.')
+    const document = await this.proposals.getDocument(input.chatId)
+    const current = document?.versions.at(-1)
+    if (!current || current.proposalId !== input.expected.proposalId || current.version !== input.expected.version || current.contentHash !== input.expected.contentHash) {
+      throw new Error('Proposal version or hash is stale. Review the latest version.')
+    }
+    const latest = await this.proposals.getPreview(context, input.expected)
+    if (!latest) throw new Error('Proposal version not found.')
+    const revision = `The user explicitly corrected the previous understanding (${input.category}). Preserve the original user goal and produce a complete revised plan, not a patch.\nPrevious plan:\n${latest.version.content}\n\nUser correction:\n${input.text.trim()}`
+    await this.send({ chatId: input.chatId, text: revision, attachments: [], mode: 'plan' })
+    return { accepted: true }
   }
 
   private async guardOrdinaryTurn(session: Session, mode?: AgentMode): Promise<void> {

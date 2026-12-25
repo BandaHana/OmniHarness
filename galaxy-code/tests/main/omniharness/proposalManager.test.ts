@@ -94,6 +94,20 @@ describe('Proposal lifecycle and storage', () => {
     await expect(reader.withApproved(context, { ...v2, approvalId: approved.approvalId }, (value) => value)).rejects.toThrow('active approval')
   })
 
+  it('projects a frozen preview and compares exact references without reading or writing the draft', async () => {
+    draft = '## 任务目标\n修正目标\n\n## 预期结果\n完整结果\n\n## 主要步骤\n- 一步\n\n## 预计文件或模块\n- 未知：尚未分析\n\n## 技术假设\n- 假设一\n\n## 不确定性\n- 不确定一\n'
+    const v1 = await manager.capturePlan(context, origin)
+    const preview = await manager.getPreview(context, v1)
+    expect(preview?.summary).toMatchObject({ goal: '修正目标', expectedOutcome: '完整结果', steps: ['一步'], assumptions: ['假设一'] })
+    expect(preview?.version).toEqual(v1)
+    const before = await readFile(repo.file('chat'), 'utf8')
+    draft = 'unsaved changed draft'
+    const from = { proposalId: v1.proposalId, version: 1, contentHash: v1.contentHash }
+    await expect(manager.compareRefs({ chatId: 'chat', from, to: { ...from, contentHash: 'bad' } })).rejects.toThrow(/hash/i)
+    await expect(manager.getPreview({ ...context, chatId: 'other' }, v1)).resolves.toBeNull()
+    expect(await readFile(repo.file('chat'), 'utf8')).toBe(before)
+  })
+
   it('requires an approval and returns precisely the frozen complete content', async () => {
     const v1 = await manager.capturePlan(context, origin)
     await expect(manager.withApproved(context, { ...v1, approvalId: 'missing' }, (build) => build)).rejects.toThrow('active approval')

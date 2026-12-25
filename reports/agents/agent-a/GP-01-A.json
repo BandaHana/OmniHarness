@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-a",
+  "task_id": "GP-01-A",
+  "report_type": "development",
+  "status": "review_required",
+  "progress": 100,
+  "summary": "Implemented four frozen Proposal IPC routes in Main and Preload, backed by the existing ProposalManager and Native Plan flow. Full automated suite and typecheck passed; build bundles completed with a Swift helper cache permission warning.",
+  "deliverables": [
+    "getPreview reads exact persisted ProposalVersion content and projects the six frozen headings without draft access.",
+    "getReviewState projects persisted versions, approval state, current Plan path, correction mode, and a non-authorizing BuildBlocker.",
+    "compareRefs validates chat ownership and both exact refs before reusing line diff logic.",
+    "revise validates Native runtime, current exact ref, correction category/text, and chat activity, then submits a complete Native Plan correction through the existing ChatManager flow.",
+    "Four routes are exposed through typed GalaxyApi and Preload while legacy methods remain present."
+  ],
+  "changed_files": [
+    "galaxy-code/src/main/agent/manager.ts",
+    "galaxy-code/src/main/ipc.ts",
+    "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+    "galaxy-code/src/preload/index.ts",
+    "galaxy-code/src/shared/api.ts",
+    "galaxy-code/tests/main/omniharness/proposalManager.test.ts",
+    "reports/agents/agent-a/GP-01-A.json",
+    "reports/handoffs/GP-01-A/HANDOFF.md",
+    "reports/handoffs/GP-01-A/HANDOFF.json"
+  ],
+  "tests": {
+    "targeted": { "status": "passed", "commands": ["npx vitest run tests/main/omniharness/proposalManager.test.ts tests/shared/b7C01Contract.test.ts"], "passed": 32, "failed": 0, "skipped": 0 },
+    "proposal_integration": { "status": "passed", "commands": ["npm test"], "passed": 14, "failed": 0, "skipped": 0 },
+    "full_suite": { "status": "passed", "commands": ["npm test"], "passed": 184, "failed": 0, "skipped": 0 },
+    "typecheck": { "status": "passed", "commands": ["npm run typecheck"], "passed": 1, "failed": 0, "skipped": 0 },
+    "build": { "status": "passed_with_warning", "commands": ["npm run build"], "passed": 1, "failed": 0, "skipped": 0, "details": "Electron Vite Main, Preload, and Renderer bundles completed. prepare:computer could not compile its Swift helper because ~/.cache/clang/ModuleCache was not writable; the build script continued." }
+  },
+  "git": {
+    "branch": "agent-a-b7-core",
+    "base_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0",
+    "commit": "pending",
+    "working_tree_clean": false,
+    "uncommitted_changes": "Implementation and report changes awaiting local commit."
+  },
+  "blockers": [],
+  "risks": [
+    "Correction generation was validated through the existing synthetic Native Plan integration suite; no paid provider or live runtime request was made.",
+    "The existing build helper script still reports a Swift module-cache permission failure even though Electron Vite bundling exits successfully.",
+    "ReviewState BuildBlocker is informational only; governed Build continues to rely on the existing exact approval admission checks."
+  ],
+  "next_action": "Commit this work locally, then provide the commit and handoff to the project control center for review. Do not merge or push."
+}

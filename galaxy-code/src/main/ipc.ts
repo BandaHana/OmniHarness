@@ -351,6 +351,22 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'proposals.review': (chatId: string, path: string) => manager.reviewProposal(chatId, path),
     'proposals.decide': (chatId: string, input: ProposalDecisionInput) => manager.decideProposal(chatId, input),
     'proposals.compare': (chatId: string, from: number, to: number) => manager.compareProposal(chatId, from, to),
+    'proposals.getPreview': async (chatId: string, ref: import('@shared/proposals').ProposalRef) => {
+      try { const data = await manager.getProposalPreview(chatId, ref); return data ? { ok: true as const, data } : { ok: false as const, error: { code: 'NOT_FOUND' as const, message: 'Proposal version not found.' } } }
+      catch (err) { return { ok: false as const, error: { code: /stale|hash/i.test(String(err)) ? 'STALE_PROPOSAL' as const : /belong|conflict/i.test(String(err)) ? 'CONFLICT' as const : 'INVALID_ARGUMENT' as const, message: err instanceof Error ? err.message : 'Proposal request failed.' } } }
+    },
+    'proposals.getReviewState': async (chatId: string) => {
+      try { return { ok: true as const, data: await manager.getProposalReviewState(chatId) } }
+      catch (err) { return { ok: false as const, error: { code: 'UNAVAILABLE' as const, message: err instanceof Error ? err.message : 'Proposal state unavailable.' } } }
+    },
+    'proposals.revise': async (input: import('@shared/b7C01').CorrectionRequest) => {
+      try { return { ok: true as const, data: await manager.reviseProposal(input) } }
+      catch (err) { const message = err instanceof Error ? err.message : 'Proposal revision failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /active|queued|busy/i.test(message) ? 'BUSY' as const : /Native/i.test(message) ? 'RUNTIME_UNSUPPORTED' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
+    },
+    'proposals.compareRefs': async (input: import('@shared/b7C01').ProposalComparisonRequest) => {
+      try { return { ok: true as const, data: await manager.compareProposalRefs(input) } }
+      catch (err) { const message = err instanceof Error ? err.message : 'Proposal comparison failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /conflict|belong/i.test(message) ? 'CONFLICT' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
+    },
     'chats.send': (input: SendInput) => {
       const win = requestWindow()
       const status = store.chats.get(input.chatId)?.status

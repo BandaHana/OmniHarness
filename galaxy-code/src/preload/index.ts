@@ -31,7 +31,11 @@ const api: GalaxyApi = {
   proposals: {
     review: call('proposals.review'),
     decide: call('proposals.decide'),
-    compare: call('proposals.compare')
+    compare: call('proposals.compare'),
+    getPreview: call('proposals.getPreview'),
+    getReviewState: call('proposals.getReviewState'),
+    revise: call('proposals.revise'),
+    compareRefs: call('proposals.compareRefs')
   },
   bootstrap: call('bootstrap'),
   windows: {

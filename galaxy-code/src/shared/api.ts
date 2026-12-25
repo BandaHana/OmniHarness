@@ -2,6 +2,7 @@ import type { ExecutionApi } from './execution'
 import type { ProviderId } from './catalog'
 import type { CorePing, CoreStatus } from './pythonCore'
 import type { ProposalDecisionInput, ProposalReview, ApprovalRecord } from './proposals'
+import type { C01Result, CorrectionRequest, IntentPreview, ProposalComparisonRequest, ProposalReviewState } from './b7C01'
 import type {
   AgentRunPatch, PagePromptInput, PagePromptAnswer,
   AccountId,
@@ -160,6 +161,10 @@ export interface GalaxyApi {
     review(chatId: string, path: string): Promise<ProposalReview | null>
     decide(chatId: string, input: ProposalDecisionInput): Promise<ApprovalRecord>
     compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>
+    getPreview(chatId: string, proposal: import('./proposals').ProposalRef): Promise<C01Result<IntentPreview>>
+    getReviewState(chatId: string): Promise<C01Result<ProposalReviewState>>
+    revise(input: CorrectionRequest): Promise<C01Result<{ accepted: true }>>
+    compareRefs(input: ProposalComparisonRequest): Promise<C01Result<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>>
   }
 
   files: {
