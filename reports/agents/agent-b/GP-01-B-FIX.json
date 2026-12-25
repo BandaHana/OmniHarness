@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-b",
+  "task_id": "GP-01-B-FIX",
+  "report_type": "bugfix",
+  "status": "review_required",
+  "progress": {
+    "stage": "review_fixes_implemented_and_behavioral_tested",
+    "completed_items": [
+      "Extracted deterministic RevisionController (src/renderer/src/lib/revisionController.ts) and wired it into IntentPreviewPanel",
+      "Fixed accepted-waiting terminal exits for idle-without-new-version, generation error, chat-removed, and stop while preserving user draft, category, and original expectedRef",
+      "Ignored pre-receipt idle/error events from earlier turns unless an active turn was observed, and ignored other chats' events",
+      "Fixed STALE_PROPOSAL closed loop: preserved original draft/category/expectedRef with no auto-resend or auto-rebind, and added explicit user action '基于最新版本 vX 重新提交'",
+      "Added freshReviewGuard (RequestGenerationGuard) to prevent late proposals.review responses from overwriting newer state",
+      "Added pure canBuildDisplayedVersion guard enforcing exact proposalId/version/contentHash match between displayed preview, latestApproval, and latestDocVersion",
+      "Kept historical version selection strictly read-only via getPreview without calling proposals.review",
+      "Added 9 behavioral tests covering pre-receipt events, normal v2, idle-no-new-version, error, stop, stale explicit resubmit, duplicate submit suppression, late responses after chat switch, and Build authorization guards"
+    ],
+    "pending_items": [
+      "Real C01 IPC integration testing after Codex completes GP-01-A Main/Preload wiring",
+      "Electron GUI live screenshot capture against wired IPC",
+      "Real Native provider Golden Path verification (not authorized)"
+    ]
+  },
+  "summary": "Completed GP-01-B-FIX on branch agent-b-b7-product from f34f12d. Resolved all three Project Control Center review findings: (1) revision terminal states exiting accepted-waiting while preserving draft and ignoring pre-receipt idle/error noise; (2) STALE_PROPOSAL explicit user rebind & resubmit on latest version without auto-rebind or auto-resend; (3) consistent generation guards across revise, poll, and freshReview plus strict exact-version Build validation and read-only historical browsing. Added 9 behavioral tests (25/25 files, 206/206 tests passed), typecheck passed, electron-vite build passed. Real IPC and live Provider verification remain not_run pending Core integration.",
+  "deliverables": [
+    "galaxy-code/src/renderer/src/lib/revisionController.ts",
+    "galaxy-code/src/renderer/src/components/IntentPreviewPanel.tsx",
+    "galaxy-code/tests/renderer/proposals/revisionController.test.ts",
+    "galaxy-code/tests/renderer/proposals/intentPreviewPanel.test.ts",
+    "reports/agents/agent-b/GP-01-B-FIX.json",
+    "reports/handoffs/GP-01-B-FIX/HANDOFF.md",
+    "reports/handoffs/GP-01-B-FIX/HANDOFF.json"
+  ],
+  "changed_files": [
+    { "path": "galaxy-code/src/renderer/src/lib/revisionController.ts", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/src/renderer/src/components/IntentPreviewPanel.tsx", "owner": "agent-b", "change": "modified" },
+    { "path": "galaxy-code/tests/renderer/proposals/revisionController.test.ts", "owner": "agent-b", "change": "added" },
+    { "path": "galaxy-code/tests/renderer/proposals/intentPreviewPanel.test.ts", "owner": "agent-b", "change": "modified" }
+  ],
+  "tests": {
+    "evidence_level": {
+      "unit_tested": true,
+      "fixture_tested": true,
+      "behavioral_state_tested": true,
+      "integration_tested": false,
+      "live_tested": false,
+      "electron_screenshots": "not_run"
+    },
+    "commands": [
+      {
+        "command": "npm test -- tests/renderer/proposals/",
+        "status": "passed",
+        "result": "3 passed (3), 23 passed (23)"
+      },
+      {
+        "command": "npm test",
+        "status": "passed",
+        "result": "25 passed (25), 206 passed (206) (run outside sandbox for localhost MCP bridge tests)"
+      },
+      {
+        "command": "npm run typecheck",
+        "status": "passed",
+        "result": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json exited 0"
+      },
+      {
+        "command": "npx electron-vite build",
+        "status": "passed",
+        "result": "Main, preload, and renderer built successfully (1 pre-existing CSS ::highlight warning)"
+      }
+    ],
+    "passed": 206,
+    "failed": 0,
+    "skipped": 0,
+    "not_run": [
+      "Real C01 IPC integration tests (awaiting Codex GP-01-A Main/Preload wiring)",
+      "Electron GUI live screenshot capture (awaiting wired IPC environment)",
+      "Live Native provider verification (not authorized)"
+    ]
+  },
+  "git": {
+    "branch": "agent-b-b7-product",
+    "base_commit": "f34f12d",
+    "implementation_commit": "94f139b92576f6ace972992674ca37135cb5a10d",
+    "commit": "94f139b92576f6ace972992674ca37135cb5a10d",
+    "worktree": "worktrees/agent-b-b7-product",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "pushed": false,
+    "merged": false
+  },
+  "blockers": [
+    "Main/Preload C01 routes are not yet integrated in this branch; real IPC verification awaits Codex GP-01-A."
+  ],
+  "risks": [
+    "Live chat-event emission ordering from Codex's Main implementation should be re-verified during integration testing against RevisionController."
+  ],
+  "next_action": "Stop and await Project Control Center re-review of GP-01-B-FIX. Do not merge or push."
+}
