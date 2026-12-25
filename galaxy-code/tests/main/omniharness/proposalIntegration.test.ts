@@ -339,6 +339,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(stored?.versions[0].content).toBe(v1Text)
     expect(stored?.versions[0].contentHash).toBe(v1Hash)
     expect(stored?.versions).toHaveLength(2)
+    await expect(manager.send(build(chat, stored!.versions[1], 'unapproved-v2'))).rejects.toThrow()
     await expect(manager.send(build(chat, stored!.versions[1], 'old-approval'))).rejects.toThrow()
   })
 
