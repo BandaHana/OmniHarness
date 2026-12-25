@@ -1,0 +1,521 @@
+{
+  "schema_version": "1.0",
+  "spec_version": "1.0",
+  "evaluated_at": "2026-12-25",
+  "evaluator": "agent-b",
+  "overall_status": "not_accepted",
+  "baseline_git": {
+    "main_branch": "main",
+    "main_commit": "13507b650e883a4e349ec1f131ec8c3b71dfa446",
+    "main_uncommitted_changes": [
+      "AGENTS.md"
+    ],
+    "integration_branch": "integration/phase-b7-3-scope-reduction",
+    "integration_commit": "c49fadebfa74e8f3a170737c6fb6e406bce9f3c0",
+    "latest_code_branch": "agent-a-b7-c01-contract",
+    "code_commit": "7b82b716957c6a1414732bd3cbba80dabf9d332c",
+    "code_diff_between_c01_tip_and_b7_3": "none",
+    "c01_v1_1_ui_signoff": "pending",
+    "previous_ui_review_branch": "agent-b-b7-c01-review",
+    "previous_ui_review_commit": "a32b49e33f07f9b5602c7ffbf2a17618fcffd29d",
+    "previous_ui_reviewed_contract_commit": "95497ace342afdef69724e8a14e7570b71e9cb3d",
+    "b7_batch_1_implemented_tasks": 0,
+    "b7_batch_1_total_tasks": 6,
+    "b7_batch_1_tasks": [
+      "B7-C02",
+      "B7-C03",
+      "B7-U01",
+      "B7-U02",
+      "B7-U03",
+      "B7-I01"
+    ]
+  },
+  "baseline_tag": {
+    "name": "omniharness-golden-path-v1.0",
+    "created": false,
+    "eligible": false,
+    "blocking_reason": "B7 Batch 1 is 0/6 implemented, C01 v1.1 contract sign-off is pending, Steps 3-4 are contract-only, Steps 2/5/8 have functional/UX gaps, and no live Native Runtime Electron end-to-end acceptance has been run."
+  },
+  "completion_summary": {
+    "steps_total": 8,
+    "steps_fully_implemented_for_golden_path": 0,
+    "steps_core_backend_implemented": 3,
+    "steps_partially_implemented": 3,
+    "steps_contract_or_fixture_only": 2,
+    "steps_wired_real_ipc_complete": 3,
+    "steps_wired_real_ipc_partial": 3,
+    "steps_not_wired_for_golden_path_ipc": 2,
+    "steps_passed_electron_synthetic_smoke": 3,
+    "steps_passed_electron_live_native_acceptance": 0,
+    "step_buckets": {
+      "core_or_base_implemented": [
+        "step_1",
+        "step_6",
+        "step_7"
+      ],
+      "partially_implemented": [
+        "step_2",
+        "step_5",
+        "step_8"
+      ],
+      "contract_or_fixture_only": [
+        "step_3",
+        "step_4"
+      ],
+      "wired_real_ipc_complete": [
+        "step_1",
+        "step_6",
+        "step_7"
+      ],
+      "wired_real_ipc_partial": [
+        "step_2",
+        "step_5",
+        "step_8"
+      ],
+      "not_wired_real_ipc": [
+        "step_3",
+        "step_4"
+      ],
+      "passed_electron_synthetic_smoke": [
+        "step_6 (v1 only via script)",
+        "step_7 (synthetic model stream)",
+        "step_8 (core monitor, diff, cancel; recovery via seeded probe)"
+      ],
+      "passed_electron_live_native": []
+    }
+  },
+  "steps": [
+    {
+      "step_number": 1,
+      "id": "step_1",
+      "title": "User Intent",
+      "implementation_status": "implemented_base",
+      "ipc_status": "wired",
+      "wired_ipc_routes": [
+        "chats.create",
+        "chats.send"
+      ],
+      "missing_ipc_routes": [],
+      "ui_status": "Base Composer input and Plan mode exist; governed-chat quick-action cleanup is missing.",
+      "electron_synthetic_verification": "not_run",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/renderer/src/components/Composer.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+        "galaxy-code/src/renderer/src/App.tsx",
+        "galaxy-code/src/main/ipc.ts",
+        "galaxy-code/src/main/agent/manager.ts"
+      ],
+      "verified_behavior": [
+        "Chat creation and message submission are wired through Electron IPC (chats.create, chats.send).",
+        "ChatManager.guardOrdinaryTurn() blocks ordinary non-Plan/Ask turns on versioned proposal chats."
+      ],
+      "gaps": [
+        "Plan mode entry disappears after turn 1, relying on Shift+Tab or /plan.",
+        "Continue (Composer.tsx), Ask the agent to resolve (SidePanel.tsx), and Fix with Agent (App.tsx) still trigger ordinary sends that fail on governed chats.",
+        "No Golden Path Electron E2E test exercises user natural-language input through Plan generation."
+      ],
+      "required_tasks": [
+        "B7-U02",
+        "B7-I01"
+      ]
+    },
+    {
+      "step_number": 2,
+      "id": "step_2",
+      "title": "Proposal v1",
+      "implementation_status": "partially_implemented",
+      "ipc_status": "partially_wired",
+      "wired_ipc_routes": [
+        "chats.send",
+        "proposals.review"
+      ],
+      "missing_ipc_routes": [],
+      "ui_status": "Legacy plan.md artifact card displays raw YAML frontmatter; no 6-section Intent Preview format enforcement.",
+      "electron_synthetic_verification": "not_run",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/main/agent/prompt.ts",
+        "galaxy-code/src/main/agent/manager.ts",
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+        "galaxy-code/src/main/omniharness/collaboration/proposalRepository.ts"
+      ],
+      "verified_behavior": [
+        "ProposalManager.capturePlan() freezes immutable ProposalVersion v1 with SHA-256 hash and parentVersion: null.",
+        "Unit and integration tests cover ProposalVersion persistence and hash verification."
+      ],
+      "gaps": [
+        "planMode() in prompt.ts does not instruct Native Agent to output the C01 v1.1 six required headings (任务目标, 预期结果, 主要步骤, 预计文件或模块, 技术假设, 不确定性).",
+        "Real Native Runtime generation of Proposal v1 has not been executed (not_run)."
+      ],
+      "required_tasks": [
+        "B7-C02",
+        "B7-I01",
+        "B7-R02"
+      ]
+    },
+    {
+      "step_number": 3,
+      "id": "step_3",
+      "title": "Intent Preview",
+      "implementation_status": "contract_only",
+      "ipc_status": "not_wired",
+      "wired_ipc_routes": [],
+      "missing_ipc_routes": [
+        "proposals.getReviewState",
+        "proposals.getPreview"
+      ],
+      "ui_status": "Current PlanReview.tsx uses a 480px x 38vh raw <pre> popover with YAML frontmatter; no formal SidePanel 6-section Markdown.tsx Intent Preview.",
+      "electron_synthetic_verification": "not_run",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/shared/b7C01.ts",
+        "galaxy-code/tests/shared/b7C01Contract.test.ts",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "galaxy-code/src/renderer/src/components/SidePanel.tsx",
+        "galaxy-code/src/renderer/src/components/Markdown.tsx"
+      ],
+      "verified_behavior": [
+        "IntentSummary, IntentPreview, ExpectedFile, ProposalReviewState, and C01ProposalApi signatures are frozen in src/shared/b7C01.ts and type-tested."
+      ],
+      "gaps": [
+        "proposals.getReviewState and proposals.getPreview are NOT declared in GalaxyApi, NOT exposed in preload/index.ts, and NOT registered in main/ipc.ts.",
+        "No deterministic 6-section parser/projector exists in Main ProposalManager.",
+        "No SidePanel Intent Preview component renders frozen proposal versions via Markdown.tsx with the six required fields and unknown fallbacks."
+      ],
+      "required_tasks": [
+        "B7-C02",
+        "B7-C03",
+        "B7-U01",
+        "B7-I01"
+      ]
+    },
+    {
+      "step_number": 4,
+      "id": "step_4",
+      "title": "User Correction",
+      "implementation_status": "contract_only",
+      "ipc_status": "not_wired",
+      "wired_ipc_routes": [],
+      "missing_ipc_routes": [
+        "proposals.revise"
+      ],
+      "ui_status": "Reject only shows static text ('Revise in Plan mode to create a new version.'); no 4-category correction UI or misunderstanding restatement display.",
+      "electron_synthetic_verification": "not_run",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/shared/b7C01.ts",
+        "galaxy-code/tests/shared/b7C01Contract.test.ts",
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+        "galaxy-code/src/main/agent/prompt.ts",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx"
+      ],
+      "verified_behavior": [
+        "CorrectionCategory (4 categories), CorrectionRequest, CorrectionReceipt, and C01ProposalApi.revise are frozen in src/shared/b7C01.ts.",
+        "ProposalManager.beginRevision() revokes prior approval at the storage level when a Plan revision turn starts."
+      ],
+      "gaps": [
+        "proposals.revise is NOT registered in main/ipc.ts, preload/index.ts, or GalaxyApi.",
+        "No 4-category correction form UI (misunderstanding, goal-mismatch, missing-requirement, outcome-change) or STALE_PROPOSAL draft preservation exists.",
+        "planMode() does not require Agent to explain previousMisunderstanding before generating a revised proposal.",
+        "Ordinary follow-up chat messages on governed chats are rejected by guardOrdinaryTurn()."
+      ],
+      "required_tasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-U02",
+        "B7-I01"
+      ]
+    },
+    {
+      "step_number": 5,
+      "id": "step_5",
+      "title": "Proposal v2",
+      "implementation_status": "partially_implemented",
+      "ipc_status": "partially_wired",
+      "wired_ipc_routes": [
+        "proposals.compare"
+      ],
+      "missing_ipc_routes": [
+        "proposals.compareRefs"
+      ],
+      "ui_status": "BuildButton supports adjacent <pre> inline diff via legacy numeric proposals.compare; no exact-ref compareRefs UI in SidePanel.",
+      "electron_synthetic_verification": "not_run",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+        "galaxy-code/src/main/ipc.ts",
+        "galaxy-code/src/shared/b7C01.ts",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx"
+      ],
+      "verified_behavior": [
+        "ProposalManager appends immutable v2 (parentVersion: 1), preserves v1 unchanged, and records supersede/revoke on prior approvals.",
+        "Legacy numeric proposals.compare(chatId, from, to) is wired and tested via unit tests."
+      ],
+      "gaps": [
+        "Exact-ref proposals.compareRefs (validating chatId + full ProposalRef with SHA-256 on both sides) is contract-only and NOT registered in ipc.ts/preload/index.ts.",
+        "No formal SidePanel v1 -> v2 comparison UX with client request-generation guard (preventing stale A->B->A overwrites).",
+        "No Electron E2E test verifies v1 preserved -> correction -> v2 created -> v1->v2 diff displayed."
+      ],
+      "required_tasks": [
+        "B7-C02",
+        "B7-U01",
+        "B7-I01"
+      ]
+    },
+    {
+      "step_number": 6,
+      "id": "step_6",
+      "title": "Independent Approval",
+      "implementation_status": "core_implemented",
+      "ipc_status": "wired",
+      "wired_ipc_routes": [
+        "proposals.review",
+        "proposals.decide"
+      ],
+      "missing_ipc_routes": [
+        "proposals.getReviewState"
+      ],
+      "ui_status": "Popover approval controls work for current version, but consumed approval is misreported as scope/runtime change.",
+      "electron_synthetic_verification": "partial",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+        "galaxy-code/src/main/agent/manager.ts",
+        "galaxy-code/src/main/ipc.ts",
+        "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+        "audit/launch-execution-ui-audit.cjs"
+      ],
+      "verified_behavior": [
+        "ApprovalRecord binds proposalId, version, contentHash, approvalId, and ApprovalScope.",
+        "ProposalManager.decide() and withApproved() reject stale version/hash, unapproved plans, revoked/superseded approvals, and mismatched scopes (20/20 proposalManager tests, 14/14 proposalIntegration tests).",
+        "launch-execution-ui-audit.cjs verified v1 approval through real Electron IPC (programmatic script call, not full SidePanel UI flow)."
+      ],
+      "gaps": [
+        "SidePanel approval UX using BuildBlocker allowlist is not implemented.",
+        "PlanReview.tsx misreports consumed approval (canBuild: false) as 'Runtime or workspace changed.'",
+        "No Electron E2E test verifies v2 independent approval and rejection of old v1 approval after correction."
+      ],
+      "required_tasks": [
+        "B7-C03",
+        "B7-U01",
+        "B7-U02",
+        "B7-I01"
+      ]
+    },
+    {
+      "step_number": 7,
+      "id": "step_7",
+      "title": "Governed Build",
+      "implementation_status": "core_implemented",
+      "ipc_status": "wired",
+      "wired_ipc_routes": [
+        "chats.send"
+      ],
+      "missing_ipc_routes": [],
+      "ui_status": "Build action exists in PlanReview.tsx popover; full SidePanel governed Build integration pending.",
+      "electron_synthetic_verification": "passed",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/main/agent/manager.ts",
+        "galaxy-code/src/main/omniharness/governance/executionGovernance.ts",
+        "galaxy-code/src/main/omniharness/runtime/capabilityRegistry.ts",
+        "audit/launch-execution-ui-audit.cjs"
+      ],
+      "verified_behavior": [
+        "ChatManager.send validates ProposalVersion, ApprovalRecord, contentHash, RuntimeCapability snapshot, and workspace identity before admitting ExecutionTask.",
+        "launch-execution-ui-audit.cjs created two real governed ExecutionTasks in Electron using a local synthetic model response stream."
+      ],
+      "gaps": [
+        "Real Native Runtime execution with an authorized LLM Provider has not been run (not_run).",
+        "No Electron E2E test covers Build triggered from approved v2 after a v1 correction cycle.",
+        "Residual security limits remain documented: CORE-01 path create/delete TOCTOU race and potential partial application of multi-file patches on cancel/error."
+      ],
+      "required_tasks": [
+        "B7-I01",
+        "B7-R01",
+        "B7-R02"
+      ]
+    },
+    {
+      "step_number": 8,
+      "id": "step_8",
+      "title": "Execution Monitor",
+      "implementation_status": "partially_implemented",
+      "ipc_status": "partially_wired",
+      "wired_ipc_routes": [
+        "execution.listRuntimes",
+        "execution.listTasks",
+        "execution.getTask",
+        "execution.listEvents",
+        "execution.reviewWorkspace",
+        "execution.resolveWorkspaceFile",
+        "execution.cancelTask"
+      ],
+      "missing_ipc_routes": [],
+      "ui_status": "Core Monitor UI renders real tasks, 3-layer evidence, task-bound Git Diff, and cancellation, but lacks live active polling, real capability/proposal status projection, readable labels, and actionable recovery buttons.",
+      "electron_synthetic_verification": "partial",
+      "electron_live_native_verification": "not_run",
+      "source_evidence": [
+        "galaxy-code/src/main/omniharness/governance/executionApi.ts",
+        "galaxy-code/src/renderer/src/execution/adapter.ts",
+        "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+        "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+        "galaxy-code/src/renderer/src/execution/viewModels.ts",
+        "audit/launch-execution-ui-audit.cjs",
+        "audit/launch-execution-audit.cjs"
+      ],
+      "verified_behavior": [
+        "All 7 base execution.* IPC routes are wired and verified in Electron.",
+        "launch-execution-ui-audit.cjs verified real task list/detail, pagination (30 first page + next page), 3-layer evidence types (HostExecutionEvent, AgentActivity, WorkspaceChangeEvent), task-bound Git Diff across active chats, file navigation, idempotent cancellation, and visible IPC error without Fixture fallback.",
+        "launch-execution-audit.cjs verified startup recovery_required transition and idempotent terminal cancel against seeded persistence."
+      ],
+      "gaps": [
+        "ExecutionMonitorPane.tsx only auto-polls when status === 'cancelling'; running/validating/starting tasks require manual refresh.",
+        "IpcExecutionDataAdapter.listRuntimes() hardcodes capabilitySnapshot: null and Galaxy Native status as 'unverified'; getProposalStatus() always returns null (missing C03 DTO projection).",
+        "TaskSummary/TaskDetail lack projectName, chatTitle, userGoal, failureCode, and recovery fields (C03 pending).",
+        "viewModels.ts lacks task.lifecycle mapping and has tool.Read case mismatch breaking labels and folding.",
+        "Recovery banner lacks actionable buttons (inspect-workspace / review-proposal / revise-proposal).",
+        "No live-restart Recovery scenario executed against a real running Native Runtime task (only seeded JSON probe).",
+        "Git Diff covers tracked files only; untracked paths appear only in WorkspaceChangeEvent checkpoints."
+      ],
+      "required_tasks": [
+        "B7-C03",
+        "B7-U03",
+        "B7-I01",
+        "B7-R02"
+      ]
+    }
+  ],
+  "special_scenarios": {
+    "cancel_scenario": {
+      "repeatable_criteria": "Trigger Build -> reach running -> cancel via Execution Monitor -> host authorization invalidated -> persisted status transitions to cancelled (or recovery_required when external termination is unconfirmed) -> repeat cancel is idempotent.",
+      "unit_integration_status": "passed",
+      "electron_synthetic_status": "passed",
+      "electron_live_native_status": "not_run",
+      "gaps": [
+        "Verify real Native HTTP/SSE stream abort and provider-side handling.",
+        "Clean up Continue quick action on cancelled governed chats."
+      ]
+    },
+    "recovery_scenario": {
+      "repeatable_criteria": "Interrupt or restart Electron during active/queued governed task -> startup reconciliation marks recovery_required/interrupted -> old generation cannot resume -> user sees actionable inspect/review/revise UI without auto-resume.",
+      "unit_integration_status": "passed",
+      "electron_seeded_probe_status": "passed",
+      "electron_ui_actionable_recovery_status": "not_implemented",
+      "electron_live_native_status": "not_run",
+      "gaps": [
+        "Real Electron restart/recovery UI scenario is not automated beyond the seeded IPC probe (launch-execution-audit.cjs).",
+        "RecoveryState DTO projection (C03) and TaskDetail recovery CTAs (U03) are not implemented."
+      ]
+    }
+  },
+  "test_evidence": {
+    "typecheck": {
+      "command": "cd /Users/mirrorjiang/Projects/OmniHarness/worktrees/agent-a-b7-c01-contract/galaxy-code && npm run typecheck",
+      "executed_at": "2026-12-25",
+      "mode": "sandboxed",
+      "status": "passed",
+      "exit_code": 0
+    },
+    "vitest_sandboxed": {
+      "command": "cd /Users/mirrorjiang/Projects/OmniHarness/worktrees/agent-a-b7-c01-contract/galaxy-code && npm test",
+      "executed_at": "2026-12-25",
+      "mode": "sandboxed",
+      "status": "failed",
+      "exit_code": 1,
+      "files_passed": 19,
+      "files_failed": 3,
+      "tests_passed": 180,
+      "tests_failed": 3,
+      "notes": "Failures caused by sandbox blocking local loopback (connect EPERM 127.0.0.1) in restrictedBridge.test.ts, engineObservation.test.ts, and proposalIntegration.test.ts (plus ENOTEMPTY temp dir cleanup)."
+    },
+    "vitest_host_macos": {
+      "command": "cd /Users/mirrorjiang/Projects/OmniHarness/worktrees/agent-a-b7-c01-contract/galaxy-code && npm test",
+      "executed_at": "2026-12-25",
+      "mode": "unsandboxed_macos_host",
+      "status": "passed",
+      "exit_code": 0,
+      "files_passed": 22,
+      "files_total": 22,
+      "tests_passed": 183,
+      "tests_total": 183,
+      "duration_seconds": 8.56
+    },
+    "electron_recovery_probe": {
+      "command": "OMNI_GUI_FIXTURE=/tmp/omni-gp-audit-recovery OMNI_GALAXY_SOURCE=.../agent-a-b7-c01-contract/galaxy-code ZDOTDIR=/tmp/omni-gp-audit-recovery .../Electron .../audit/launch-execution-audit.cjs",
+      "executed_at": "2026-12-25",
+      "mode": "unsandboxed_macos_electron_41.10.7_seeded_persistence",
+      "status": "passed",
+      "exit_code": 0,
+      "assertions": {
+        "listed": true,
+        "recovered": true,
+        "historical": true,
+        "paginated": true,
+        "terminal": true,
+        "error": true
+      }
+    },
+    "electron_ui_smoke_synthetic": {
+      "command": "OMNI_GUI_FIXTURE=/tmp/omni-gp-audit-ui OMNI_GALAXY_SOURCE=.../agent-a-b7-c01-contract/galaxy-code ZDOTDIR=/tmp/omni-gp-audit-ui .../Electron .../audit/launch-execution-ui-audit.cjs",
+      "executed_at": "2026-12-25",
+      "mode": "unsandboxed_macos_electron_41.10.7_synthetic_model_stream",
+      "status": "passed",
+      "exit_code": 0,
+      "assertions": {
+        "changes": true,
+        "types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "firstPageRendered": 30,
+        "pagination": true,
+        "taskFileResolved": true,
+        "runtimePolicy": true,
+        "cancelled": true,
+        "failure": true
+      }
+    },
+    "live_native_runtime": {
+      "command": "not_run",
+      "executed_at": null,
+      "mode": "live_runtime",
+      "status": "not_run",
+      "reason": "Provider, model, budget, and auxiliary-call authorization have not yet been approved for Golden Path live acceptance."
+    },
+    "live_opencode_acp": {
+      "command": "not_run",
+      "executed_at": null,
+      "mode": "live_runtime",
+      "status": "not_run",
+      "reason": "Out of Golden Path v1.0 Native-first baseline; OpenCode binary was previously not found in standard paths."
+    }
+  },
+  "remaining_estimate": {
+    "core_person_days": "3–4.5",
+    "ui_person_days": "3.5–5",
+    "integration_and_acceptance_person_days": "1.5–2.5",
+    "total_person_days": "8–12",
+    "parallel_calendar_days_estimate": "5–7 working days (with Codex + Antigravity working in parallel after C01 v1.1 sign-off)",
+    "caveats": [
+      "Assumes existing Galaxy Code Markdown.tsx, SidePanel.tsx, ProposalManager, ExecutionGovernance, and IPC infrastructure are reused without architectural rewrites.",
+      "Excludes Batch 2 slices (Shared Project Memory MVP, Scope Deviation, Cross-Runtime Handoff), OpenCode ACP live acceptance, Coarse ETA, and Advanced Visual Preview.",
+      "Calendar estimate depends on prompt user approval of C01 v1.1 sign-off and live Native Provider/model/budget configuration."
+    ]
+  },
+  "blockers": [
+    "B7-C01 v1.1 (commit 7b82b716957c6a1414732bd3cbba80dabf9d332c) lacks Antigravity second-round sign-off and explicit user authorization to start Batch 1 coding.",
+    "Four C01 proposal IPC routes (getReviewState, getPreview, revise, compareRefs) are frozen types only and not registered in main/ipc.ts or preload/index.ts.",
+    "Main C03 read-only projections (projectName/chatTitle/userGoal, failureCode, proposalState, capability snapshots, recovery) are not implemented; adapter.ts currently drops runtime capability snapshots and proposal status.",
+    "Formal SidePanel Intent Preview (6 headings + Markdown.tsx), 4-category User Correction UI, exact-ref v1->v2 comparison UX, governed quick-action cleanup, active Monitor polling, and actionable Recovery UI are not implemented.",
+    "Live Native Runtime Provider, model, budget ceiling, and isolated demo repository have not been confirmed for end-to-end Electron acceptance."
+  ],
+  "risks": [
+    "CORE-01 path create/delete TOCTOU race remains open.",
+    "Multi-file Native Edit patches may be partially applied on I/O error or mid-run cancellation.",
+    "Task Git Diff shows tracked files only; untracked files appear via WorkspaceChangeEvent checkpoints.",
+    "Real Native Runtime latency, retries, and auxiliary title/usage requests could affect budget and demo repeatability."
+  ]
+}
