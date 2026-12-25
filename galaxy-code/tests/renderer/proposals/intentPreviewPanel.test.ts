@@ -200,6 +200,10 @@ describe('GP-01-B IntentPreviewView', () => {
       createElement(
         IntentPreviewView,
         baseProps({
+          reviewState: FIXTURE_REVIEW_STATE_V2,
+          preview: FIXTURE_PREVIEW_V2,
+          selectedRef: FIXTURE_V2_REF,
+          onResubmitOnLatest: vi.fn(),
           correction: {
             open: true,
             category: 'missing-requirement',
@@ -213,7 +217,7 @@ describe('GP-01-B IntentPreviewView', () => {
       )
     )
     expect(staleHtml).toContain('保留原来的用户输入文本')
-    expect(staleHtml).toContain('重新提交纠错')
+    expect(staleHtml).toContain('基于最新版本 v2 重新提交')
     expect(staleHtml).toContain('不会自动重发或改绑')
   })
 

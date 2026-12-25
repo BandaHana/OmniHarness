@@ -20,7 +20,6 @@ import type {
   ProposalVersionSummary
 } from '@shared/b7C01'
 import type { ProposalDecisionInput, ProposalRef, ProposalReview } from '@shared/proposals'
-import type { ChatEvent } from '@shared/types'
 import { buildPlan } from '../lib/plan'
 import {
   CORRECTION_CATEGORIES,
@@ -32,41 +31,20 @@ import {
   getCorrectionCategoryLabel,
   productionProposalAdapter,
   refsEqual,
-  validateCorrectionText,
   type C01ProposalAdapter
 } from '../lib/proposalAdapter'
+import {
+  INITIAL_CORRECTION_STATE,
+  RevisionController,
+  canBuildDisplayedVersion,
+  type CorrectionDraftState,
+  type RevisionPhase
+} from '../lib/revisionController'
 import { cn } from '../lib/utils'
 import { useStore } from '../store'
 import { Markdown } from './Markdown'
 
-export type RevisionPhase =
-  | 'idle'
-  | 'submitting'
-  | 'accepted-waiting'
-  | 'completed'
-  | 'failed'
-  | 'stale'
-  | 'stopped'
-
-export interface CorrectionDraftState {
-  readonly open: boolean
-  readonly category: CorrectionCategory
-  readonly text: string
-  readonly expectedRef: ProposalRef | null
-  readonly phase: RevisionPhase
-  readonly message: string | null
-  readonly error: string | null
-}
-
-const INITIAL_CORRECTION: CorrectionDraftState = {
-  open: false,
-  category: 'misunderstanding',
-  text: '',
-  expectedRef: null,
-  phase: 'idle',
-  message: null,
-  error: null
-}
+export type { CorrectionDraftState, RevisionPhase }
 
 function toneClasses(tone: 'neutral' | 'warn' | 'ok' | 'error'): string {
   switch (tone) {
@@ -150,6 +128,7 @@ export interface IntentPreviewViewProps {
   readonly onCorrectionCategoryChange: (category: CorrectionCategory) => void
   readonly onCorrectionTextChange: (text: string) => void
   readonly onSubmitCorrection: () => void
+  readonly onResubmitOnLatest?: (latestRef: ProposalRef) => void
   readonly onStopGeneration: () => void
   readonly onApprove: () => void
   readonly onReject: () => void
@@ -190,6 +169,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
     onCorrectionCategoryChange,
     onCorrectionTextChange,
     onSubmitCorrection,
+    onResubmitOnLatest,
     onStopGeneration,
     onApprove,
     onReject,
@@ -253,14 +233,19 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
     !actionBusy &&
     freshReview?.latestApproval?.status === 'approved'
 
-  const canBuildCurrent =
-    source === 'ipc' &&
-    isLatest &&
-    !freshReviewBusy &&
-    !actionBusy &&
-    !!freshReview?.canBuild &&
-    !!freshReview.latestApproval &&
-    refsEqual(freshReview.latestApproval, preview?.version)
+  const canBuildCurrent = canBuildDisplayedVersion({
+    source,
+    isLatest,
+    preview,
+    freshReview,
+    freshReviewBusy,
+    actionBusy
+  })
+
+  const staleHasNewerLatest =
+    correction.phase === 'stale' &&
+    !!latestRef &&
+    !refsEqual(latestRef, correction.expectedRef)
 
   const isCorrectionLocked =
     correction.phase === 'submitting' || correction.phase === 'accepted-waiting'
@@ -579,8 +564,16 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                 {correction.phase === 'stale' && (
                   <div role="alert" className="mb-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[12px] text-amber-700 dark:text-amber-300">
                     <div>
-                      你基于 <strong>v{correction.expectedRef?.version ?? '?'}</strong> 编写的纠错已保留，方案版本已更新。系统不会自动重发或改绑，请先查看最新版本，再决定是否重新提交。
+                      你基于 <strong>v{correction.expectedRef?.version ?? '?'}</strong> 编写的纠错已保留
+                      {staleHasNewerLatest && latestRef ? <>，当前最新版本为 <strong>v{latestRef.version}</strong></> : '，方案版本已更新'}
+                      。系统不会自动重发或改绑，请先查看最新版本，再明确选择重新提交。
                     </div>
+                  </div>
+                )}
+
+                {correction.phase === 'stopped' && correction.message && (
+                  <div role="status" className="mb-2.5 rounded-md border border-line bg-inset p-2 text-[12px] text-fg">
+                    {correction.message}
                   </div>
                 )}
 
@@ -663,20 +656,31 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                       取消
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={isCorrectionLocked || correction.text.trim().length === 0 || reviewState?.correctionMode === 'unavailable'}
-                    onClick={onSubmitCorrection}
-                    className="rounded-md bg-fg px-3 py-1 text-[12px] font-medium text-bg hover:opacity-90 disabled:opacity-40"
-                  >
-                    {correction.phase === 'submitting'
-                      ? '正在提交…'
-                      : correction.phase === 'accepted-waiting'
-                        ? '等待生成中…'
-                        : correction.phase === 'stale'
-                          ? '重新提交纠错'
-                          : '提交纠错并生成新版'}
-                  </button>
+                  {staleHasNewerLatest && latestRef && onResubmitOnLatest ? (
+                    <button
+                      type="button"
+                      disabled={isCorrectionLocked || correction.text.trim().length === 0 || reviewState?.correctionMode === 'unavailable'}
+                      onClick={() => onResubmitOnLatest(latestRef)}
+                      className="rounded-md bg-fg px-3 py-1 text-[12px] font-medium text-bg hover:opacity-90 disabled:opacity-40"
+                    >
+                      基于最新版本 v{latestRef.version} 重新提交
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isCorrectionLocked || correction.text.trim().length === 0 || reviewState?.correctionMode === 'unavailable'}
+                      onClick={onSubmitCorrection}
+                      className="rounded-md bg-fg px-3 py-1 text-[12px] font-medium text-bg hover:opacity-90 disabled:opacity-40"
+                    >
+                      {correction.phase === 'submitting'
+                        ? '正在提交…'
+                        : correction.phase === 'accepted-waiting'
+                          ? '等待生成中…'
+                          : correction.phase === 'stale'
+                            ? '重新提交纠错'
+                            : '提交纠错并生成新版'}
+                    </button>
+                  )}
                 </div>
               </section>
             )}
@@ -805,7 +809,7 @@ export function IntentPreviewPanel({
   const [compareError, setCompareError] = useState<string | null>(null)
   const [compareParts, setCompareParts] = useState<ProposalComparison | null>(null)
 
-  const [correction, setCorrection] = useState<CorrectionDraftState>(INITIAL_CORRECTION)
+  const [correction, setCorrection] = useState<CorrectionDraftState>(INITIAL_CORRECTION_STATE)
   const [actionBusy, setActionBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -816,19 +820,8 @@ export function IntentPreviewPanel({
   const stateGuard = useRef(new RequestGenerationGuard())
   const previewGuard = useRef(new RequestGenerationGuard())
   const compareGuard = useRef(new RequestGenerationGuard())
-  const revisionSubmitRef = useRef(false)
-  const revisionSubRef = useRef<(() => void) | null>(null)
-  const revisionBaselineRef = useRef<ProposalRef | null>(null)
-  const revisionChatIdRef = useRef<string | null>(null)
-  const revisionSawEarlyEventRef = useRef(false)
-
-  const cleanupRevisionSubscription = useCallback(() => {
-    if (revisionSubRef.current) {
-      revisionSubRef.current()
-      revisionSubRef.current = null
-    }
-    revisionSawEarlyEventRef.current = false
-  }, [])
+  const freshReviewGuard = useRef(new RequestGenerationGuard())
+  const controllerRef = useRef<RevisionController | null>(null)
 
   useEffect(() => {
     mountedRef.current = true
@@ -837,29 +830,36 @@ export function IntentPreviewPanel({
       stateGuard.current.invalidate()
       previewGuard.current.invalidate()
       compareGuard.current.invalidate()
-      cleanupRevisionSubscription()
+      freshReviewGuard.current.invalidate()
+      controllerRef.current?.dispose()
     }
-  }, [cleanupRevisionSubscription])
+  }, [])
 
   const loadFreshReview = useCallback(
     async (targetChatId: string) => {
       if (adapter.source !== 'ipc') {
+        freshReviewGuard.current.invalidate()
         setFreshReview(null)
         setFreshReviewError(null)
         return
       }
+      const token = freshReviewGuard.current.begin(`${targetChatId}:${path}`)
       setFreshReviewBusy(true)
       setFreshReviewError(null)
       try {
         const result = await window.galaxy.proposals.review(targetChatId, path)
-        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
+        if (!mountedRef.current || activeChatRef.current !== targetChatId || !freshReviewGuard.current.isCurrent(token)) {
+          return
+        }
         setFreshReview(result)
       } catch (err) {
-        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
+        if (!mountedRef.current || activeChatRef.current !== targetChatId || !freshReviewGuard.current.isCurrent(token)) {
+          return
+        }
         setFreshReview(null)
         setFreshReviewError(formatC01Error('UNKNOWN', err instanceof Error ? err.message : String(err)))
       } finally {
-        if (mountedRef.current && activeChatRef.current === targetChatId) {
+        if (mountedRef.current && activeChatRef.current === targetChatId && freshReviewGuard.current.isCurrent(token)) {
           setFreshReviewBusy(false)
         }
       }
@@ -935,18 +935,60 @@ export function IntentPreviewPanel({
     [adapter, chatId, loadFreshReview, loadPreviewForRef, selectedRef]
   )
 
+  // Recreate revision controller whenever adapter changes.
+  useEffect(() => {
+    const controller = new RevisionController(adapter, {
+      onCorrectionChange: (next) => {
+        if (mountedRef.current) setCorrection(next)
+      },
+      onReviewState: (targetChatId, state) => {
+        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
+        setReviewState(state)
+      },
+      onNewVersionReady: async (targetChatId, ref) => {
+        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
+        await loadPreviewForRef(targetChatId, ref)
+        void loadFreshReview(targetChatId)
+      },
+      onStaleRefresh: async (targetChatId) => {
+        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
+        await refreshState(false)
+      },
+      subscribeChatEvents: (listener) => {
+        if (typeof window !== 'undefined' && typeof window.galaxy?.onChatEvent === 'function') {
+          return window.galaxy.onChatEvent(listener)
+        }
+        return () => {}
+      },
+      stopChat: async (targetChatId) => {
+        if (typeof window !== 'undefined' && typeof window.galaxy?.chats?.stop === 'function') {
+          await window.galaxy.chats.stop(targetChatId)
+        }
+      }
+    })
+    controller.setChat(chatId)
+    controllerRef.current = controller
+    return () => {
+      controller.dispose()
+      if (controllerRef.current === controller) {
+        controllerRef.current = null
+      }
+    }
+  }, [adapter, loadFreshReview, loadPreviewForRef, refreshState])
+
   // Reset state when switching chats
   useEffect(() => {
     stateGuard.current.invalidate()
     previewGuard.current.invalidate()
     compareGuard.current.invalidate()
-    cleanupRevisionSubscription()
-    revisionSubmitRef.current = false
+    freshReviewGuard.current.invalidate()
+    controllerRef.current?.setChat(chatId)
     setShowCompare(false)
     setCompareParts(null)
     setCompareError(null)
     setActionError(null)
-    setCorrection(INITIAL_CORRECTION)
+    setFreshReview(null)
+    setFreshReviewError(null)
     void refreshState(false)
   }, [chatId, path, adapter])
 
@@ -958,6 +1000,7 @@ export function IntentPreviewPanel({
       setCompareParts(null)
       setCompareError(null)
       setSelectedRef(ref)
+      // Historical read-only browsing strictly uses getPreview and never calls proposals.review.
       void loadPreviewForRef(chatId, ref)
     },
     [chatId, loadPreviewForRef]
@@ -997,158 +1040,24 @@ export function IntentPreviewPanel({
     setCompareParts(res.data)
   }, [adapter, chatId, reviewState, selectedRef, showCompare])
 
-  const pollAfterRevisionEvent = useCallback(
-    async (targetChatId: string) => {
-      const stateRes = await adapter.getReviewState(targetChatId)
-      if (!mountedRef.current || activeChatRef.current !== targetChatId) return
-      if (!stateRes.ok) return
-      setReviewState(stateRes.data)
-      const latest = stateRes.data.latest?.ref ?? null
-      const baseline = revisionBaselineRef.current
-      if (latest && !refsEqual(latest, baseline)) {
-        cleanupRevisionSubscription()
-        await loadPreviewForRef(targetChatId, latest)
-        void loadFreshReview(targetChatId)
-        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
-        setCorrection((prev) => ({
-          ...prev,
-          phase: 'completed',
-          message: `已生成新版方案 v${latest.version}，请核对内容并独立批准。`,
-          error: null
-        }))
-      }
-    },
-    [adapter, cleanupRevisionSubscription, loadFreshReview, loadPreviewForRef]
-  )
-
   const handleOpenCorrection = useCallback(() => {
     const latest = reviewState?.latest?.ref ?? selectedRef
     if (!latest) return
-    setCorrection({
-      open: true,
-      category: 'misunderstanding',
-      text: '',
-      expectedRef: latest,
-      phase: 'idle',
-      message: null,
-      error: null
-    })
+    controllerRef.current?.open(latest)
   }, [reviewState?.latest?.ref, selectedRef])
 
   const handleSubmitCorrection = useCallback(async () => {
-    if (!chatId || !correction.expectedRef) return
-    if (revisionSubmitRef.current || correction.phase === 'submitting' || correction.phase === 'accepted-waiting') {
-      return
-    }
-    const validation = validateCorrectionText(correction.text)
-    if (!validation.valid) {
-      setCorrection((prev) => ({ ...prev, error: validation.error }))
-      return
-    }
+    await controllerRef.current?.submit()
+  }, [])
 
-    const targetChatId = chatId
-    const expectedRef = correction.expectedRef
-    revisionSubmitRef.current = true
-    revisionBaselineRef.current = expectedRef
-    revisionChatIdRef.current = targetChatId
-    revisionSawEarlyEventRef.current = false
-    cleanupRevisionSubscription()
-
-    // Subscribe to galaxy:chat-event BEFORE calling revise so early updates are never lost.
-    if (typeof window !== 'undefined' && typeof window.galaxy?.onChatEvent === 'function') {
-      revisionSubRef.current = window.galaxy.onChatEvent((event: ChatEvent) => {
-        if (!mountedRef.current || activeChatRef.current !== targetChatId) return
-        const eventChatId =
-          event.type === 'chat'
-            ? event.chat.id
-            : event.type === 'chat-removed'
-              ? event.chatId
-              : event.chatId
-        if (eventChatId !== targetChatId) return
-        if (event.type === 'chat-removed') {
-          cleanupRevisionSubscription()
-          setCorrection((prev) => ({ ...prev, phase: 'failed', error: '当前对话已移除，修订已中止。' }))
-          return
-        }
-        if (event.type === 'chat' && (event.chat.status === 'idle' || event.chat.status === 'error')) {
-          revisionSawEarlyEventRef.current = true
-          void pollAfterRevisionEvent(targetChatId)
-          return
-        }
-        if (event.type === 'item' || event.type === 'items-reset') {
-          revisionSawEarlyEventRef.current = true
-          void pollAfterRevisionEvent(targetChatId)
-        }
-      })
-    }
-
-    setCorrection((prev) => ({
-      ...prev,
-      phase: 'submitting',
-      message: null,
-      error: null
-    }))
-
-    const res = await adapter.revise({
-      chatId: targetChatId,
-      expected: expectedRef,
-      category: correction.category,
-      text: validation.trimmed
-    })
-
-    revisionSubmitRef.current = false
-    if (!mountedRef.current || activeChatRef.current !== targetChatId) {
-      cleanupRevisionSubscription()
-      return
-    }
-
-    if (!res.ok) {
-      cleanupRevisionSubscription()
-      if (res.error.code === 'STALE_PROPOSAL') {
-        // Preserve user's text, category, and original expectedRef. Refresh state, never auto-rebind or auto-resend.
-        setCorrection((prev) => ({
-          ...prev,
-          phase: 'stale',
-          error: formatC01Error('STALE_PROPOSAL', res.error.message),
-          message: null
-        }))
-        void refreshState(false)
-        return
-      }
-      setCorrection((prev) => ({
-        ...prev,
-        phase: 'failed',
-        error: formatC01Error(res.error.code, res.error.message),
-        message: null
-      }))
-      return
-    }
-
-    // Accepted receipt does NOT mean v2 is generated or approved.
-    setCorrection((prev) => ({
-      ...prev,
-      phase: 'accepted-waiting',
-      message: '已接收修订请求，正在等待同一对话生成新版方案（尚未完成或批准）。',
-      error: null
-    }))
-
-    // Handle any event that arrived before the receipt resolved.
-    if (revisionSawEarlyEventRef.current) {
-      void pollAfterRevisionEvent(targetChatId)
-    }
-  }, [adapter, chatId, cleanupRevisionSubscription, correction.category, correction.expectedRef, correction.phase, correction.text, pollAfterRevisionEvent, refreshState])
+  const handleResubmitOnLatest = useCallback(async (latestRef: ProposalRef) => {
+    await controllerRef.current?.resubmitOnLatest(latestRef)
+  }, [])
 
   const handleStopGeneration = useCallback(() => {
-    if (!chatId) return
-    void window.galaxy.chats.stop(chatId).catch(() => {})
-    cleanupRevisionSubscription()
-    setCorrection((prev) => ({
-      ...prev,
-      phase: 'stopped',
-      message: '已请求停止生成，请刷新检查当前方案状态。'
-    }))
+    void controllerRef.current?.stop()
     void refreshState(false)
-  }, [chatId, cleanupRevisionSubscription, refreshState])
+  }, [refreshState])
 
   const runDecision = useCallback(
     async (decision: ProposalDecisionInput['decision']) => {
@@ -1156,7 +1065,10 @@ export function IntentPreviewPanel({
       const latestVersion = freshReview.document.versions.find(
         (entry) => entry.version === freshReview.document.proposal.latestVersion
       )
-      if (!latestVersion || !refsEqual(latestVersion, preview.version)) return
+      if (!latestVersion || !refsEqual(latestVersion, preview.version)) {
+        setActionError('当前展示版本与宿主最新方案不一致，请刷新后再操作。')
+        return
+      }
       const record = freshReview.latestApproval
       const scope = decision === 'revoke' ? record?.approvalScope : freshReview.scope
       if (!scope) return
@@ -1184,7 +1096,22 @@ export function IntentPreviewPanel({
   )
 
   const handleBuild = useCallback(async () => {
-    if (!chatId || !freshReview || actionBusy || adapter.source !== 'ipc') return
+    if (!chatId || !preview || !freshReview || actionBusy) return
+    const latestRef = reviewState?.latest?.ref ?? null
+    const isLatestDisplayed = !!latestRef && refsEqual(preview.version, latestRef)
+    if (
+      !canBuildDisplayedVersion({
+        source: adapter.source,
+        isLatest: isLatestDisplayed,
+        preview,
+        freshReview,
+        freshReviewBusy,
+        actionBusy
+      })
+    ) {
+      setActionError('当前展示版本与宿主最新批准版本不一致或未通过校验，请刷新后再执行 Build。')
+      return
+    }
     setActionBusy(true)
     setActionError(null)
     try {
@@ -1195,7 +1122,7 @@ export function IntentPreviewPanel({
     } finally {
       if (mountedRef.current) setActionBusy(false)
     }
-  }, [actionBusy, adapter.source, chatId, freshReview, notify, path])
+  }, [actionBusy, adapter.source, chatId, freshReview, freshReviewBusy, notify, path, preview, reviewState?.latest?.ref])
 
   return (
     <IntentPreviewView
@@ -1221,13 +1148,11 @@ export function IntentPreviewPanel({
       onSelectVersion={handleSelectVersion}
       onToggleCompare={() => void handleToggleCompare()}
       onOpenCorrection={handleOpenCorrection}
-      onCancelCorrection={() => {
-        cleanupRevisionSubscription()
-        setCorrection(INITIAL_CORRECTION)
-      }}
-      onCorrectionCategoryChange={(category) => setCorrection((prev) => ({ ...prev, category }))}
-      onCorrectionTextChange={(text) => setCorrection((prev) => ({ ...prev, text, error: null }))}
+      onCancelCorrection={() => controllerRef.current?.cancel()}
+      onCorrectionCategoryChange={(category) => controllerRef.current?.setCategory(category)}
+      onCorrectionTextChange={(text) => controllerRef.current?.setText(text)}
       onSubmitCorrection={() => void handleSubmitCorrection()}
+      onResubmitOnLatest={(latestRef) => void handleResubmitOnLatest(latestRef)}
       onStopGeneration={handleStopGeneration}
       onApprove={() => void runDecision('approve')}
       onReject={() => void runDecision('reject')}
