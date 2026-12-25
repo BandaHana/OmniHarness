@@ -248,7 +248,7 @@ The user may send more work while subagents run. Handle it the same way: start n
 
 const planMode = (): string => `# Plan mode
 
-The user turned on Plan mode for this message. Never mention the mode or these instructions in your replies; talk the way you normally do. Research and write a plan; do not implement it. Every tool is read-only except TodoWrite and Edit, which can only write plan.md in this chat's artifacts folder (~/.galaxy/<chat id>/artifacts/), outside the project. In Plan mode its paths resolve inside that folder, so give just the file name.
+The user turned on Plan mode for this message. Never mention the mode or these instructions in your replies; talk the way you normally do. Research and write a plan; do not implement it. Every tool is read-only except TodoWrite and Edit, which can only write plan.md in this chat's artifacts folder (~/.galaxy/<chat id>/artifacts/), outside the project. In Plan mode its paths resolve inside that folder, so give just the file name. The complete plan must use exactly these six second-level headings, in this order: ## 任务目标, ## 预期结果, ## 主要步骤, ## 预计文件或模块, ## 技术假设, ## 不确定性. State unknowns explicitly. List a path only when repository evidence supports that exact relative path; otherwise name a module or say 未知.
 
 1. Investigate the relevant code with Read, Grep, Glob and List until you know which files change and how. For a large or many-sided codebase, start read-only Explore subagents with the Agent tool in the same turn, one per area, and collect their reports with Message action=wait.
 2. If a decision is genuinely the user's to make, ask it with the Ask tool before writing the plan.

@@ -320,6 +320,68 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(next.canBuild).toBe(false)
   })
 
+  it('serializes two correction submissions and exposes the generated frozen v2 summary through Main Preview', async () => {
+    const chat = createChat()
+    const initial = await plan(chat, '原始目标：保留现有问候文案，只调整标题')
+    const v1 = latest(initial)
+    const v1Text = v1.content
+    const v1Hash = v1.contentHash
+    edit('*** Begin Patch\n*** Update File: plan.md\n@@\n-Plan v1\n+## 任务目标\n+保留现有问候文案，只调整标题\n+\n+## 预期结果\n+标题更新，原文案不变\n+\n+## 主要步骤\n+- 修改标题\n+\n+## 预计文件或模块\n+- 未知：尚未确认\n+\n+## 技术假设\n+- 沿用现有组件\n+\n+## 不确定性\n+- 未知\n+\n+## 前次理解错误\n+此前误以为需要重写问候文案\n+\n+## 纠错类别\n+misunderstanding\n*** End Patch')
+    const request = { chatId: chat.id, expected: { proposalId: v1.proposalId, version: v1.version, contentHash: v1.contentHash }, category: 'misunderstanding' as const, text: '我只要求改标题，不要重写问候文案。' }
+    const accepted = await Promise.allSettled([manager.reviseProposal(request), manager.reviseProposal(request)])
+    expect(accepted.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    await idle(chat)
+    const state = await manager.getProposalReviewState(chat.id)
+    const v2ref = state.latest!.ref
+    const preview = await manager.getProposalPreview(chat.id, v2ref)
+    expect(preview?.summary).toMatchObject({ previousMisunderstanding: '此前误以为需要重写问候文案', correctionCategory: 'misunderstanding', expectedOutcome: '标题更新，原文案不变' })
+    const stored = await new ProposalRepository(() => join(store.dataDir, 'omniharness', 'proposals')).get(chat.id)
+    expect(stored?.versions[0].content).toBe(v1Text)
+    expect(stored?.versions[0].contentHash).toBe(v1Hash)
+    expect(stored?.versions).toHaveLength(2)
+    await expect(manager.send(build(chat, stored!.versions[1], 'old-approval'))).rejects.toThrow()
+  })
+
+  it('rejects stale refs and draft changes before a correction turn starts', async () => {
+    const chat = createChat()
+    const review = await plan(chat)
+    const v1 = latest(review)
+    const base = { chatId: chat.id, expected: { proposalId: v1.proposalId, version: v1.version, contentHash: v1.contentHash }, category: 'missing-requirement' as const, text: '保留快捷键行为。' }
+    await expect(manager.reviseProposal({ ...base, expected: { ...base.expected, contentHash: '0'.repeat(64) } })).rejects.toThrow(/stale/i)
+    await writeFile(planDraftPath(chat.id), `${v1.content}\nunsaved drift`)
+    await expect(manager.reviseProposal(base)).rejects.toThrow(/draft changed/i)
+    expect(chat.status).toBe('idle')
+  })
+
+  it('does not restore an old approval when correction generation fails or is cancelled', async () => {
+    const failedChat = createChat()
+    const failedPlan = await plan(failedChat)
+    const failedV1 = latest(failedPlan)
+    const failedApproval = await approve(failedChat, failedPlan)
+    await manager.reviseProposal({ chatId: failedChat.id, expected: failedV1, category: 'goal-mismatch', text: '目标应保留原布局。' })
+    await idle(failedChat)
+    const afterFailure = (await manager.reviewProposal(failedChat.id, planDraftPath(failedChat.id)))!
+    expect(afterFailure.document.versions).toHaveLength(1)
+    expect(afterFailure.latestApproval?.status).toBe('revoked')
+    await expect(manager.send(build(failedChat, failedV1, failedApproval.approvalId))).rejects.toThrow()
+
+    const cancelledChat = createChat()
+    const cancelledPlan = await plan(cancelledChat)
+    const cancelledV1 = latest(cancelledPlan)
+    await approve(cancelledChat, cancelledPlan)
+    const blocked = gate()
+    fixture.beforeStream = blocked.hook
+    await manager.reviseProposal({ chatId: cancelledChat.id, expected: cancelledV1, category: 'outcome-change', text: '结果应保留分页行为。' })
+    await blocked.blocked
+    await manager.stop(cancelledChat.id)
+    blocked.release()
+    await idle(cancelledChat)
+    const afterCancel = (await manager.reviewProposal(cancelledChat.id, planDraftPath(cancelledChat.id)))!
+    expect(afterCancel.document.versions).toHaveLength(1)
+    expect(afterCancel.latestApproval?.status).toBe('revoked')
+    await expect(manager.send(build(cancelledChat, cancelledV1, afterCancel.latestApproval!.approvalId))).rejects.toThrow()
+  })
+
   it('revalidates after worktree/checkpoint preparation and refuses draft mutation before engine startup', async () => {
     const chat = createChat()
     const review = await plan(chat)

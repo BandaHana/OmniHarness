@@ -184,6 +184,16 @@ export class ProposalManager {
     return this.repository.get(chatId)
   }
 
+  draftMatches(chatId: string, ref: ProposalRef): Promise<boolean> {
+    return this.repository.transaction(chatId, async (current) => {
+      if (!current) return false
+      const version = current.versions.find((entry) => sameRef(entry, ref))
+      if (!version || version.version !== current.proposal.latestVersion) return false
+      const draft = await this.readDraft(chatId)
+      return draft !== null && proposalContentHash(draft) === version.contentHash
+    })
+  }
+
   async getPreview(context: ProposalContext, ref: ProposalRef): Promise<IntentPreview | null> {
     return this.repository.transaction(context.chatId, (current) => {
       if (!current) return null
@@ -192,7 +202,7 @@ export class ProposalManager {
       const version = current.versions.find((entry) => entry.version === ref.version)
       if (!version) return null
       if (!sameRef(version, ref)) throw new Error('Proposal version hash is stale.')
-      const headings = ['任务目标', '预期结果', '主要步骤', '预计文件或模块', '技术假设', '不确定性']
+      const headings = ['任务目标', '预期结果', '主要步骤', '预计文件或模块', '技术假设', '不确定性', '前次理解错误', '纠错类别']
       const sections = new Map<string, string[]>()
       let active: string | null = null
       for (const line of version.content.split(/\r?\n/)) {
@@ -210,10 +220,15 @@ export class ProposalManager {
         const text = value(name)
         return text ? text.split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, '').trim()).filter(Boolean) : null
       }
+      const categoryText = value(headings[7])?.trim()
+      const correctionCategory = ['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(categoryText ?? '')
+        ? categoryText as 'misunderstanding' | 'goal-mismatch' | 'missing-requirement' | 'outcome-change' : null
       return freezeSnapshot({ version, previewMarkdown: version.content, summary: {
         goal: value(headings[0]), expectedOutcome: value(headings[1]), steps: list(headings[2]),
-        expectedFiles: list(headings[3])?.map((label) => ({ kind: 'module' as const, label })) ?? null,
-        assumptions: list(headings[4]), uncertainties: list(headings[5])
+        expectedFiles: list(headings[3])?.map((label) => /^\.\.?\/(?:[^/]+\/)*[^/]+\.[A-Za-z0-9]+$|^(?:src|tests|resources)\/(?:[^/]+\/)*[^/]+\.[A-Za-z0-9]+$/.test(label) && !label.includes('..')
+          ? { kind: 'path' as const, relativePath: label } : { kind: 'module' as const, label }) ?? null,
+        assumptions: list(headings[4]), uncertainties: list(headings[5]),
+        previousMisunderstanding: value(headings[6]), correctionCategory
       } })
     })
   }

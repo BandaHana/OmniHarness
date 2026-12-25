@@ -83,6 +83,7 @@ class ChatManager {
     new ExecutionTaskRepository(() => join(store.dataDir, 'omniharness', 'tasks')), runtimeCapabilityRegistry)
   readonly execution = createExecutionApi(this.governance.repository, (taskId) => this.cancelExecutionTask(taskId))
   private readonly activeBuilds = new Map<string, { taskId: string; controller: AbortController; authorization: AbortController; cancel?: Promise<void>; cancelDeadline?: ReturnType<typeof setTimeout> }>()
+  private readonly revisionReservations = new Set<string>()
   private readonly proposals = new ProposalManager(
     new ProposalRepository(() => join(store.dataDir, 'omniharness', 'proposals')),
     async (chatId) => {
@@ -280,16 +281,20 @@ class ChatManager {
     const latest = document.versions.at(-1)!
     const approval = document.approvals.filter((entry) => entry.version === latest.version).at(-1)
     const tasks = await this.governance.repository.list({ chatId })
-    let buildBlocker: ProposalReviewState['latest'] extends infer _T ? import('@shared/b7C01').BuildBlocker | null : never = null
-    if (tasks.some((task) => task.proposal.proposalId === latest.proposalId && task.proposal.version === latest.version)) buildBlocker = 'approval-consumed'
-    else if (session.running) buildBlocker = 'busy'
+    let buildBlocker: import('@shared/b7C01').BuildBlocker | null = null
+    if (tasks.some((task) => task.proposal.proposalId === latest.proposalId && task.proposal.version === latest.version && task.proposal.approvalId === approval?.approvalId)) buildBlocker = 'approval-consumed'
+    else if (session.running || session.chat.queued.length) buildBlocker = 'busy'
     else if (!approval) buildBlocker = 'approval-required'
     else if (approval.status === 'rejected') buildBlocker = 'rejected'
     else if (approval.status === 'revoked') buildBlocker = 'revoked'
     else if (approval.status === 'superseded') buildBlocker = 'superseded'
     else if (!context.scope || !sameScope(approval.approvalScope, context.scope)) buildBlocker = 'scope-changed'
-    return { governed: true, latest: { ref: latest, status: document.proposal.status, buildBlocker },
-      versions: document.versions.map((version) => ({ ref: version, parentVersion: version.parentVersion, createdAt: version.createdAt,
+    else {
+      try { if (!await this.proposals.draftMatches(chatId, latest)) buildBlocker = 'draft-changed' }
+      catch { buildBlocker = 'unknown' }
+    }
+    return { governed: true, latest: { ref: { proposalId: latest.proposalId, version: latest.version, contentHash: latest.contentHash }, status: document.proposal.status, buildBlocker },
+      versions: document.versions.map((version) => ({ ref: { proposalId: version.proposalId, version: version.version, contentHash: version.contentHash }, parentVersion: version.parentVersion, createdAt: version.createdAt,
         status: document.approvals.filter((entry) => entry.version === version.version).at(-1)?.status ?? 'awaiting-approval' })),
       planPath: planDraftPath(chatId), correctionMode: context.scope?.runtimeId === 'galaxy-native' ? 'native-plan' : context.scope ? 'switch-to-native' : 'unavailable' }
   }
@@ -300,22 +305,31 @@ class ChatManager {
   }
 
   async reviseProposal(input: CorrectionRequest): Promise<{ accepted: true }> {
-    const session = this.session(input.chatId)
-    const context = this.proposalContext(session)
-    if (!input || !['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(input.category) ||
+    if (!input || typeof input.chatId !== 'string' || !input.expected ||
+        !['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(input.category) ||
         typeof input.text !== 'string' || input.text.trim().length < 1 || input.text.trim().length > 4000) throw new Error('Invalid correction request.')
-    if (context.scope?.runtimeId !== 'galaxy-native') throw new Error('Proposal revision requires Galaxy Native Plan.')
-    if (session.running || session.chat.queued.length) throw new Error('A chat turn is already active.')
-    const document = await this.proposals.getDocument(input.chatId)
-    const current = document?.versions.at(-1)
-    if (!current || current.proposalId !== input.expected.proposalId || current.version !== input.expected.version || current.contentHash !== input.expected.contentHash) {
-      throw new Error('Proposal version or hash is stale. Review the latest version.')
+    const chatId = input.chatId
+    if (this.revisionReservations.has(chatId)) throw new Error('A proposal revision is already being accepted.')
+    this.revisionReservations.add(chatId)
+    try {
+      const session = this.session(chatId)
+      const context = this.proposalContext(session)
+      if (context.scope?.runtimeId !== 'galaxy-native') throw new Error('Proposal revision requires Galaxy Native Plan.')
+      if (session.running || session.chat.queued.length) throw new Error('A chat turn is already active.')
+      const document = await this.proposals.getDocument(chatId)
+      const current = document?.versions.at(-1)
+      if (!current || current.proposalId !== input.expected.proposalId || current.version !== input.expected.version || current.contentHash !== input.expected.contentHash) {
+        throw new Error('Proposal version or hash is stale. Review the latest version.')
+      }
+      if (!await this.proposals.draftMatches(chatId, input.expected)) throw new Error('Plan draft changed. Review the current plan before correcting it.')
+      const revision = `The user explicitly corrected the previous understanding (${input.category}). Preserve the original user goal and produce a complete revised proposal. Write the full plan, not a patch, using exactly these six section headings: ## 任务目标, ## 预期结果, ## 主要步骤, ## 预计文件或模块, ## 技术假设, ## 不确定性. Also include ## 前次理解错误 with the specific earlier misunderstanding you can verify from the previous plan, and ## 纠错类别 with the exact category ${input.category}. If the earlier misunderstanding cannot be established, explicitly write 未知. Do not invent files.\n\nOriginal user goal: ${current.taskContext.userGoal || '请从对话历史还原；无法确认时明确标记未知。'}\n\nPrevious frozen proposal:\n${current.content}\n\nUser correction:\n${input.text.trim()}`
+      // runTurn installs its controller synchronously before its first await. Keep the reservation
+      // until then so no second invoke can pass validation or enter the ordinary queue.
+      void this.runTurn(session, revision, [], undefined, { mode: 'plan' })
+      return { accepted: true }
+    } finally {
+      this.revisionReservations.delete(chatId)
     }
-    const latest = await this.proposals.getPreview(context, input.expected)
-    if (!latest) throw new Error('Proposal version not found.')
-    const revision = `The user explicitly corrected the previous understanding (${input.category}). Preserve the original user goal and produce a complete revised plan, not a patch.\nPrevious plan:\n${latest.version.content}\n\nUser correction:\n${input.text.trim()}`
-    await this.send({ chatId: input.chatId, text: revision, attachments: [], mode: 'plan' })
-    return { accepted: true }
   }
 
   private async guardOrdinaryTurn(session: Session, mode?: AgentMode): Promise<void> {
@@ -629,6 +643,7 @@ class ChatManager {
 
   async send(input: SendInput): Promise<void> {
     const session = this.session(input.chatId)
+    if (this.revisionReservations.has(input.chatId)) throw new Error('A proposal revision is being accepted. Try again after it starts.')
     let text = input.text.trim()
     let proposal: ProposalBuildRequest | undefined
     let taskId: string | undefined

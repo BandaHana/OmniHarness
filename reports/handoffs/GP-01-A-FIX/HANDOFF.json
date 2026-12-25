@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-a",
+  "task_id": "GP-01-A-FIX",
+  "report_type": "handoff",
+  "status": "review_required",
+  "progress": 100,
+  "summary": "GP-01-A-FIX is implemented and verified; awaiting project control center review.",
+  "deliverables": ["Atomic Main correction admission", "Six-heading Native proposal guidance and frozen correction summary projection", "ReviewState and approval-consumption fixes", "Synthetic Main correction regression tests"],
+  "changed_files": ["galaxy-code/src/main/agent/manager.ts", "galaxy-code/src/main/agent/prompt.ts", "galaxy-code/src/main/ipc.ts", "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts", "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts", "reports/agents/agent-a/GP-01-A-FIX.json", "reports/handoffs/GP-01-A-FIX/HANDOFF.md", "reports/handoffs/GP-01-A-FIX/HANDOFF.json"],
+  "tests": {"status": "passed", "commands": ["npx vitest run tests/main/omniharness/proposalIntegration.test.ts tests/main/omniharness/proposalManager.test.ts tests/shared/b7C01Contract.test.ts", "npm test", "npm run typecheck", "npm run build"], "passed": 187, "failed": 0, "skipped": 0, "details": "Targeted 49/49; full suite 187/187; typecheck/build passed. Swift helper compiled."},
+  "git": {"branch": "agent-a-b7-core", "base_commit": "f1d82295674c4846fe4a29115f77bdb0399bdeae", "commit": "pending", "working_tree_clean": false, "uncommitted_changes": "Awaiting local fix commit."},
+  "blockers": [],
+  "risks": ["No paid provider or live runtime call was made.", "Existing Vite dynamic-import and CSS highlight warnings remain."],
+  "next_action": "Record the local commit, provide the handoff to project control center, and stop for review."
+}

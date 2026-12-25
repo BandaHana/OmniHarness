@@ -361,7 +361,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     },
     'proposals.revise': async (input: import('@shared/b7C01').CorrectionRequest) => {
       try { return { ok: true as const, data: await manager.reviseProposal(input) } }
-      catch (err) { const message = err instanceof Error ? err.message : 'Proposal revision failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /active|queued|busy/i.test(message) ? 'BUSY' as const : /Native/i.test(message) ? 'RUNTIME_UNSUPPORTED' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
+      catch (err) { const message = err instanceof Error ? err.message : 'Proposal revision failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /draft changed|different chat|different project/i.test(message) ? 'CONFLICT' as const : /active|queued|busy|already being accepted/i.test(message) ? 'BUSY' as const : /Native/i.test(message) ? 'RUNTIME_UNSUPPORTED' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
     },
     'proposals.compareRefs': async (input: import('@shared/b7C01').ProposalComparisonRequest) => {
       try { return { ok: true as const, data: await manager.compareProposalRefs(input) } }

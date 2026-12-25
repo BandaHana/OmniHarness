@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "agent-a",
+  "task_id": "GP-01-A-FIX",
+  "report_type": "development",
+  "status": "review_required",
+  "progress": 100,
+  "summary": "Closed GP-01-A review gaps for atomic correction admission, six-section proposal guidance, correction summary extraction, ReviewState accuracy, and Main-path regression coverage.",
+  "deliverables": [
+    "Per-chat synchronous revision reservation closes the validation-to-runTurn window and rejects ordinary sends during reservation.",
+    "Revision validates the exact current ProposalRef and verifies that the mutable Plan draft still hashes to the frozen version before starting.",
+    "Native Plan prompt requires the six frozen headings; correction instructions preserve the recorded original goal, request a complete v2, and request explicit prior-misunderstanding/category sections.",
+    "Production Preview extracts correction fields from the frozen body and returns explicit unknown text when present.",
+    "ReviewState uses exact approvalId task binding for approval-consumed, reports queued/busy and draft-changed, and fails closed as unknown on draft read errors.",
+    "Main ChatManager synthetic-model tests cover concurrent requests, stale refs, draft drift, full v2, immutable v1, failure, cancellation, and old approval Build refusal."
+  ],
+  "changed_files": [
+    "galaxy-code/src/main/agent/manager.ts",
+    "galaxy-code/src/main/agent/prompt.ts",
+    "galaxy-code/src/main/ipc.ts",
+    "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+    "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+    "reports/agents/agent-a/GP-01-A-FIX.json",
+    "reports/handoffs/GP-01-A-FIX/HANDOFF.md",
+    "reports/handoffs/GP-01-A-FIX/HANDOFF.json"
+  ],
+  "tests": {
+    "targeted": { "status": "passed", "commands": ["npx vitest run tests/main/omniharness/proposalIntegration.test.ts tests/main/omniharness/proposalManager.test.ts tests/shared/b7C01Contract.test.ts"], "passed": 49, "failed": 0, "skipped": 0 },
+    "full_suite": { "status": "passed", "commands": ["npm test"], "passed": 187, "failed": 0, "skipped": 0, "details": "22 test files passed, including 17 Main ProposalIntegration tests and 21 ProposalManager tests." },
+    "typecheck": { "status": "passed", "commands": ["npm run typecheck"], "passed": 1, "failed": 0, "skipped": 0 },
+    "build": { "status": "passed", "commands": ["npm run build"], "passed": 1, "failed": 0, "skipped": 0, "details": "Main, Preload, Renderer bundles and prepare:computer Swift helper completed. Existing Vite dynamic import and CSS highlight warnings remain." }
+  },
+  "git": {
+    "branch": "agent-a-b7-core",
+    "base_commit": "f1d82295674c4846fe4a29115f77bdb0399bdeae",
+    "commit": "pending",
+    "working_tree_clean": false,
+    "uncommitted_changes": "Fix implementation and handoff reports awaiting local commit."
+  },
+  "blockers": [],
+  "risks": [
+    "No paid provider or live runtime was used; proposal behavior was exercised through the existing synthetic Native model path.",
+    "The model is instructed to provide the prior misunderstanding and category inside the complete frozen plan; Preview returns null for absent/unrecognized fields and does not invent them."
+  ],
+  "next_action": "Commit the fix locally, provide its commit and handoff to project control center, and stop for review."
+}
