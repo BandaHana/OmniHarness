@@ -38,6 +38,16 @@ Electron Main starts a Python 3.10+ child process and negotiates application pro
 
 ## Run locally
 
+On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `ui-02-polish` candidate when present and otherwise starts the checked-out application. In the app sidebar, use **Add project** to open the entire OmniHarness repository or any other project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+
+To start a different candidate or worktree, pass its checkout directory or its `galaxy-code` app directory. Relative paths are resolved from the repository root.
+
+```sh
+./'Open OmniHarness.command' candidates/rs-03-desktop
+```
+
+The launcher uses the selected app's existing dependencies. If they are missing, run `npm ci` in the app directory printed by the launcher.
+
 The desktop application and its locked dependencies are under `galaxy-code/`. Use Node.js 22.12+ and Python 3.10+ with the checked-in lockfile. From the repository root, run both processes with:
 
 ```sh
