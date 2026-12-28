@@ -9,15 +9,18 @@ if [ "${1:-}" = '--help' ] || [ "$#" -gt 1 ]; then
   exit 2
 fi
 
-target=${1:-candidates/ui-02-polish}
+target=${1:-candidates/codex-app-server-read-only}
 case "$target" in
   /*) ;;
   *) target="$root/$target" ;;
 esac
 
-# A fresh checkout may not contain the local, unintegrated UI candidate.
+# A checkout may contain any of the local, unintegrated candidates.
 if [ "$#" -eq 0 ] && [ ! -d "$target" ]; then
-  target="$root"
+  target="$root/candidates/ui-02-polish"
+  if [ ! -d "$target" ]; then
+    target="$root"
+  fi
 fi
 if [ -d "$target/galaxy-code" ]; then
   target="$target/galaxy-code"

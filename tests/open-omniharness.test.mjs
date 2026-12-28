@@ -43,13 +43,23 @@ function fixture(t) {
   return { root, addApp, launch }
 }
 
-test('a bare launch starts the UI candidate from outside the repository', (t) => {
+test('a bare launch starts the Codex candidate from outside the repository', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'galaxy-code'))
-  const latest = addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
+  addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
+  const latest = addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
   const result = launch()
   assert.equal(result.status, 0, result.stderr)
   assert.ok(result.stdout.includes(`npm: run dev in ${latest}\n`))
+})
+
+test('an earlier local workspace starts the UI candidate', (t) => {
+  const { root, addApp, launch } = fixture(t)
+  addApp(join(root, 'galaxy-code'))
+  const app = addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
+  const result = launch()
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
 })
 
 test('a fresh checkout starts its own application', (t) => {
