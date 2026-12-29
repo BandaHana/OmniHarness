@@ -9,7 +9,7 @@ if [ "${1:-}" = '--help' ] || [ "$#" -gt 1 ]; then
   exit 2
 fi
 
-target=${1:-candidates/codex-app-server-read-only}
+target=${1:-candidates/codex-app-server-build}
 case "$target" in
   /*) ;;
   *) target="$root/$target" ;;
@@ -17,10 +17,12 @@ esac
 
 # A checkout may contain any of the local, unintegrated candidates.
 if [ "$#" -eq 0 ] && [ ! -d "$target" ]; then
-  target="$root/candidates/ui-02-polish"
-  if [ ! -d "$target" ]; then
-    target="$root"
-  fi
+  for fallback in candidates/codex-app-server-read-only candidates/ui-02-polish .; do
+    if [ -d "$root/$fallback" ]; then
+      target="$root/$fallback"
+      break
+    fi
+  done
 fi
 if [ -d "$target/galaxy-code" ]; then
   target="$target/galaxy-code"

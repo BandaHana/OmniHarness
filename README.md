@@ -38,9 +38,9 @@ Electron Main starts a Python 3.10+ child process and negotiates application pro
 
 ## Run locally
 
-On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `codex-app-server-read-only` candidate when present, then tries `ui-02-polish`, then the checked-out app. In the app sidebar, use **Add project** to open the entire OmniHarness repository or any other project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `codex-app-server-build` candidate when present, then tries the read-only Codex candidate, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
 
-In the Codex candidate, enable Codex in AI Accounts and select an available Codex model for read-only chat. The app uses the local `codex app-server` with your existing ChatGPT login. **Stop** interrupts the Codex turn. Use a Galaxy Native model for Plan and Build. The [incremental patch](CODEX-APP-SERVER-READ-ONLY.patch) applies to the UI-02 `galaxy-code` directory.
+In the Codex Build candidate, enable Codex in AI Accounts and select an available Codex model in a project chat. Use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Codex runs through the local `codex app-server` with your existing ChatGPT login. Each Build patch shows a diff and needs a separate edit confirmation. **Stop** cancels the active turn and revokes further edits. The [Build patch](CODEX-APP-SERVER-BUILD.patch) applies to the [read-only Codex candidate](CODEX-APP-SERVER-READ-ONLY.patch).
 
 To start a different candidate or worktree, pass its checkout directory or its `galaxy-code` app directory. Relative paths are resolved from the repository root.
 
