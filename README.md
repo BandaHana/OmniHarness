@@ -59,7 +59,7 @@ To start a different candidate or worktree, pass its checkout directory or its `
 ./'Open OmniHarness.command' candidates/rs-03-desktop
 ```
 
-The launcher uses the selected app's existing dependencies. If they are missing, run `npm ci` in the app directory printed by the launcher.
+The local workspace keeps one dependency installation under `candidates/custom-api-setup/galaxy-code/node_modules`. UI-03 and the root baseline use local relative links to it. Their package manifests and lockfiles match. Manage shared dependencies from the default app directory. These links are local and absent in fresh checkouts. Historical candidates and worktrees retain their source. Running `npm ci` in a standalone historical app will install another Electron copy.
 
 ### Running the older baseline
 
@@ -71,11 +71,10 @@ The following commands target the original B0–B3 checkout. Use Node.js 22.12+ 
 
 Main discovers Python from `OMNIHARNESS_PYTHON` (absolute executable path), the project `.venv`, or PATH. The script installs the locked npm dependencies when absent.
 
-For explicit commands:
+For a standalone baseline checkout, install dependencies with `npm ci` if missing. When using the local shared link, skip installation.
 
 ```sh
 cd galaxy-code
-npm ci
 npm test
 npm run typecheck
 npm run build

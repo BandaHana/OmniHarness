@@ -17,11 +17,15 @@
 | 用途 | 位置 | 说明 |
 | --- | --- | --- |
 | 日常试用、后续验收 | `candidates/custom-api-setup/` | 当前默认版，包含自定义 API、方案审批、任务监控和项目记忆 |
-| 回看上一版 | `candidates/host-runtime-project-memory/` | 默认目录缺失时的首个备用版本 |
+| 回看上一版 | `candidates/host-runtime-project-memory/` | 默认目录缺失时的首个备用版本，需要先装依赖 |
 | 查看独立中文界面 | `candidates/ui-03-redesign/` | 基于较早的只读 Codex 版，尚未与当前功能版合并 |
 | 追溯旧版 | 根目录 `galaxy-code/` | B0–B3 基线，供还原和对照使用 |
 
-历史候选的源码、报告和工作树保留在原位。11 个早期版本已移出本地安装依赖和构建产物。如需运行，在对应的 `galaxy-code/` 中执行 `npm ci` 后启动。历史记录中的“最新”以各自日期为准。
+## 本机只保留一份 Electron
+
+唯一的依赖安装目录是 `candidates/custom-api-setup/galaxy-code/node_modules/`。根目录的旧版和独立中文界面通过本地相对链接复用它。三者的依赖清单和锁文件一致，构建输出各自独立。要预览中文界面，在仓库根目录运行 `./'Open OmniHarness.command' candidates/ui-03-redesign`。
+
+请在默认版目录维护这份共享依赖。链接只存在于本机，移动默认版目录会使链接失效。其他历史候选和旧工作树保留源码与报告。如果在这些旧版本中单独执行 `npm ci`，会再次安装 Electron。历史记录中的“最新”以各自日期为准。
 
 ## 这次验收到了哪一步
 
