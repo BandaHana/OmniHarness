@@ -38,9 +38,11 @@ Electron Main starts a Python 3.10+ child process and negotiates application pro
 
 ## Run locally
 
-On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `codex-app-server-build` candidate when present, then tries the read-only Codex candidate, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `claude-agent-sdk-build` candidate when present, then tries Codex Build, read-only Codex, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
 
-In the Codex Build candidate, enable Codex in AI Accounts and select an available Codex model in a project chat. Use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Codex runs through the local `codex app-server` with your existing ChatGPT login. Each Build patch shows a diff and needs a separate edit confirmation. **Stop** cancels the active turn and revokes further edits. The [Build patch](CODEX-APP-SERVER-BUILD.patch) applies to the [read-only Codex candidate](CODEX-APP-SERVER-READ-ONLY.patch).
+In a Codex or Claude project chat, use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Each Build patch shows a diff and requires separate confirmation. **Stop** cancels the active turn and revokes further edits. Codex uses the local `codex app-server` with your existing ChatGPT login. Claude uses the bundled Agent SDK and your Anthropic API key from **Settings → Providers** or `ANTHROPIC_API_KEY`. The [Claude Build patch](CLAUDE-AGENT-SDK-BUILD.patch) applies to the [Codex Build candidate](CODEX-APP-SERVER-BUILD.patch).
+
+Project Memory lets you confirm and share selected entries with another chat in the same project. Per-turn memory sharing currently supports Galaxy Native and Restricted OpenCode. The project history search lets you find past chats and tasks separately.
 
 To start a different candidate or worktree, pass its checkout directory or its `galaxy-code` app directory. Relative paths are resolved from the repository root.
 
