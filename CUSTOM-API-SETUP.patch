@@ -1,0 +1,662 @@
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+index 25bd19f..f16f42c 100644
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -50,6 +50,7 @@ import { copyProjectEntries, createProjectEntry, listProjectFiles, renameProject
+ import { gitInfo, gitState, instantCommit, listBranches, pushBranch, switchBranch } from './services/git'
+ import { disposeAccountWorkers } from './services/accountWorkers'
+ import { mcp } from './services/mcp'
++import { discoverCustomModels } from './services/customApi'
+ import { creditsLocked, onCreditLock, signInWithOpenRouter, testKey, testProviderKey } from './services/openrouter'
+ import { analyticsRows } from './services/analytics'
+ import { cancelInlineEdit, completeCode, inlineEdit, saveFile, suggestEdit, terminalCommand, type CompletionRequest, type EditSuggestionRequest, type InlineEditRequest, type TerminalCommandRequest } from './services/editor'
+@@ -281,6 +282,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
+       store.setProviderKey(id, key)
+       emitSettings()
+     },
++    'settings.discoverCustomModels': (baseUrl: string, key: string | null) => discoverCustomModels(baseUrl, key),
+     'settings.testProviderKey': (id: ProviderId) => testProviderKey(id),
+     'settings.usage': () => usageReport(),
+     'settings.analytics': () => analyticsRows(),
+diff --git a/src/main/services/customApi.ts b/src/main/services/customApi.ts
+new file mode 100644
+index 0000000..bfdd581
+--- /dev/null
++++ b/src/main/services/customApi.ts
+@@ -0,0 +1,46 @@
++import { normalizeCustomApiUrl, type CustomModelDiscovery } from '@shared/customApi'
++
++const MAX_RESPONSE_BYTES = 1_048_576
++
++/** Discover model IDs without saving credentials or making an inference request. */
++export async function discoverCustomModels(baseUrl: string, key: string | null): Promise<CustomModelDiscovery> {
++  const base = typeof baseUrl === 'string' && normalizeCustomApiUrl(baseUrl)
++  if (!base || (key !== null && (typeof key !== 'string' || /[\r\n]/.test(key)))) {
++    return { ok: false, message: 'Enter a valid HTTP or HTTPS base URL and API key.' }
++  }
++  try {
++    const response = await fetch(`${base}/models`, {
++      headers: key ? { Authorization: `Bearer ${key}` } : {},
++      redirect: 'error',
++      signal: AbortSignal.timeout(15000)
++    })
++    if (!response.ok) {
++      await response.body?.cancel()
++      return { ok: false, message: 'Model discovery failed. Check the URL and key, or enter a model ID manually.' }
++    }
++    const reader = response.body?.getReader()
++    if (!reader) return { ok: true, models: [] }
++    const chunks: Uint8Array[] = []
++    let size = 0
++    while (true) {
++      const { done, value } = await reader.read()
++      if (done) break
++      size += value.byteLength
++      if (size > MAX_RESPONSE_BYTES) {
++        await reader.cancel()
++        return { ok: false, message: 'Model list is too large. Enter a model ID manually.' }
++      }
++      chunks.push(value)
++    }
++    const json: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
++    const data = json && typeof json === 'object' && 'data' in json ? json.data : null
++    if (!Array.isArray(data)) return { ok: false, message: 'Model list format is unsupported. Enter a model ID manually.' }
++    const models = [...new Set(data.flatMap((entry: unknown) => {
++      const id = entry && typeof entry === 'object' && 'id' in entry ? entry.id : null
++      return typeof id === 'string' && id.trim() && id.length <= 256 && !/[\r\n,]/.test(id) && (!key || !id.includes(key)) ? [id.trim()] : []
++    }))].slice(0, 2000)
++    return { ok: true, models }
++  } catch {
++    return { ok: false, message: 'Could not load models. Check the URL and key, or enter a model ID manually.' }
++  }
++}
+diff --git a/src/main/services/openrouter.ts b/src/main/services/openrouter.ts
+index 82df4e9..83770a0 100644
+--- a/src/main/services/openrouter.ts
++++ b/src/main/services/openrouter.ts
+@@ -1,4 +1,6 @@
+ import { shell } from 'electron'
++import { normalizeCustomApiUrl } from '@shared/customApi'
++import { discoverCustomModels } from './customApi'
+ import { createHash, randomBytes } from 'node:crypto'
+ import { createServer } from 'node:http'
+ import type { AddressInfo } from 'node:net'
+@@ -45,6 +47,7 @@ interface Route {
+   provider: Pick<ByokProvider, 'id' | 'efforts'> | null
+   /** The format the endpoint speaks. */
+   api: 'chat' | 'responses'
++  custom?: boolean
+   /** Set for the ChatGPT subscription backend. Called after a 401 to get fresh headers. */
+   renewHeaders?: () => Promise<Record<string, string>>
+ }
+@@ -54,7 +57,9 @@ function customProvider(id: string): CustomProvider | undefined {
+ }
+ 
+ function customBase(provider: CustomProvider): string {
+-  return provider.baseUrl.replace(/\/+$/, '')
++  const base = normalizeCustomApiUrl(provider.baseUrl)
++  if (!base) throw new Error('The custom provider URL is invalid. Update it in Settings.')
++  return base
+ }
+ 
+ /** Where a model's request goes: its own provider when a key is saved for it, else OpenRouter. */
+@@ -66,7 +71,7 @@ function routeFor(requested: string): Route {
+   if (custom) {
+     const provider = customProvider(custom.providerId)
+     if (!provider || provider.api === 'decisions' || provider.api === 'images') throw new Error(`The custom provider for ${custom.model} is no longer available for chats. Pick another model.`)
+-    return { base: customBase(provider), headers: directHeaders(provider, store.providerKey(provider.id)), model: custom.model, provider: { id: provider.id }, api: provider.api ?? 'chat' }
++    return { base: customBase(provider), headers: directHeaders(provider, store.providerKey(provider.id)), model: custom.model, provider: { id: provider.id }, api: provider.api ?? 'chat', custom: true }
+   }
+   const provider = byokProvider(model)
+   const key = provider && !store.settings.disabledProviders.includes(provider.id) && store.providerKey(provider.id)
+@@ -101,6 +106,12 @@ async function readError(res: Response): Promise<string> {
+   return text ? oneLine(text, 300) : `HTTP ${res.status}`
+ }
+ 
++async function routeError(route: Route, response: Response): Promise<string> {
++  if (!route.custom) return readError(response)
++  await response.body?.cancel().catch(() => {})
++  return `Custom provider request failed (HTTP ${response.status})`
++}
++
+ // Chat completions
+ 
+ export interface ChatToolCall {
+@@ -347,7 +358,7 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
+   let res: Response | null = null
+   let renewed = false
+   for (let attempt = 0; attempt < 4; attempt++) {
+-    res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify(body), signal: req.signal })
++    res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify(body), signal: req.signal, ...(route.custom ? { redirect: 'error' as const } : {}) })
+     if (res.ok) break
+     if (res.status === 401 && route.renewHeaders && !renewed) {
+       renewed = true
+@@ -356,7 +367,7 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
+       continue
+     }
+     const retryable = res.status === 429 || res.status === 408 || res.status >= 500
+-    if (!retryable || attempt === 3) throw new Error(`${await readError(res)} [${res.status}]`)
++    if (!retryable || attempt === 3) throw new Error(`${await routeError(route, res)} [${res.status}]`)
+     await new Promise((r) => setTimeout(r, 800 * 2 ** attempt))
+   }
+   if (!res?.ok || !res.body) throw new Error('No response from the model provider')
+@@ -408,9 +419,9 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
+         break
+       }
+       case 'response.failed':
+-        throw new Error(event.response?.error?.message || 'The provider returned an error mid-stream')
++        throw new Error((!route.custom && event.response?.error?.message) || 'The provider returned an error mid-stream')
+       case 'error':
+-        throw new Error(event.message || 'The provider returned an error mid-stream')
++        throw new Error((!route.custom && event.message) || 'The provider returned an error mid-stream')
+     }
+   })
+   result.toolCalls = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([, call]) => call)
+@@ -455,10 +466,11 @@ export async function streamChat(req: StreamRequest): Promise<StreamResult> {
+       method: 'POST',
+       headers: route.headers,
+       body: JSON.stringify(body),
+-      signal: req.signal
++      signal: req.signal,
++      ...(route.custom ? { redirect: 'error' as const } : {})
+     })
+     if (res.ok) break
+-    lastError = await readError(res)
++    lastError = await routeError(route, res)
+     // A rejected fast tier should not sink the request; step down to Fast, then normal speed.
+     if (res.status === 400 && req.fast && body.service_tier) {
+       if (body.service_tier === 'ultrafast') body.service_tier = 'priority'
+@@ -485,7 +497,7 @@ export async function streamChat(req: StreamRequest): Promise<StreamResult> {
+       return
+     }
+     const error = json.error as { message?: string } | undefined
+-    if (error) throw new Error(error.message || 'The provider returned an error mid-stream')
++    if (error) throw new Error((!route.custom && error.message) || 'The provider returned an error mid-stream')
+ 
+     const usage = json.usage as Record<string, number> | undefined
+     if (usage) {
+@@ -577,8 +589,8 @@ export async function complete(model: string, messages: ChatMessage[], signal?:
+     return result.content
+   }
+   if (route.api === 'responses') {
+-    const res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify({ model: route.model, ...responsesInput(messages), store: false }), signal })
+-    if (!res.ok) throw new Error(await readError(res))
++    const res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify({ model: route.model, ...responsesInput(messages), store: false }), signal, ...(route.custom ? { redirect: 'error' as const } : {}) })
++    if (!res.ok) throw new Error(await routeError(route, res))
+     const json = (await res.json()) as { output?: { content?: { type?: string; text?: string }[] }[] }
+     return (json.output ?? []).flatMap((item) => item.content ?? []).filter((part) => part.type === 'output_text').map((part) => part.text ?? '').join('')
+   }
+@@ -586,9 +598,10 @@ export async function complete(model: string, messages: ChatMessage[], signal?:
+     method: 'POST',
+     headers: route.headers,
+     body: JSON.stringify({ model: route.model, messages: route.provider ? directMessages(route.provider, messages) : messages, stream: false, ...(route.provider ? {} : extra) }),
+-    signal
++    signal,
++    ...(route.custom ? { redirect: 'error' as const } : {})
+   })
+-  if (!res.ok) throw new Error(`${await readError(res)} [${res.status}]`)
++  if (!res.ok) throw new Error(`${await routeError(route, res)} [${res.status}]`)
+   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] }
+   return json.choices?.[0]?.message?.content ?? ''
+ }
+@@ -779,6 +792,11 @@ export async function testProviderKey(id: ProviderId): Promise<{ ok: boolean; me
+   const provider = BYOK_PROVIDERS.find((entry) => entry.id === id) ?? customProvider(id)
+   const key = store.providerKey(id)
+   if (!provider || (!key && !customProvider(id))) return { ok: false, message: 'No key saved' }
++  const custom = customProvider(id)
++  if (custom) {
++    const result = await discoverCustomModels(custom.baseUrl, key)
++    return result.ok ? { ok: true, message: 'Provider is reachable' } : result
++  }
+   try {
+     const res = await fetch(`${provider.baseUrl.replace(/\/+$/, '')}/models`, { headers: directHeaders(provider, key), signal: AbortSignal.timeout(15000) })
+     return res.ok ? { ok: true, message: 'Key is valid' } : { ok: false, message: await readError(res) }
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index 5e8f13e..9f7525d 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -65,6 +65,7 @@ const api: GalaxyApi = {
+     testOpenRouterKey: call('settings.testOpenRouterKey'),
+     setProviderKey: call('settings.setProviderKey'),
+     testProviderKey: call('settings.testProviderKey'),
++    discoverCustomModels: call('settings.discoverCustomModels'),
+     creditsLocked: call('settings.creditsLocked'),
+     usage: call('settings.usage'),
+     analytics: call('settings.analytics'),
+diff --git a/src/renderer/src/components/Settings.tsx b/src/renderer/src/components/Settings.tsx
+index 8e2373e..0e9ce39 100644
+--- a/src/renderer/src/components/Settings.tsx
++++ b/src/renderer/src/components/Settings.tsx
+@@ -22,6 +22,7 @@ import {
+   Search,
+   Sparkles
+ } from 'lucide-react'
++import { normalizeCustomApiUrl } from '@shared/customApi'
+ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import {
+   ACCOUNT_LABELS,
+@@ -853,7 +854,7 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
+     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
+     if (provider.id === 'anthropic') void refreshAccounts()
+     setKey('')
+-    await test()
++    setStatus({ ok: true, message: 'Key saved' })
+   }
+ 
+   return (
+@@ -939,7 +940,7 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
+     if (!key.trim()) return
+     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
+     setKey('')
+-    await test()
++    setStatus({ ok: true, message: 'Key saved' })
+   }
+ 
+   return (
+@@ -954,15 +955,16 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
+         </div>
+       </RowItem>
+       <div className="space-y-2 px-3.5 pb-3">
+-        {(provider.api === 'decisions' || provider.api === 'images') && (
++        <div className="flex items-center gap-2">
+           <TextInput
++            aria-label={`${provider.name} model IDs`}
+             value={models}
+             onChange={(event) => setModels(event.target.value)}
+-            onBlur={() => onChange({ models: parseModels(models) })}
+-            placeholder="Model ids, separated by commas"
+-            className="font-mono text-[12px]"
++            placeholder="Model IDs, separated by commas"
++            className="min-w-0 flex-1 font-mono text-[12px]"
+           />
+-        )}
++          <Button size="sm" disabled={parseModels(models).join(',') === provider.models.join(',')} onClick={() => onChange({ models: parseModels(models) })}>Save models</Button>
++        </div>
+         <div className="flex gap-2">
+           <TextInput
+             type="password"
+@@ -998,78 +1000,140 @@ function CustomProviders(): ReactNode {
+   const [api, setApi] = useState<CustomProviderApi>('chat')
+   const [models, setModels] = useState('')
+   const [key, setKey] = useState('')
+-  const validUrl = /^https?:\/\/\S+$/i.test(baseUrl.trim())
+-
+-  const add = async (): Promise<void> => {
+-    if (!name.trim() || !validUrl) return
+-    const id = crypto.randomUUID().slice(0, 8)
+-    if (key.trim()) await window.galaxy.settings.setProviderKey(id, key.trim())
+-    await update({ customProviders: [...providers, { id, name: name.trim(), api, baseUrl: baseUrl.trim(), models: api === 'decisions' || api === 'images' ? parseModels(models) : [], enabled: true }] })
++  const [found, setFound] = useState<string[]>([])
++  const [message, setMessage] = useState('')
++  const [finding, setFinding] = useState(false)
++  const [saving, setSaving] = useState(false)
++  const request = useRef(0)
++  const saveLock = useRef(false)
++  const modelInput = useRef('')
++  const discoveredSelection = useRef('')
++  const validUrl = normalizeCustomApiUrl(baseUrl)
++  useEffect(() => () => { request.current++ }, [])
++
++  const setModelInput = (value: string, fromDiscovery = false): void => {
++    modelInput.current = value
++    discoveredSelection.current = fromDiscovery ? value : ''
++    setModels(value)
++  }
++  const resetDiscovery = (): void => {
++    request.current++
++    if (discoveredSelection.current && modelInput.current === discoveredSelection.current) setModelInput('')
++    setFinding(false)
++    setFound([])
++    setMessage('')
++  }
++  const reset = (): void => {
++    resetDiscovery()
+     setName('')
+     setBaseUrl('')
+     setApi('chat')
+-    setModels('')
++    setModelInput('')
+     setKey('')
+     setAdding(false)
+   }
++  const findModels = async (): Promise<void> => {
++    if (!validUrl) return
++    const generation = ++request.current
++    setFinding(true)
++    setFound([])
++    setMessage('')
++    try {
++      const result = await window.galaxy.settings.discoverCustomModels(validUrl, key.trim() || null)
++      if (generation !== request.current) return
++      if (!result.ok) setMessage(result.message)
++      else if (!result.models.length) setMessage('No models were returned. Enter a model ID manually.')
++      else {
++        setFound(result.models)
++        if (result.models.length === 1 && !modelInput.current.trim()) setModelInput(result.models[0], true)
++        setMessage('Choose a model below or enter its ID manually.')
++      }
++    } catch {
++      if (generation === request.current) setMessage('Could not load models. Enter a model ID manually.')
++    } finally {
++      if (generation === request.current) setFinding(false)
++    }
++  }
++  const add = async (): Promise<void> => {
++    if (saveLock.current || !name.trim() || !validUrl || !parseModels(models).length) return
++    saveLock.current = true
++    setSaving(true)
++    resetDiscovery()
++    const id = crypto.randomUUID()
++    let keySaved = false
++    try {
++      if (key.trim()) {
++        await window.galaxy.settings.setProviderKey(id, key.trim())
++        keySaved = true
++      }
++      const current = useStore.getState().settings.customProviders
++      await update({ customProviders: [...current, { id, name: name.trim(), api, baseUrl: validUrl, models: parseModels(models), enabled: true }] })
++      reset()
++    } catch {
++      if (keySaved) await window.galaxy.settings.setProviderKey(id, null).catch(() => {})
++      setMessage('Could not save the provider. Please try again.')
++    } finally {
++      saveLock.current = false
++      setSaving(false)
++    }
++  }
+   const change = (id: string, patch: Partial<CustomProvider>): void => {
+-    void update({ customProviders: providers.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) })
++    const current = useStore.getState().settings.customProviders
++    void update({ customProviders: current.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) })
+   }
+   const remove = (id: string): void => {
+     void window.galaxy.settings.setProviderKey(id, null)
+-    void update({ customProviders: providers.filter((provider) => provider.id !== id) })
++    const current = useStore.getState().settings.customProviders
++    void update({ customProviders: current.filter((provider) => provider.id !== id) })
+   }
+ 
+   return (
+     <Section
+-      title="Custom"
+-      description="Any OpenAI-format API. Add its models under Settings > Models."
+-      action={
+-        <IconButton label="Add a custom provider" active={adding} onClick={() => setAdding(!adding)}>
+-          <Plus size={15} />
+-        </IconButton>
+-      }
++      title="Custom APIs"
++      description="Connect an OpenAI-compatible API directly. After saving, select its model in the chat model picker."
++      action={!adding && <Button size="sm" onClick={() => setAdding(true)}><Plus size={13} /> Add custom API</Button>}
+     >
+       {adding && (
+         <div className="activity-reveal mb-4 rounded-xl border border-line bg-elev p-4">
+-          <div className="mb-3">
+-            <div className="text-[12.5px] font-medium text-fg">Add a custom provider</div>
+-            <div className="mt-0.5 text-[11.5px] text-muted">Any server that follows the OpenAI format.</div>
+-          </div>
+-          <div className="space-y-2.5">
++          <div className="mb-3 text-[12.5px] font-medium text-fg">Add a custom API</div>
++          <fieldset disabled={saving} className="space-y-2.5">
+             <label className="flex items-center gap-3">
+               <span className="w-24 shrink-0 text-[12px] text-muted">Name</span>
+               <TextInput autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Display name" className="flex-1" />
+             </label>
+-            <div className="flex items-center gap-3">
++            <label className="flex items-center gap-3">
+               <span className="w-24 shrink-0 text-[12px] text-muted">Base URL</span>
+-              <TextInput aria-label="Base URL" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://api.example.com/v1" className="min-w-0 flex-1 font-mono text-[12px]" />
+-              <Select<CustomProviderApi> label="API format" value={api} onChange={setApi} options={CUSTOM_APIS} className="w-[150px] shrink-0" />
++              <TextInput value={baseUrl} onChange={(event) => { setBaseUrl(event.target.value); resetDiscovery() }} placeholder="https://api.example.com/v1" className="min-w-0 flex-1 font-mono text-[12px]" />
++            </label>
++            <div className="flex items-center gap-3">
++              <span className="w-24 shrink-0 text-[12px] text-muted">API format</span>
++              <Select<CustomProviderApi> label="API format" value={api} onChange={(value) => { setApi(value); resetDiscovery() }} options={CUSTOM_APIS} className="w-[150px]" />
+             </div>
+-            {(api === 'decisions' || api === 'images') && <label className="flex items-center gap-3">
+-              <span className="w-24 shrink-0 text-[12px] text-muted">Model IDs</span>
+-              <TextInput value={models} onChange={(event) => setModels(event.target.value)} placeholder="Separated by commas" className="flex-1 font-mono text-[12px]" />
+-            </label>}
+             <label className="flex items-center gap-3">
+               <span className="w-24 shrink-0 text-[12px] text-muted">API key</span>
+-              <TextInput
+-                type="password"
+-                value={key}
+-                onChange={(event) => setKey(event.target.value)}
+-                onKeyDown={(event) => {
+-                  if (event.key === 'Enter') void add()
+-                }}
+-                placeholder="Optional"
+-                className="flex-1 font-mono text-[12px]"
+-              />
++              <TextInput type="password" value={key} onChange={(event) => { setKey(event.target.value); resetDiscovery() }} placeholder="Optional for local APIs" className="flex-1 font-mono text-[12px]" />
+             </label>
+-          </div>
+-          <div className="mt-4 flex justify-end gap-2">
+-            <Button size="sm" onClick={() => setAdding(false)}>Cancel</Button>
+-            <Button variant="primary" size="sm" disabled={!name.trim() || !validUrl} onClick={() => void add()}>
+-              <Plus size={13} /> Add provider
+-            </Button>
+-          </div>
++            {(api === 'chat' || api === 'responses') && <div className="flex items-center gap-3">
++              <span className="w-24 shrink-0 text-[12px] text-muted">Model list</span>
++              <Button size="sm" disabled={!validUrl || finding} onClick={() => void findModels()}>{finding && <Spinner size={12} />} Find models</Button>
++              {found.length > 0 && <select aria-label="Discovered model" value={found.includes(models) ? models : ''} onChange={(event) => setModelInput(event.target.value, true)} className="min-w-0 flex-1 rounded-md border border-line bg-elev p-1.5 text-[12px] text-fg">
++                <option value="">Choose a model</option>
++                {found.map((model) => <option key={model} value={model}>{model}</option>)}
++              </select>}
++            </div>}
++            <label className="flex items-center gap-3">
++              <span className="w-24 shrink-0 text-[12px] text-muted">Model ID</span>
++              <TextInput value={models} onChange={(event) => setModelInput(event.target.value)} placeholder="Enter a model ID or comma-separated IDs" className="min-w-0 flex-1 font-mono text-[12px]" />
++            </label>
++            {baseUrl.trim() && !validUrl && <div role="status" className="text-[12px] text-danger">Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.</div>}
++            {message && <div role="status" className="text-[12px] text-muted">{message}</div>}
++            <div className="mt-4 flex justify-end gap-2">
++              <Button size="sm" onClick={reset}>Cancel</Button>
++              <Button variant="primary" size="sm" disabled={!name.trim() || !validUrl || !parseModels(models).length} onClick={() => void add()}>
++                {saving && <Spinner size={12} />} <Plus size={13} /> Add provider
++              </Button>
++            </div>
++          </fieldset>
+         </div>
+       )}
+       {providers.length > 0 ? (
+@@ -1079,7 +1143,7 @@ function CustomProviders(): ReactNode {
+           ))}
+         </Card>
+       ) : !adding && (
+-        <div className="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center text-[12.5px] text-subtle">No custom providers yet.</div>
++        <div className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-[12.5px] text-subtle">No custom APIs added yet.</div>
+       )}
+     </Section>
+   )
+@@ -1102,6 +1166,7 @@ function ProvidersSection(): ReactNode {
+ 
+   return (
+     <>
++      <CustomProviders />
+       <Section
+         title="OpenRouter"
+         description="The default provider. Keys are stored encrypted on this computer."
+@@ -1190,7 +1255,6 @@ function ProvidersSection(): ReactNode {
+         </Card>
+       </Section>
+ 
+-      <CustomProviders />
+     </>
+   )
+ }
+diff --git a/src/shared/api.ts b/src/shared/api.ts
+index caa1301..6effc79 100644
+--- a/src/shared/api.ts
++++ b/src/shared/api.ts
+@@ -1,3 +1,4 @@
++import type { CustomModelDiscovery } from './customApi'
+ import type { ExecutionApi } from './execution'
+ import type { ExecutionExperienceApi } from './executionExperience'
+ import type { RuntimeHandoffApi } from './runtimeHandoff'
+@@ -88,6 +89,7 @@ export interface GalaxyApi {
+     setOpenRouterKey(key: string | null): Promise<void>
+     testOpenRouterKey(): Promise<{ ok: boolean; message: string }>
+     setProviderKey(id: ProviderId, key: string | null): Promise<void>
++    discoverCustomModels(baseUrl: string, key: string | null): Promise<CustomModelDiscovery>
+     testProviderKey(id: ProviderId): Promise<{ ok: boolean; message: string }>
+     /** Whether OpenRouter has nothing left to spend, so only Auto and models paid elsewhere can run. */
+     creditsLocked(): Promise<boolean>
+diff --git a/src/shared/catalog.ts b/src/shared/catalog.ts
+index bb5abb2..a8de733 100644
+--- a/src/shared/catalog.ts
++++ b/src/shared/catalog.ts
+@@ -287,7 +287,7 @@ export function resolveModels(settings: Pick<Settings, 'customModels' | 'customP
+     ...AgentModel.filter((spec) => !spec.Hidden).map((spec) => fromSpec(spec, disabled, enabled)),
+     ...AcpAgents.map((agent) => fromAcpAgent(agent.DisplayName)),
+     ...settings.customModels.filter((custom) => !ACP_ACCOUNTS.includes(SUBSCRIPTION_ACCOUNT[custom.subscription] ?? '')).map((custom) => fromCustom(custom, disabled)),
+-    ...settings.customProviders.filter((provider) => provider.enabled && provider.api !== 'decisions' && provider.api !== 'images').flatMap((provider) => provider.models.map((model) => fromCustom({ name: model, id: customModelId(provider.id, model), subscription: 'Default' }, disabled)))
++    ...settings.customProviders.filter((provider) => provider.enabled && provider.api !== 'decisions' && provider.api !== 'images').flatMap((provider) => provider.models.map((model) => fromCustom({ name: `${model} (${provider.name})`, id: customModelId(provider.id, model), subscription: 'Default' }, disabled)))
+   ]) {
+     if (seen.has(model.key)) continue
+     seen.add(model.key)
+diff --git a/src/shared/customApi.ts b/src/shared/customApi.ts
+new file mode 100644
+index 0000000..a0747f2
+--- /dev/null
++++ b/src/shared/customApi.ts
+@@ -0,0 +1,18 @@
++/** Accept a base URL or a pasted OpenAI chat endpoint. Credentials belong in the key field. */
++export function normalizeCustomApiUrl(input: string): string | null {
++  if (typeof input !== 'string') return null
++  const trimmed = input.trim()
++  if (!/^https?:\/\/[^/\s]/i.test(trimmed) || /\s/.test(trimmed)) return null
++  try {
++    const url = new URL(trimmed)
++    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null
++    const path = url.pathname.replace(/\/+$/, '').replace(/\/(?:chat\/completions|responses|models)$/, '')
++    return `${url.origin}${path}`
++  } catch {
++    return null
++  }
++}
++
++export type CustomModelDiscovery =
++  | { ok: true; models: string[] }
++  | { ok: false; message: string }
+diff --git a/tests/main/services/customApi.test.ts b/tests/main/services/customApi.test.ts
+new file mode 100644
+index 0000000..659bd93
+--- /dev/null
++++ b/tests/main/services/customApi.test.ts
+@@ -0,0 +1,45 @@
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { normalizeCustomApiUrl } from '@shared/customApi'
++import { discoverCustomModels } from '../../../src/main/services/customApi'
++
++afterEach(() => vi.unstubAllGlobals())
++
++describe('custom API discovery', () => {
++  it('normalizes base URLs and pasted endpoints while rejecting ambiguous URLs', () => {
++    expect(normalizeCustomApiUrl(' https://api.example/v1/chat/completions/// ')).toBe('https://api.example/v1')
++    expect(normalizeCustomApiUrl('http://localhost:1234/v1/')).toBe('http://localhost:1234/v1')
++    for (const input of ['https:example.com', 'https:///example.com', 'https://exa mple.com', 'https://example.com/a\nb', 'https://user:secret@example.com', 'https://example.com/v1?key=secret', 'file:///tmp/file']) {
++      expect(normalizeCustomApiUrl(input)).toBeNull()
++    }
++  })
++
++  it('sends only the explicit key to the normalized models endpoint and filters reflected secrets', async () => {
++    const fetcher = vi.fn().mockResolvedValue(Response.json({ data: [
++      { id: 'model-a' }, { id: 'model-a' }, { id: 'secret-key' }, { id: 'prefix-secret-key' }, { id: 'model-b' }, { id: 3 }
++    ] }))
++    vi.stubGlobal('fetch', fetcher)
++    expect(await discoverCustomModels('https://api.example/v1/chat/completions', 'secret-key')).toEqual({ ok: true, models: ['model-a', 'model-b'] })
++    expect(fetcher).toHaveBeenCalledWith('https://api.example/v1/models', expect.objectContaining({
++      headers: { Authorization: 'Bearer secret-key' }, redirect: 'error', signal: expect.any(AbortSignal)
++    }))
++  })
++
++  it('supports keyless local endpoints and never exposes provider error bodies', async () => {
++    const fetcher = vi.fn().mockResolvedValue(new Response('secret-key from server', { status: 401 }))
++    vi.stubGlobal('fetch', fetcher)
++    const result = await discoverCustomModels('http://localhost:1234/v1', null)
++    expect(result.ok).toBe(false)
++    expect(JSON.stringify(result)).not.toContain('secret-key')
++    expect(fetcher).toHaveBeenCalledWith('http://localhost:1234/v1/models', expect.objectContaining({ headers: {} }))
++  })
++
++  it('rejects invalid input before networking and handles malformed and oversized responses', async () => {
++    const fetcher = vi.fn().mockResolvedValueOnce(new Response('invalid')).mockResolvedValueOnce(new Response('x'.repeat(1_048_577)))
++    vi.stubGlobal('fetch', fetcher)
++    expect((await discoverCustomModels('file:///tmp/a', 'key')).ok).toBe(false)
++    expect((await discoverCustomModels('https://api.example', 'key\r\nInjected: value')).ok).toBe(false)
++    expect(fetcher).not.toHaveBeenCalled()
++    expect((await discoverCustomModels('https://api.example', null)).ok).toBe(false)
++    expect((await discoverCustomModels('https://api.example', null)).ok).toBe(false)
++  })
++})
+diff --git a/tests/main/services/customApiRouting.test.ts b/tests/main/services/customApiRouting.test.ts
+new file mode 100644
+index 0000000..1af6b6f
+--- /dev/null
++++ b/tests/main/services/customApiRouting.test.ts
+@@ -0,0 +1,62 @@
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import { customModelId, resolveModels, hasModelKey } from '@shared/catalog'
++import type { CustomProvider, SecretState, Settings } from '@shared/types'
++
++const state = vi.hoisted(() => ({
++  providers: [] as CustomProvider[],
++  key: null as string | null
++}))
++vi.mock('electron', () => ({ shell: {} }))
++vi.mock('../../../src/main/store', () => ({
++  store: {
++    get settings() { return { customProviders: state.providers, disabledProviders: [] } },
++    get openRouterKey() { return null },
++    providerKey: () => state.key
++  }
++}))
++import { complete, streamChat } from '../../../src/main/services/openrouter'
++
++afterEach(() => {
++  vi.unstubAllGlobals()
++  state.providers = []
++  state.key = null
++})
++
++describe('custom API routing', () => {
++  it('makes a named custom model selectable and sends chat directly without an OpenRouter key', async () => {
++    state.providers = [{ id: 'local', name: 'My API', baseUrl: 'http://localhost:1234/v1/', models: ['vendor/model'], enabled: true }]
++    state.key = 'fixture-key'
++    const id = customModelId('local', 'vendor/model')
++    const settings = { customModels: [], customProviders: state.providers, disabledModels: [], enabledModels: [], disabledProviders: [] } as unknown as Settings
++    expect(resolveModels(settings).find((model) => model.id === id)?.name).toBe('vendor/model (My API)')
++    expect(hasModelKey({ openRouterKey: false, providerKeys: {} } as SecretState, settings, id)).toBe(true)
++    const fetcher = vi.fn().mockResolvedValue(Response.json({ choices: [{ message: { content: 'answer' } }] }))
++    vi.stubGlobal('fetch', fetcher)
++    expect(await complete(id, [{ role: 'user', content: 'hello' }])).toBe('answer')
++    const [url, options] = fetcher.mock.calls[0] as [string, RequestInit]
++    expect(url).toBe('http://localhost:1234/v1/chat/completions')
++    expect(options.headers).toMatchObject({ Authorization: 'Bearer fixture-key' })
++    expect(options.redirect).toBe('error')
++    expect(JSON.parse(options.body as string).model).toBe('vendor/model')
++    expect(fetcher).toHaveBeenCalledTimes(1)
++  })
++
++  it('streams from a keyless custom endpoint without checking OpenRouter credits', async () => {
++    state.providers = [{ id: 'local', name: 'Local', baseUrl: 'http://localhost:1234/v1', models: ['local-model'], enabled: true }]
++    const fetcher = vi.fn().mockResolvedValue(new Response('data: {"choices":[{"delta":{"content":"hello"}}]}\n\ndata: [DONE]\n\n'))
++    vi.stubGlobal('fetch', fetcher)
++    const onText = vi.fn()
++    const result = await streamChat({ model: customModelId('local', 'local-model'), messages: [{ role: 'user', content: 'hi' }], signal: new AbortController().signal, onText, onReasoning: () => {} })
++    expect(result.content).toBe('hello')
++    expect(onText).toHaveBeenCalledWith('hello')
++    expect(fetcher).toHaveBeenCalledTimes(1)
++    expect(fetcher.mock.calls[0][1].headers).not.toHaveProperty('Authorization')
++  })
++
++  it('does not expose an error body from the custom provider', async () => {
++    state.providers = [{ id: 'local', name: 'Local', baseUrl: 'https://api.example/v1', models: ['model'], enabled: true }]
++    state.key = 'fixture-key'
++    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('fixture-key', { status: 401 })))
++    await expect(complete(customModelId('local', 'model'), [])).rejects.toThrow('Custom provider request failed (HTTP 401)')
++  })
++})

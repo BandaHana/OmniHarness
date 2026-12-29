@@ -38,7 +38,15 @@ Electron Main starts a Python 3.10+ child process and negotiates application pro
 
 ## Run locally
 
-On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `host-runtime-project-memory` candidate when present, then tries Claude Build, Codex Build, read-only Codex, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `custom-api-setup` candidate when present, then tries Project Memory, Claude Build, Codex Build, read-only Codex, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+
+**Use your own OpenAI-compatible API** with Galaxy Native. No OpenRouter account is required for this chat route.
+
+1. Go to **Settings → Providers → Add custom API**. Give the connection a name, paste the provider's base URL (for example, `https://api.example.com/v1`) and enter its API key. Local servers that require no key can leave it blank.
+2. Click **Find models** and choose a chat model. If the provider does not list models, enter the exact **Model ID** manually. Choose a model with tool calling support for coding tasks.
+3. Click **Add provider**. In the chat model picker, search for the connection name and select the model. Saving a provider leaves the current conversation's model unchanged.
+
+To reconstruct the local candidate, apply the [custom API patch](CUSTOM-API-SETUP.patch) inside a copy of `candidates/host-runtime-project-memory/galaxy-code`.
 
 In a Codex or Claude project chat, use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Each Build patch shows a diff and requires separate confirmation. **Stop** cancels the active turn and revokes further edits. Codex uses the local `codex app-server` with your existing ChatGPT login. Claude uses the bundled Agent SDK and your Anthropic API key from **Settings → Providers** or `ANTHROPIC_API_KEY`. The [Claude Build patch](CLAUDE-AGENT-SDK-BUILD.patch) applies to the [Codex Build candidate](CODEX-APP-SERVER-BUILD.patch).
 

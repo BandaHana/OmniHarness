@@ -43,20 +43,30 @@ function fixture(t) {
   return { root, addApp, launch }
 }
 
-test('a bare launch starts the project memory candidate from outside the repository', (t) => {
+test('a bare launch starts the custom API candidate from outside the repository', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'galaxy-code'))
   addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
   addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
   addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
   addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
-  const latest = addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
+  addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
+  const latest = addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
   const result = launch()
   assert.equal(result.status, 0, result.stderr)
   assert.ok(result.stdout.includes(`npm: run dev in ${latest}\n`))
 })
 
-test('Claude Build remains the first launch fallback', (t) => {
+test('project memory remains the first launch fallback', (t) => {
+  const { root, addApp, launch } = fixture(t)
+  addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
+  const app = addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
+  const result = launch()
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
+})
+
+test('Claude Build remains a launch fallback', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
   const app = addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
