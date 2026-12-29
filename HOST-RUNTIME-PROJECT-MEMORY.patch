@@ -1,0 +1,644 @@
+diff --git a/src/main/agent/manager.ts b/src/main/agent/manager.ts
+index dfd6bd2..b1f0a54 100644
+--- a/src/main/agent/manager.ts
++++ b/src/main/agent/manager.ts
+@@ -421,7 +421,7 @@ class ChatManager {
+     const session = this.session(chatId)
+     const project = store.project(session.chat.projectId)
+     const scope = this.proposalContext(session).scope
+-    if (!project || !scope || isHostEditRuntime(scope.runtimeId) || session.chat.side || (scope.workspace === 'worktree' && !scope.worktreeId)) {
++    if (!project || !scope || session.chat.side || (scope.workspace === 'worktree' && !scope.worktreeId)) {
+       throw new Error('A verified project and workspace are required for memory sharing.')
+     }
+     const { realpath, stat } = await import('node:fs/promises')
+@@ -1265,8 +1265,10 @@ class ChatManager {
+     const missed = extra.event ? [] : session.pendingResumes.splice(0)
+     // A turn an event resumed still runs in its mode, but its message shows no mode label.
+     const userItem = session.add<UserItem>({ kind: 'user', text, ...(extra.event ? { event: extra.event } : {}), attachments, prompt: mentions, ...(mentions.chips?.length ? { mentions: mentions.chips } : {}), ...(mode && !extra.event ? { mode } : {}), ...(extra.plan ? { plan: extra.plan } : {}) })
+-    // Earlier conversation for an agent whose session was reset by a revert.
+-    const freshThread = (isCodex && !session.doc.engine.codexThreadId) || (isClaude && (mode === 'ask' || mode === 'plan'))
++    const externalMemory = (isCodex || isClaude) && !!chat.projectId && !chat.side && session.agentId === 'main' && !extra.event
++    const ephemeralMemory = externalMemory && projectMemory.hasGrant(session.id, userItem.id)
++    // Restarts and one-turn memory sessions rebuild context from the visible conversation.
++    const freshThread = ephemeralMemory || (isCodex && !session.doc.engine.codexThreadId) || (isClaude && (mode === 'ask' || mode === 'plan'))
+     const pending = session.doc.engine.replay ?? freshThread
+     const replay = !pending ? '' : pending === true ? replayTranscript(session.doc.items.slice(0, -1)) : handoffTranscript(session.doc.items.slice(0, -1), pending.from)
+     const parent = this.parentContext(session)
+@@ -1345,12 +1347,13 @@ class ChatManager {
+         ultrafast: chat.fast && chat.ultrafast === true && model.ultrafastMode,
+         permissionMode: chat.permissionMode,
+         mode,
+-        signal: controller.signal
++        signal: controller.signal,
++        ephemeralMemory
+       }
+-      if (chat.projectId && (native || restricted) && session.agentId === 'main') {
++      if (chat.projectId && (native || restricted || ephemeralMemory) && session.agentId === 'main') {
+         turn.dispatchMemory = async (send) => {
+           if (controller.signal.aborted || authorization.signal.aborted) throw new Error('Turn stopped.')
+-          if (!projectMemory.hasGrant(session.id)) return send('')
++          if (!projectMemory.hasGrant(session.id, userItem.id)) return send('')
+           const target = await this.memoryRecipient(session.id)
+           return projectMemory.dispatch(target, userItem.id, turn.execution?.taskId ?? null, turn.execution?.generation ?? null, (text) => {
+             if (controller.signal.aborted || authorization.signal.aborted) throw new Error('Turn stopped.')
+@@ -1594,7 +1597,7 @@ function parentTranscript(items: Item[]): string {
+ 
+ function replayTranscript(items: Item[]): string {
+   const lines = transcriptLines(items)
+-  return lines ? `<earlier_conversation>\nThe user reverted later messages. This is the conversation up to this point:\n\n${lines}\n</earlier_conversation>` : ''
++  return lines ? `<earlier_conversation>\nThis is the visible conversation up to this point:\n\n${lines}\n</earlier_conversation>` : ''
+ }
+ 
+ /** What a harness the chat moved to is told about the conversation it did not see. */
+diff --git a/src/main/agent/session.ts b/src/main/agent/session.ts
+index 3247187..8ba3e95 100644
+--- a/src/main/agent/session.ts
++++ b/src/main/agent/session.ts
+@@ -48,6 +48,8 @@ export interface Turn {
+   proposalSignal?: AbortSignal
+   execution?: TaskExecution
+   executionSessionId?: string
++  /** External runtimes keep a shared memory turn out of their persistent conversations. */
++  ephemeralMemory?: boolean
+   dispatchMemory?: <T>(send: (text: string) => Promise<T>) => Promise<T>
+   noteRuntimeExit?: (closed: boolean) => void
+   noteDelegatedEffect?: () => void
+diff --git a/src/main/engines/claude.ts b/src/main/engines/claude.ts
+index 24549f5..0b546e5 100644
+--- a/src/main/engines/claude.ts
++++ b/src/main/engines/claude.ts
+@@ -9,6 +9,7 @@ import { bridge, BRIDGE_SERVER_NAME } from '../services/bridge'
+ import { skillNameForPath } from '../services/skills'
+ import { store } from '../store'
+ import { claudeSdkEnv } from '../services/claudeAuth'
++import { formatAuthorizedMemory } from '@shared/projectMemory'
+ import { BRIDGE_TOOLS, messageTool, toolsForMode, type ToolEnv } from '../tools'
+ import { bashTool } from '../tools/shell'
+ import { makeDiff } from '../tools/diff'
+@@ -288,6 +289,13 @@ export async function compactClaude(session: Session, model: Turn['model'], sign
+ /** Runs a turn using the Claude Agent SDK and the user's Anthropic API key. */
+ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+   const sdkEnv = claudeSdkEnv()
++  const ephemeral = !!turn.ephemeralMemory
++  if (ephemeral) {
++    delete session.doc.engine.claudeSessionId
++    delete session.doc.engine.forkClaude
++    session.doc.engine.replay = true
++    store.touchDoc(session.id)
++  }
+   const ctx = await gatherContext(session, { permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode, mode: turn.mode })
+   const cwd = ctx.cwd
+ 
+@@ -407,6 +415,7 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+   turn.signal.addEventListener('abort', onAbort, { once: true })
+ 
+   const stderr: string[] = []
++  const systemInstructions = buildBridgeInstructions(ctx, bridged.map((t) => t.name), turn.mentions, 'CLAUDE.md')
+   const options: Options = {
+     cwd,
+     model: turn.model.id,
+@@ -417,7 +426,6 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+     disallowedTools: ['Agent', 'Task', 'Edit', 'MultiEdit', 'Bash', 'BashOutput', 'KillShell', 'KillBash', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', ...(explore ? ['Write', 'NotebookEdit', 'Skill'] : []), ...(session.agentId !== 'main' ? ['AskUserQuestion'] : [])],
+     canUseTool,
+     settingSources: ['user', 'project', 'local'],
+-    systemPrompt: { type: 'preset', preset: 'claude_code', append: buildBridgeInstructions(ctx, bridged.map((t) => t.name), turn.mentions, 'CLAUDE.md') },
+     mcpServers: { ...(restricted ? {} : userMcpServers()), [BRIDGE_SERVER_NAME]: { type: 'http', url: handle.url, timeout: 60 * 60 * 1000 } },
+     ...(restricted ? { tools: builtins, strictMcpConfig: true } : {}),
+     env: sdkEnv,
+@@ -428,7 +436,9 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+     ...(effort ? { effort } : {}),
+     ...(turn.fast && turn.model.fastMode ? { settings: { fastMode: true } } : {}),
+     ...(executable ? { pathToClaudeCodeExecutable: executable } : {}),
+-    ...(session.doc.engine.claudeSessionId ? { resume: session.doc.engine.claudeSessionId, ...(session.doc.engine.forkClaude ? { forkSession: true } : {}) } : {})
++    ...(ephemeral ? { persistSession: false } : session.doc.engine.claudeSessionId
++      ? { resume: session.doc.engine.claudeSessionId, ...(session.doc.engine.forkClaude ? { forkSession: true } : {}) }
++      : {})
+   }
+ 
+   let finished: () => void = () => {}
+@@ -448,7 +458,7 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+   const handleMessage = (message: SDKMessage): void => {
+     switch (message.type) {
+       case 'system': {
+-        if (message.subtype === 'init' && message.session_id) {
++        if (!ephemeral && message.subtype === 'init' && message.session_id) {
+           session.doc.engine.claudeSessionId = message.session_id
+           delete session.doc.engine.forkClaude
+           store.touchDoc(session.id)
+@@ -607,10 +617,17 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+   }
+ 
+   try {
+-    for await (const message of query({ prompt: prompt(), options })) {
+-      handleMessage(message)
+-      if (message.type === 'result') break
++    const send = async (memory: string): Promise<void> => {
++      const append = [systemInstructions, formatAuthorizedMemory(memory)].filter(Boolean).join('\n\n')
++      for await (const message of query({ prompt: prompt(), options: { ...options,
++        systemPrompt: { type: 'preset', preset: 'claude_code', append }
++      } })) {
++        handleMessage(message)
++        if (message.type === 'result') break
++      }
++      if (failure && !turn.signal.aborted) throw new Error(failure)
+     }
++    await (ephemeral && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
+   } catch (err) {
+     if (!turn.signal.aborted) {
+       const detail = stderr.join('').trim().split('\n').slice(-4).join('\n')
+@@ -622,5 +639,4 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
+     for (const writer of writers.values()) writer.end()
+     handle.dispose()
+   }
+-  if (failure && !turn.signal.aborted) throw new Error(failure)
+ }
+diff --git a/src/main/engines/claudeGoverned.ts b/src/main/engines/claudeGoverned.ts
+index ef5265c..3f5056d 100644
+--- a/src/main/engines/claudeGoverned.ts
++++ b/src/main/engines/claudeGoverned.ts
+@@ -3,12 +3,14 @@ import { lstat, readdir, realpath } from 'node:fs/promises'
+ import { isAbsolute, join, relative, resolve, sep, win32 } from 'node:path'
+ import { createSdkMcpServer, query, tool, type Options } from '@anthropic-ai/claude-agent-sdk'
+ import { z } from 'zod'
++import { formatAuthorizedMemory } from '@shared/projectMemory'
+ import { inlineMentionsBlock } from '../agent/prompt'
+ import { TurnWriter, type Session, type Turn } from '../agent/session'
+ import { saveExternalPlanDraft } from '../omniharness/collaboration/planDraft'
+ import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
+ import { captureReadBoundary, readRestrictedText, verifyReadBoundary } from '../omniharness/runtime/restrictedRead'
+ import { claudeSdkEnv } from '../services/claudeAuth'
++import { store } from '../store'
+ import { runTool } from '../tools'
+ import { editTool } from '../tools/fs'
+ 
+@@ -60,6 +62,12 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
+     throw new Error('Claude governed turns require Ask, Plan or an approved main-session Build.')
+   }
+   const env = claudeSdkEnv()
++  if (turn.ephemeralMemory) {
++    delete session.doc.engine.claudeSessionId
++    delete session.doc.engine.forkClaude
++    session.doc.engine.replay = true
++    store.touchDoc(session.id)
++  }
+   signal.throwIfAborted()
+   proposalSignal?.throwIfAborted()
+   const cwd = await session.cwd()
+@@ -134,34 +142,39 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
+       await execution.start(snapshot, invocationId, cwd)
+     }
+     activeSignal.throwIfAborted()
++    const systemInstructions = 'Use only the provided OmniHarness tools. Read project files through read and list. ' +
++      (execution ? 'Follow the approved proposal. Request every edit through edit and respect denials.' :
++        turn.mode === 'plan' ? 'Inspect the project without changing it. Submit the complete proposal using save_plan.' :
++          'Answer the user without changing the project.')
+     const options: Options = {
+       cwd, model: turn.model.id, env, tools: [], disallowedTools: [], settingSources: [], skills: [],
+       allowedTools: tools.map((item) => `mcp__omniharness__${item.name}`),
+       settings: { disableAllHooks: true }, plugins: [], strictMcpConfig: true,
+       mcpServers: { omniharness: server }, permissionMode: 'default', persistSession: false,
+-      abortController: lifetime,
+-      systemPrompt: 'Use only the provided OmniHarness tools. Read project files through read and list. ' +
+-        (execution ? 'Follow the approved proposal. Request every edit through edit and respect denials.' :
+-          turn.mode === 'plan' ? 'Inspect the project without changing it. Submit the complete proposal using save_plan.' :
+-            'Answer the user without changing the project.')
++      abortController: lifetime
+     }
+-    run = query({ prompt: [inlineMentionsBlock(turn.mentions), turn.text].filter(Boolean).join('\n\n'), options })
+-    activeSignal.addEventListener('abort', stop, { once: true })
+-    activeSignal.throwIfAborted()
+-    for await (const message of run) {
++    const send = async (memory: string): Promise<void> => {
++      activeSignal.throwIfAborted()
++      run = query({ prompt: [inlineMentionsBlock(turn.mentions), turn.text].filter(Boolean).join('\n\n'),
++        options: { ...options, systemPrompt: [systemInstructions, formatAuthorizedMemory(memory)].filter(Boolean).join('\n\n') } })
++      activeSignal.addEventListener('abort', stop, { once: true })
+       activeSignal.throwIfAborted()
+-      if (message.type === 'assistant') {
+-        for (const block of message.message.content) {
+-          if (block.type === 'text') writer.text(block.text)
++      for await (const message of run) {
++        activeSignal.throwIfAborted()
++        if (message.type === 'assistant') {
++          for (const block of message.message.content) {
++            if (block.type === 'text') writer.text(block.text)
++          }
++        } else if (message.type === 'result') {
++          if (message.subtype !== 'success') throw new Error('Claude ended without completing the turn.')
++          completed = true
+         }
+-      } else if (message.type === 'result') {
+-        if (message.subtype !== 'success') throw new Error('Claude ended without completing the turn.')
+-        completed = true
+       }
++      streamEnded = true
++      activeSignal.throwIfAborted()
++      if (!completed) throw new Error('Claude ended without a result.')
+     }
+-    streamEnded = true
+-    activeSignal.throwIfAborted()
+-    if (!completed) throw new Error('Claude ended without a result.')
++    await (turn.ephemeralMemory && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
+     if (pendingEdit) await pendingEdit
+     if (execution && !editSucceeded) throw new Error('Claude finished without applying an approved edit.')
+     if (turn.mode === 'plan') {
+diff --git a/src/main/engines/codex.ts b/src/main/engines/codex.ts
+index cd049ba..8c86066 100644
+--- a/src/main/engines/codex.ts
++++ b/src/main/engines/codex.ts
+@@ -1,4 +1,5 @@
+ import { basename } from 'node:path'
++import { formatAuthorizedMemory } from '@shared/projectMemory'
+ import type { FileDiff, TaskEntry, ToolItem, ToolKind, ToolMeta } from '@shared/types'
+ import { inlineMentionsBlock } from '../agent/prompt'
+ import { TurnWriter, type Session, type Turn } from '../agent/session'
+@@ -215,7 +216,7 @@ interface ReadOnlyThread {
+   modelProvider: string
+ }
+ 
+-async function openThread(connection: Connection, session: Session, turn: Turn, tool?: typeof SAVE_PLAN | typeof EDIT): Promise<string> {
++async function openThread(connection: Connection, session: Session, turn: Turn, ephemeral: boolean, tool?: typeof SAVE_PLAN | typeof EDIT): Promise<string> {
+   const { rpc, cwd } = connection
+   // Verify the effective configuration before creating or resuming a thread.
+   const { config } = await rpc.request<{ config: { mcp_servers?: Record<string, unknown> } }>('config/read', { cwd }, 10000)
+@@ -233,9 +234,10 @@ async function openThread(connection: Connection, session: Session, turn: Turn,
+       : tool === SAVE_PLAN
+         ? 'Inspect the project in read-only mode. Use omniharness_save_plan to submit the full proposal in Markdown, with goal, expected result, steps, affected files, assumptions and uncertainties. Do not edit project files.'
+         : 'Follow the frozen approved proposal. Use omniharness_edit for every project edit and wait for the user decision. Your built-in shell and tools are read-only. Never work around a denied edit.',
+-    ...(tool ? { ephemeral: true, dynamicTools: [tool] } : {})
++    ...(ephemeral ? { ephemeral: true } : {}),
++    ...(tool ? { dynamicTools: [tool] } : {})
+   }
+-  const saved = tool ? undefined : session.doc.engine.codexThreadId
++  const saved = ephemeral ? undefined : session.doc.engine.codexThreadId
+   const result = saved
+     ? await rpc.request<ReadOnlyThread>('thread/resume', { threadId: saved, ...params }, 30000)
+     : await rpc.request<ReadOnlyThread>('thread/start', params, 30000)
+@@ -244,7 +246,7 @@ async function openThread(connection: Connection, session: Session, turn: Turn,
+     throw new Error('Codex did not confirm the required read-only settings.')
+   }
+   connection.threadId = result.thread.id
+-  if (!tool) {
++  if (!ephemeral) {
+     session.doc.engine.codexThreadId = result.thread.id
+     store.touchDoc(session.id)
+   }
+@@ -256,7 +258,13 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
+   const cwd = await session.cwd()
+   const { signal, execution, proposalSignal } = turn
+   const tool = execution ? EDIT : turn.mode === 'plan' ? SAVE_PLAN : undefined
+-  if (tool) disposeCodex(session.id)
++  const ephemeral = !!tool || !!turn.ephemeralMemory
++  if (ephemeral) disposeCodex(session.id)
++  if (turn.ephemeralMemory) {
++    delete session.doc.engine.codexThreadId
++    session.doc.engine.replay = true
++    store.touchDoc(session.id)
++  }
+   const connection = await connect(session.id, cwd, signal)
+   if (connection.idleTimer) clearTimeout(connection.idleTimer)
+   const { rpc } = connection
+@@ -265,7 +273,7 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
+   let threadId: string
+   try {
+     signal.throwIfAborted()
+-    threadId = connection.threadId ?? await openThread(connection, session, turn, tool)
++    threadId = connection.threadId ?? await openThread(connection, session, turn, ephemeral, tool)
+     signal.throwIfAborted()
+     proposalSignal?.throwIfAborted()
+     if (execution) {
+@@ -521,9 +529,9 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
+ 
+   try {
+     signal.throwIfAborted()
+-    const started = await rpc.request<{ turn: { id: string } }>('turn/start', {
++    const send = (memory: string) => rpc.request<{ turn: { id: string } }>('turn/start', {
+       threadId,
+-      input,
++      input: memory ? [{ type: 'text', text: formatAuthorizedMemory(memory), text_elements: [] }, ...input] : input,
+       cwd,
+       model: turn.model.id,
+       approvalPolicy: 'never',
+@@ -532,6 +540,7 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
+       summary: 'auto',
+       serviceTier: turn.fast && turn.model.fastMode ? 'priority' : null
+     }, 30000)
++    const started = await (turn.ephemeralMemory && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
+     turnId = started.turn.id
+     if (signal.aborted) onAbort()
+     const status = await completed
+@@ -555,7 +564,7 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
+     rpc.onNotification = () => {}
+     closeTools()
+     await pendingEdit
+-    if (tool) {
++    if (ephemeral) {
+       disposeCodex(session.id)
+       turn.noteRuntimeExit?.(await rpc.waitForClose(2500))
+     } else if (!rpc.alive && signal.aborted) await rpc.waitForClose(2500)
+diff --git a/src/main/omniharness/memory/projectMemoryService.ts b/src/main/omniharness/memory/projectMemoryService.ts
+index 1a40278..71b7159 100644
+--- a/src/main/omniharness/memory/projectMemoryService.ts
++++ b/src/main/omniharness/memory/projectMemoryService.ts
+@@ -2,11 +2,11 @@ import { createHash, randomUUID } from 'node:crypto'
+ import { readFile } from 'node:fs/promises'
+ import { join } from 'node:path'
+ import { z } from 'zod'
+-import type { MemoryRuntimeId } from '@shared/projectMemory'
++import { MEMORY_RUNTIME_IDS, type MemoryRuntimeId } from '@shared/projectMemory'
+ import type { MemoryAudit, MemoryEdit, MemoryRecipient, MemoryRef, MemorySource, MemorySuggestion, MemoryView, ProjectMemoryEntry } from '@shared/projectMemory'
+ import { writeJsonAtomic } from '../../util'
+ 
+-const runtime = z.enum(['galaxy-native', 'opencode-acp'])
++const runtime = z.enum(MEMORY_RUNTIME_IDS)
+ const source = z.discriminatedUnion('kind', [z.strictObject({ kind: z.literal('user') }), z.strictObject({ kind: z.literal('chat'), chatId: z.string().min(1) }), z.strictObject({ kind: z.literal('task'), taskId: z.uuid() })])
+ const content = z.string().trim().min(1).max(4000)
+ const ref = z.strictObject({ id: z.uuid(), revision: z.number().int().positive() })
+@@ -34,7 +34,10 @@ export class ProjectMemoryService {
+   private readonly confirmations = new Map<string, { projectId: string; chatId: string; edit: MemoryEdit; expires: number }>()
+   private readonly suggestions = new Map<string, MemorySuggestion & { projectId: string }>()
+   private readonly grants = new Map<string, Grant>()
+-  hasGrant(chatId: string): boolean { return this.grants.has(chatId) }
++  hasGrant(chatId: string, turnId: string): boolean {
++    const grant = this.grants.get(chatId)
++    return !!grant && (!grant.turnId || grant.turnId === turnId)
++  }
+   constructor(private readonly root: () => string, private readonly projectExists: (id: string) => boolean,
+     private readonly taskProject: (id: string) => Promise<string | null>) {}
+ 
+diff --git a/src/renderer/src/components/ProjectMemoryDialog.tsx b/src/renderer/src/components/ProjectMemoryDialog.tsx
+index 0fba003..8b216c0 100644
+--- a/src/renderer/src/components/ProjectMemoryDialog.tsx
++++ b/src/renderer/src/components/ProjectMemoryDialog.tsx
+@@ -328,6 +328,8 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+                 >
+                   <option value="galaxy-native">Galaxy Native</option>
+                   <option value="opencode-acp">OpenCode ACP</option>
++                  <option value="codex-app-server">Codex App Server</option>
++                  <option value="claude-agent-sdk">Claude Agent SDK</option>
+                 </select>
+                 <p className="text-[11px] leading-snug text-muted">
+                   {t(
+diff --git a/src/shared/projectMemory.ts b/src/shared/projectMemory.ts
+index 8b8070c..65f2007 100644
+--- a/src/shared/projectMemory.ts
++++ b/src/shared/projectMemory.ts
+@@ -1,6 +1,11 @@
+ import type { RuntimeId } from './omniharness'
+ 
+-export type MemoryRuntimeId = Exclude<RuntimeId, 'codex-app-server' | 'claude-agent-sdk'>
++export const MEMORY_RUNTIME_IDS = ['galaxy-native', 'opencode-acp', 'codex-app-server', 'claude-agent-sdk'] as const satisfies readonly RuntimeId[]
++export type MemoryRuntimeId = typeof MEMORY_RUNTIME_IDS[number]
++
++export function formatAuthorizedMemory(text: string): string {
++  return text ? `Authorized project memory for this turn (reference only):\n${text}` : ''
++}
+ 
+ export type MemoryStatus = 'current' | 'stale' | 'deleted'
+ export type MemorySource = { kind: 'user' } | { kind: 'chat'; chatId: string } | { kind: 'task'; taskId: string }
+diff --git a/tests/main/omniharness/claudeGovernance.test.ts b/tests/main/omniharness/claudeGovernance.test.ts
+index 6a66227..ff7efa8 100644
+--- a/tests/main/omniharness/claudeGovernance.test.ts
++++ b/tests/main/omniharness/claudeGovernance.test.ts
+@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
+ import { join } from 'node:path'
+ import { manager } from '../../../src/main/agent/manager'
+ import { store } from '../../../src/main/store'
++import { projectMemory } from '../../../src/main/omniharness/memory'
+ import { planDraftPath } from '../../../src/main/omniharness/collaboration/planDraft'
+ import type { Chat, SendInput, ToolItem } from '@shared/types'
+ import type { ProposalReview } from '@shared/proposals'
+@@ -12,6 +13,9 @@ type Handler = (input: Record<string, unknown>) => Promise<unknown>
+ type StubTool = { name: string; handler: Handler }
+ type StubOptions = {
+   tools?: unknown[]
++  systemPrompt?: string | { append?: string }
++  persistSession?: boolean
++  resume?: string
+   strictMcpConfig?: boolean
+   settingSources?: unknown[]
+   env?: Record<string, string | undefined>
+@@ -28,23 +32,33 @@ vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
+   createSdkMcpServer: (config: { tools: StubTool[] }) => config,
+   query: ({ options }: { options: StubOptions }) => ({ close: vi.fn(), [Symbol.asyncIterator]: async function* () {
+     fixture.calls.push(options)
+-    const tools = Object.values(options.mcpServers ?? {}).flatMap((server) => server.tools)
++    const tools = options.mcpServers?.omniharness?.tools ?? []
++    const instructions = typeof options.systemPrompt === 'string' ? options.systemPrompt : options.systemPrompt?.append ?? ''
++    if (!tools.length) {
++      yield { type: 'system', subtype: 'init', session_id: 'fixture-claude-session' }
++    }
+     const plan = tools.find((tool) => tool.name === 'save_plan')
+     const edit = tools.find((tool) => tool.name === 'edit')
+     if (plan) {
+       fixture.results.push(await plan.handler({ markdown: '---\nname: Claude fixture\n---\n## 任务目标\nAdd approved fixture\n' }))
+     } else if (edit) {
+       fixture.results.push(await edit.handler({ patch: fixture.patch }))
+-    } else {
++    } else if (tools.length) {
+       const read = tools.find((tool) => tool.name === 'read')
+       if (!read) throw new Error('Expected a governed read tool')
+       fixture.results.push(await read.handler({ path: 'existing.txt' }))
+       fixture.results.push(await read.handler({ path: '../outside.txt' }))
+     }
+-    yield { type: 'assistant', message: { content: [{ type: 'text', text: 'Claude fixture done' }] } }
++    const text = instructions.includes('Claude selected convention: cedar-2046')
++      ? 'Claude used the selected convention.' : 'Claude fixture done'
++    yield { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }] } }
+     yield { type: 'result', subtype: 'success' }
+   } })
+ }))
++vi.mock('../../../src/main/services/bridge', () => ({
++  BRIDGE_SERVER_NAME: 'galaxy',
++  bridge: { register: async () => ({ url: 'http://127.0.0.1/fixture', dispose: () => {} }) }
++}))
+ vi.mock('node:os', async (importOriginal) => ({
+   ...await importOriginal<typeof import('node:os')>(),
+   homedir: () => fixture.root ? join(fixture.root, 'home') : '/nonexistent/omni-claude-fixture'
+@@ -79,10 +93,10 @@ afterAll(async () => {
+   if (fixture.root) await rm(fixture.root, { recursive: true, force: true })
+ })
+ 
+-function newChat(): Chat {
++function newChat(projectId = 'claude-fixture'): Chat {
+   const model = manager.models().find((entry) => entry.subscription === 'Claude')
+   if (!model) throw new Error('Claude model unavailable')
+-  return manager.create({ projectId: 'claude-fixture', modelKey: model.key, effort: null, ultra: false, fast: false,
++  return manager.create({ projectId, modelKey: model.key, effort: null, ultra: false, fast: false,
+     permissionMode: 'ask', workspace: 'local' })
+ }
+ async function idle(chat: Chat) {
+@@ -183,3 +197,54 @@ it('keeps Claude Ask read-only and rejects paths outside the workspace', async (
+   ])
+   expect(await tasks(chat)).toEqual([])
+ })
++
++
++it('shares only the selected memory into another Claude chat and keeps its following turn clean', async () => {
++  const source = newChat()
++  const target = newChat()
++  const otherPath = join(fixture.root, 'other-project')
++  await mkdir(otherPath)
++  store.projects.push({ id: 'claude-memory-other', name: 'Other project', path: otherPath, createdAt: Date.now(), isGit: false })
++  const other = newChat('claude-memory-other')
++  const selected = 'Claude selected convention: cedar-2046'
++  const unselected = 'Claude unselected convention: fir-7064'
++  for (const content of [selected, unselected]) {
++    const prepared = await projectMemory.prepare(source.projectId!, source.id, { action: 'add', content })
++    await projectMemory.confirm(source.projectId!, source.id, prepared.token)
++  }
++  const entry = (await projectMemory.view(target.projectId!)).entries.find((item) => item.content === selected)!
++  const send = async (chat: Chat, text: string, mode?: 'ask') => {
++    await manager.send({ chatId: chat.id, text, attachments: [], mode })
++    await idle(chat)
++  }
++  await send(target, 'Warm the existing Claude session')
++  expect(store.doc(target.id).engine.claudeSessionId).toBeTruthy()
++  const recipient = await manager.memoryGrantRecipient(target.id)
++  const refs = [{ id: entry.id, revision: entry.revision }]
++  await projectMemory.sharing(target.projectId!, recipient.runtimeId, true)
++  await projectMemory.grant(recipient, refs)
++  await projectMemory.sharing(other.projectId!, recipient.runtimeId, true)
++  await expect(projectMemory.grant(await manager.memoryGrantRecipient(other.id), refs)).rejects.toThrow('stale')
++
++  const before = fixture.calls.length
++  await send(source, 'Ask from a different chat in the same project', 'ask')
++  await send(target, 'Apply the shared project convention')
++  expect(store.doc(target.id).engine.claudeSessionId).toBeUndefined()
++  expect(manager.items(target.id)).toContainEqual(expect.objectContaining({ kind: 'assistant', text: 'Claude used the selected convention.' }))
++  expect(JSON.stringify(manager.items(target.id))).not.toContain(selected)
++  await send(target, 'Check the following turn')
++  await send(other, 'Check a different project')
++  const calls = fixture.calls.slice(before)
++  expect(calls.map(call => JSON.stringify(call.systemPrompt ?? '').includes(selected))).toEqual([false, true, false, false])
++  expect(calls[1]).toMatchObject({ persistSession: false })
++  expect(calls[1].resume).toBeUndefined()
++  expect(calls[2].resume).toBeUndefined()
++  expect(JSON.stringify(calls)).not.toContain(unselected)
++
++  await projectMemory.grant(recipient, refs)
++  await send(target, 'Apply the explicitly shared convention in Ask', 'ask')
++  expect(JSON.stringify(fixture.calls.at(-1)?.systemPrompt)).toContain(selected)
++  expect((await projectMemory.view(target.projectId!)).audits).toEqual(Array(2).fill(expect.objectContaining({
++    recipient, state: 'attached', entries: [expect.objectContaining({ id: entry.id, revision: entry.revision })]
++  })))
++})
+diff --git a/tests/main/omniharness/codexReadOnly.test.ts b/tests/main/omniharness/codexReadOnly.test.ts
+index 57a1c03..6492741 100644
+--- a/tests/main/omniharness/codexReadOnly.test.ts
++++ b/tests/main/omniharness/codexReadOnly.test.ts
+@@ -6,6 +6,7 @@ import { join } from 'node:path'
+ import { manager } from '../../../src/main/agent/manager'
+ import { disposeAllCodex } from '../../../src/main/engines/codex'
+ import { store } from '../../../src/main/store'
++import { projectMemory } from '../../../src/main/omniharness/memory'
+ import { planDraftPath } from '../../../src/main/omniharness/collaboration/planDraft'
+ import type { ProposalReview } from '@shared/proposals'
+ import type { Chat, SendInput, ToolItem } from '@shared/types'
+@@ -69,7 +70,7 @@ createInterface({ input: process.stdin }).on('line', line => {
+     case 'turn/start': {
+       turnId = 'turn-' + ++turn
+       active = { id: turnId, status: 'inProgress' }
+-      const input = params.input[0].text
++      const input = params.input.map(item => item.text ?? '').join(' ')
+       notify('turn/started', { threadId, turn: active })
+       if (input.includes('Wait before replying')) {
+         setTimeout(() => reply(request, { turn: active }), 150)
+@@ -86,7 +87,9 @@ createInterface({ input: process.stdin }).on('line', line => {
+         print({ id: 902, method: 'item/tool/call', params: { threadId, turnId, callId: 'active', tool, arguments: args } })
+         return
+       }
+-      const delta = readFileSync(join(process.cwd(), 'greeting.txt'), 'utf8').trim()
++      const delta = input.includes('Codex selected convention: fern-4821')
++        ? 'Codex used the selected convention.'
++        : readFileSync(join(process.cwd(), 'greeting.txt'), 'utf8').trim()
+       notify('item/agentMessage/delta', { threadId, turnId, itemId: 'item-' + turn, delta })
+       notify('turn/completed', { threadId, turn: { id: turnId, status: 'completed' } })
+       return
+@@ -331,3 +334,51 @@ it('rejects an approval after switching from Codex to Galaxy Native', async () =
+   await expect(manager.send(build(chat, approved))).rejects.toThrow('approval')
+   expect(await tasks(chat)).toEqual([])
+ })
++
++
++it('uses an explicitly selected project memory revision in another Codex chat for one turn', async () => {
++  const source = newChat('local')
++  const target = newChat('local')
++  const otherPath = join(fixture.root, 'other-project')
++  await mkdir(otherPath)
++  await writeFile(join(otherPath, 'greeting.txt'), 'Another project')
++  store.projects.push({ id: 'codex-memory-other', name: 'Other project', path: otherPath, createdAt: Date.now(), isGit: false })
++  const other = newChat('local', 'codex-memory-other')
++  const selected = 'Codex selected convention: fern-4821'
++  const unselected = 'Codex unselected convention: maple-1783'
++  for (const content of [selected, unselected]) {
++    const prepared = await projectMemory.prepare(manager.memoryProject(source.id), source.id, { action: 'add', content })
++    await projectMemory.confirm(source.projectId!, source.id, prepared.token)
++  }
++  const entry = (await projectMemory.view(target.projectId!)).entries.find((item) => item.content === selected)!
++  const send = async (chat: Chat, text: string) => {
++    await manager.send({ chatId: chat.id, text, attachments: [] })
++    await idle(chat)
++  }
++  await send(target, 'Warm the existing Codex thread')
++  expect(store.doc(target.id).engine.codexThreadId).toBeTruthy()
++  await projectMemory.sharing(target.projectId!, 'codex-app-server', true)
++  const recipient = await manager.memoryGrantRecipient(target.id)
++  const refs = [{ id: entry.id, revision: entry.revision }]
++  await projectMemory.grant(recipient, refs)
++  await projectMemory.sharing(other.projectId!, 'codex-app-server', true)
++  await expect(projectMemory.grant(await manager.memoryGrantRecipient(other.id), refs)).rejects.toThrow('stale')
++
++  const before = (await requests()).length
++  await send(source, 'Ask from another chat before the target responds')
++  await send(target, 'Apply the project convention if shared')
++  expect(store.doc(target.id).engine.codexThreadId).toBeUndefined()
++  expect(manager.items(target.id)).toContainEqual(expect.objectContaining({ kind: 'assistant', text: 'Codex used the selected convention.' }))
++  expect(JSON.stringify(manager.items(target.id))).not.toContain(selected)
++  await send(target, 'Check the following turn')
++  await send(other, 'Check a different project')
++
++  const traffic = (await requests()).slice(before)
++  expect(traffic.filter(record => record.method === 'turn/start').map(record => JSON.stringify(record.params.input).includes(selected)))
++    .toEqual([false, true, false, false])
++  expect(JSON.stringify(traffic)).not.toContain(unselected)
++  expect(traffic.filter(record => record.method === 'thread/start' && record.params.ephemeral)).toHaveLength(1)
++  expect((await projectMemory.view(target.projectId!)).audits).toEqual([expect.objectContaining({
++    recipient, state: 'attached', entries: [expect.objectContaining({ id: entry.id, revision: entry.revision })]
++  })])
++})
+diff --git a/tests/main/omniharness/memory/projectMemory.test.ts b/tests/main/omniharness/memory/projectMemory.test.ts
+index 2239a0e..67e4901 100644
+--- a/tests/main/omniharness/memory/projectMemory.test.ts
++++ b/tests/main/omniharness/memory/projectMemory.test.ts
+@@ -80,24 +80,26 @@ describe('Project memory', () => {
+     await expect(service.prepare('a', target.chatId, { action: 'add', content: 'overwrite' })).rejects.toThrow()
+     await expect(service.view('unknown')).rejects.toThrow('unavailable')
+   })
+-  it('requires allowlist and exact recipient, revision, and a single turn for either runtime', async () => {
++  it('requires allowlist and exact recipient, revision, and a single turn for all supported runtimes', async () => {
+     const item = await add()
+     const refs = [{ id: item.id, revision: item.revision }]
+     const send = vi.fn(async (text: string) => text)
+     expect(await service.dispatch(target, 'turn-1', null, null, send)).toBe('')
+     await expect(service.grant(target, refs)).rejects.toThrow('not allowed')
+-    for (const runtimeId of ['galaxy-native', 'opencode-acp'] as const) {
++    for (const runtimeId of ['galaxy-native', 'opencode-acp', 'codex-app-server', 'claude-agent-sdk'] as const) {
+       const recipient = { ...target, runtimeId }
+       await service.sharing('a', runtimeId, true)
+       await service.grant(recipient, refs)
+       expect(await service.dispatch(recipient, 'turn-2', taskId, 1, send)).toContain(item.content)
++      expect(service.hasGrant(recipient.chatId, 'turn-2')).toBe(true)
++      expect(service.hasGrant(recipient.chatId, 'turn-3')).toBe(false)
+       expect(await service.dispatch(recipient, 'turn-3', taskId, 1, send)).toBe('')
+     }
+     const audits = (await service.view('a')).audits
+-    expect(audits).toHaveLength(2)
++    expect(audits).toHaveLength(4)
+     expect(audits[0]).toMatchObject({ taskId, generation: 1, state: 'attached', entries: [{ id: item.id, revision: 1, digest: expect.any(String) }] })
+     expect(JSON.stringify(audits)).not.toContain(item.content)
+-    expect((await create().view('a')).audits).toHaveLength(2)
++    expect((await create().view('a')).audits).toHaveLength(4)
+   })
+   it('invalidates on revocation, changed workspace, stale revision or changed authority', async () => {
+     const item = await add()

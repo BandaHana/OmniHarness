@@ -38,11 +38,11 @@ Electron Main starts a Python 3.10+ child process and negotiates application pro
 
 ## Run locally
 
-On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `claude-agent-sdk-build` candidate when present, then tries Codex Build, read-only Codex, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
+On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in Finder. It starts the local `host-runtime-project-memory` candidate when present, then tries Claude Build, Codex Build, read-only Codex, UI-02, and the checked-out app. In the app sidebar, use **Add project** to open a project folder. The **Open Files** panel (`⌘B`) browses the selected project.
 
 In a Codex or Claude project chat, use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Each Build patch shows a diff and requires separate confirmation. **Stop** cancels the active turn and revokes further edits. Codex uses the local `codex app-server` with your existing ChatGPT login. Claude uses the bundled Agent SDK and your Anthropic API key from **Settings → Providers** or `ANTHROPIC_API_KEY`. The [Claude Build patch](CLAUDE-AGENT-SDK-BUILD.patch) applies to the [Codex Build candidate](CODEX-APP-SERVER-BUILD.patch).
 
-Project Memory lets you confirm and share selected entries with another chat in the same project. Per-turn memory sharing currently supports Galaxy Native and Restricted OpenCode. The project history search lets you find past chats and tasks separately.
+Project Memory lets you confirm and share selected revisions with another chat in the same project. In the recipient chat, open **Project Memory**, select the runtime currently used by the chat, allow it for the project, then select the entries and confirm **Share selected next turn**. Galaxy Native, Restricted OpenCode, Codex, and Claude support this flow. Codex and Claude use a temporary runtime conversation for the authorized turn. OmniHarness keeps the visible chat and restores its recent context on the next turn without reattaching the memory. The [memory patch](HOST-RUNTIME-PROJECT-MEMORY.patch) applies to the Claude Build candidate.
 
 To start a different candidate or worktree, pass its checkout directory or its `galaxy-code` app directory. Relative paths are resolved from the repository root.
 
@@ -95,7 +95,7 @@ The P0 report records **107/107 TypeScript tests passing** (including all 92 B0�
 
 ## Project direction
 
-The intended collaboration loop is **Understand → Align → Execute → Verify → Remember**. The current work focuses on runtime capability reporting, Restricted ACP boundaries, and version-bound proposal approval. Persistent execution tasks, complete operation-level governance, broader event observation, project memory, and cross-runtime handoff remain future work; see [ROADMAP.md](ROADMAP.md).
+The intended collaboration loop is **Understand → Align → Execute → Verify → Remember**. The local candidates extend capability reporting, Restricted ACP boundaries, and version-bound proposal approval with governed tasks, event monitoring, and opt-in project memory. See [ROADMAP.md](ROADMAP.md) for the broader project direction.
 
 - [Product brief](PROJECT_BRIEF.md)
 - [Architecture](OMNIHARNESS_ARCHITECTURE.md)
