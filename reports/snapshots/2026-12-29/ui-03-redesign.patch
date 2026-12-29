@@ -1,0 +1,2602 @@
+diff --git a/src/renderer/src/App.tsx b/src/renderer/src/App.tsx
+index adfad21..b66ae4f 100644
+--- a/src/renderer/src/App.tsx
++++ b/src/renderer/src/App.tsx
+@@ -68,7 +68,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
+   }
+ 
+   return (
+-    <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', sidebarOpen ? 'pl-2' : platform === 'darwin' ? 'pl-[84px]' : 'pl-2')}>
++    <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', chat && 'border-b border-line/60', sidebarOpen ? 'pl-2' : platform === 'darwin' ? 'pl-[84px]' : 'pl-2')}>
+       {!sidebarOpen && (
+         <>
+           <IconButton label={t('Show sidebar', '显示侧边栏')} onClick={() => useStore.setState({ sidebarOpen: true })}>
+@@ -150,34 +150,38 @@ function Welcome(): ReactNode {
+   const model = models.find((m) => m.key === draft.modelKey)
+   const needsKey = model?.subscription === 'Default' && !hasModelKey(secrets, settings, model.id)
+   const steps = [
+-    t('1. Understand', '1. 理解'),
+-    t('2. Align', '2. 对齐'),
+-    t('3. Authorize', '3. 授权'),
+-    t('4. Execute', '4. 执行'),
+-    t('5. Verify', '5. 验证'),
+-    t('6. Remember', '6. 沉淀')
++    t('1. Understand', '1. 意图理解'),
++    t('2. Align', '2. 方案对齐'),
++    t('3. Authorize', '3. 人工审批'),
++    t('4. Execute', '4. 受控执行'),
++    t('5. Verify', '5. 变更验证'),
++    t('6. Remember', '6. 记忆沉淀')
+   ]
+   return (
+     <div className="flex min-h-0 flex-1 flex-col justify-center pb-[8vh]">
+-      <div className="mx-auto mb-5 w-full max-w-[780px] px-6">
+-        <h1 className="m-0 text-[21px] font-semibold tracking-[-0.02em] text-fg">
+-          {t('Understand intent, align on a proposal before executing', '先理解意图，对齐方案后再执行')}
++      <div className="mx-auto mb-5 w-full max-w-[680px] px-6">
++        <h1 className="m-0 text-[22px] font-semibold tracking-[-0.025em] text-fg">
++          {t('Understand intent, align on a proposal before executing', '先理解意图，确认实施计划后再执行')}
+         </h1>
+-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px]" aria-label={t('Collaboration lifecycle', '协作生命周期')}>
++        <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" aria-label={t('Collaboration lifecycle', '协作生命周期')}>
+           {steps.map((label, idx) => (
+-            <span key={label} data-current={idx === 0 ? 'true' : undefined} className="omni-lifecycle-step rounded-full px-2.5 py-0.5">
+-              {label}
++            <span key={label} className="inline-flex items-center gap-2">
++              <span data-current={idx === 0 ? 'true' : undefined} className="omni-lifecycle-step inline-flex items-center gap-1.5">
++                {idx === 0 && <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />}
++                {label}
++              </span>
++              {idx < steps.length - 1 && <span className="text-subtle/50" aria-hidden="true">·</span>}
+             </span>
+           ))}
+         </div>
+       </div>
+       <Composer centered />
+-      <div className="mx-auto mt-3 h-8 w-full max-w-[780px] px-6">
++      <div className="mx-auto mt-3 h-8 w-full max-w-[680px] px-6">
+         {needsKey && (
+           <button
+             type="button"
+             onClick={() => useStore.setState({ settingsOpen: 'providers' })}
+-            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 text-left text-[12.5px] text-fg transition-colors hover:bg-warn/12"
++            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/20 bg-warn/6 px-3 text-left text-[12.5px] text-fg transition-colors hover:bg-warn/10"
+           >
+             <CircleAlert size={13.5} className="shrink-0 text-warn" />
+             <span className="min-w-0 flex-1 truncate">
+diff --git a/src/renderer/src/components/Composer.tsx b/src/renderer/src/components/Composer.tsx
+index 29cf266..cbfe00e 100644
+--- a/src/renderer/src/components/Composer.tsx
++++ b/src/renderer/src/components/Composer.tsx
+@@ -1295,8 +1295,8 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
+           {/* The to-do list always leads the row. */}
+           {chat && <CurrentTask chat={chat} items={items} />}
+           {chat && chat.queued.length > 0 && (
+-            <button type="button" title={queueCollapsed ? 'Show queued messages' : 'Hide queued messages'} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
+-              Queued <span className="tabular-nums text-subtle">{chat.queued.length}</span>
++            <button type="button" title={queueCollapsed ? t('Show queued messages', '显示排队消息') : t('Hide queued messages', '隐藏排队消息')} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
++              {t('Queued', '排队中')} <span className="tabular-nums text-subtle">{chat.queued.length}</span>
+             </button>
+           )}
+           {!compact && !chat && <ProjectChip chat={chat} />}
+@@ -1336,11 +1336,11 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
+         onDragLeave={() => setDragging(false)}
+         onDrop={onDrop}
+         className={cn(
+-          'composer-swap relative rounded-2xl border border-line bg-elev',
+-          compact && 'composer-compact',
++          'composer-swap omni-composer-dock relative rounded-2xl border border-line-strong/75 bg-elev',
+           dragging && 'shadow-[0_0_0_2px_var(--blue)]!'
+         )}
+       >
++        <div className={cn(compact && 'composer-compact')}>
+         {followUp && (
+           <div aria-hidden="true" className="composer-wrap-measure">
+             <div ref={wrapProbe} className="composer-wrap-probe">{text || '\u200b'}</div>
+@@ -1516,11 +1516,11 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
+               submit()
+             }
+           }}
+-          placeholder={agent ? (agent.running ? 'Message this subagent' : 'This subagent has finished') : mode ? MODES[mode].placeholder : compact ? 'Send follow-up' :
++          placeholder={agent ? (agent.running ? t('Message this subagent', '向此子 Agent 发送消息') : t('This subagent has finished', '此子 Agent 已完成')) : mode ? MODES[mode].placeholder : compact ? t('Send follow-up', '继续对话') :
+             acp && model
+               ? chat
+-                ? running ? `Queue a follow-up for ${model.name}…` : 'Send follow-up'
+-                : `Ask ${model.name} to build, fix, or explain something`
++                ? running ? t(`Queue a follow-up for ${model.name}…`, `为 ${model.name} 追加下一条消息…`) : t('Send follow-up', '继续对话')
++                : t(`Ask ${model.name} to build, fix, or explain something`, `让 ${model.name} 构建、修复或解释代码`)
+               : chat ? (running ? t('Queue a follow-up…', '追加下一条消息…') : t('Send follow-up', '继续对话')) : t('Plan, build, / for skills, @ for context', '描述开发目标，/ 使用技能，@ 引用上下文')
+           }
+           className={cn('relative block max-h-[40vh] w-full resize-none', centered ? 'min-h-[66px]' : 'min-h-[42px]', 'bg-transparent px-4 pb-1', centered ? 'pt-3.5' : 'pt-2.5', 'text-[14px] leading-[1.55] placeholder:text-subtle', chipTokens.length > 0 && 'text-transparent caret-[var(--fg)]')}
+@@ -1569,33 +1569,40 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
+             )}
+           </div>
+         </div>
+-      </div>}
+-      <div className={cn('flex min-h-6.5 items-center justify-start gap-1', centered ? 'mt-2.5 flex-wrap gap-1.5 gap-y-2' : 'mt-2')}>
+-        {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
+-        {!edit && chat && !chat.side && <WorkspaceToggle chat={chat} />}
+-        {/* Each mode pill hides while its mode is on; the mode chip in the box shows it instead. */}
+-        {centered && !edit && modesAvailable && (
+-          <>
+-            {mode !== 'plan' && (
+-              <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
+-                Plan a new idea
+-                <kbd className="font-sans text-[11.5px] text-subtle">⇧Tab</kbd>
+-              </button>
+-            )}
+-            {mode !== 'multitask' && (
+-              <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
+-                Multitask
+-              </button>
+-            )}
+-          </>
++        </div>
++        {!edit && (
++          <div className="flex min-h-8 items-center gap-1.5 rounded-b-2xl border-t border-line/70 bg-inset/45 px-2.5 py-1">
++            {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
++            {chat && !chat.side && <WorkspaceToggle chat={chat} />}
++            {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
++          </div>
+         )}
+-        {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
+-      </div>
++      </div>}
++      {edit && footer && (
++        <div className="mt-2 flex min-h-6.5 items-center justify-start gap-1">
++          {footer}
++        </div>
++      )}
++      {centered && !edit && modesAvailable && (
++        <div className="mt-2.5 flex min-h-6.5 flex-wrap items-center justify-start gap-1.5">
++          {mode !== 'plan' && (
++            <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
++              {t('Plan a new idea', '制定实施计划')}
++              <kbd className="font-sans text-[11px] text-subtle">⇧Tab</kbd>
++            </button>
++          )}
++          {mode !== 'multitask' && (
++            <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
++              {t('Multitask', '并行多任务')}
++            </button>
++          )}
++        </div>
++      )}
+     </div>
+   )
+ }
+ 
+-const MODE_PILL = 'flex h-6.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg'
++const MODE_PILL = 'flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-transparent px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
+ 
+ const EMPTY: Attachment[] = []
+ const NO_COMMENTS: ComposerComment[] = []
+@@ -1650,9 +1657,10 @@ function ChatError({ message, onDismiss }: { message: string; onDismiss: () => v
+ 
+ /** Round chips above the box mid-chat: Continue after a stopped turn, and Commit while the folder has uncommitted changes. */
+ /** The suggestion bubbles above the message box. */
+-const SUGGESTION_CHIP = 'flex h-[26px] min-w-0 items-center gap-1.5 rounded-full border border-line bg-elev px-2.5 text-[12.5px] text-fg transition-colors hover:bg-hover'
++const SUGGESTION_CHIP = 'flex h-[24px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-bg/90 px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
+ 
+ function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }): ReactNode {
++  const t = useT()
+   const cwd = useStore((s) => chat.worktree?.path ?? s.projects.find((entry) => entry.id === chat.projectId)?.path)
+   const [git, setGit] = useState<{ dirty: boolean; hasRemote: boolean } | null>(null)
+   const [committing, setCommitting] = useState<GitCommand | null>(null)
+@@ -1680,9 +1688,9 @@ function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }):
+   return (
+     <div className="flex min-w-0 items-center gap-2">
+       {stopped && (
+-        <button type="button" title="Have the agent pick up where it stopped" onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
++        <button type="button" title={t('Have the agent pick up where it stopped', '让智能体从中断处继续执行')} onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
+           <Play size={12.5} />
+-          Continue
++          {t('Continue', '继续执行')}
+         </button>
+       )}
+       {commands.map((command) => (
+diff --git a/src/renderer/src/components/IntentPreviewPanel.tsx b/src/renderer/src/components/IntentPreviewPanel.tsx
+index 689a0ea..5c8366e 100644
+--- a/src/renderer/src/components/IntentPreviewPanel.tsx
++++ b/src/renderer/src/components/IntentPreviewPanel.tsx
+@@ -96,9 +96,9 @@ function formatExpectedFiles(summary: IntentPreview['summary'], tz: (zh: string,
+ 
+ function SummaryFieldRow({ label, children }: { label: string; children: ReactNode }): ReactNode {
+   return (
+-    <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-line/60 py-2 last:border-b-0">
+-      <dt className="shrink-0 text-[12px] font-medium text-subtle">{label}</dt>
+-      <dd className="min-w-0 break-words text-[12.5px] leading-[1.55] text-fg">{children}</dd>
++    <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-0.5 py-2.5">
++      <dt className="shrink-0 text-[11.5px] font-medium text-subtle">{label}</dt>
++      <dd className="min-w-0 break-words text-[13px] leading-[1.6] text-fg">{children}</dd>
+     </div>
+   )
+ }
+@@ -312,9 +312,9 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+   return (
+     <div className="flex h-full min-w-0 flex-col bg-bg text-[13px] text-fg">
+       {/* Top status & version bar */}
+-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-elev/50 px-3 py-2">
++      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg px-4 py-2">
+         {source === 'fixture' && (
+-          <span className="rounded border border-warn/35 bg-warn/10 px-1.5 py-0.5 text-[11px] font-medium text-warn">
++          <span className="rounded-md bg-warn/12 px-2 py-0.5 text-[11px] font-medium text-warn">
+             {tz('Fixture 演示数据 · 无真实授权', 'Fixture demo data · No real authorization')}
+           </span>
+         )}
+@@ -330,7 +330,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                 )
+                 if (chosen) onSelectVersion(chosen.ref)
+               }}
+-              className="min-w-0 max-w-[220px] rounded-md border border-line bg-elev px-2 py-1 text-[12px] text-fg"
++              className="min-w-0 max-w-[220px] rounded-md border border-line bg-elev px-2 py-1 text-[12px] font-medium text-fg focus:outline-none"
+             >
+               {versions.map((entry) => {
+                 const entryIsLatest = !!latestRef && refsEqual(entry.ref, latestRef)
+@@ -352,7 +352,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+           </div>
+         )}
+         {statusDisplay && (
+-          <span className={cn('rounded-full border px-2 py-0.5 text-[11.5px] font-medium', toneClasses(statusDisplay.tone))}>
++          <span className={cn('rounded-md border px-2 py-0.5 text-[11px] font-medium', toneClasses(statusDisplay.tone))}>
+             {statusDisplay.label}
+           </span>
+         )}
+@@ -362,8 +362,8 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+               type="button"
+               onClick={onToggleCompare}
+               className={cn(
+-                'flex items-center gap-1 rounded-md border px-2 py-1 text-[11.5px] transition-colors',
+-                showCompare ? 'border-fg/30 bg-active text-fg' : 'border-line bg-elev text-muted hover:bg-hover hover:text-fg'
++                'flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11.5px] transition-colors',
++                showCompare ? 'bg-active font-medium text-fg' : 'text-muted hover:bg-hover hover:text-fg'
+               )}
+             >
+               <ArrowLeftRight size={12} />
+@@ -376,7 +376,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+             onClick={onRefresh}
+             title={tz('刷新方案状态', 'Refresh proposal state')}
+             aria-label={tz('刷新方案状态', 'Refresh proposal state')}
+-            className="flex h-7 w-7 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg disabled:opacity-40"
++            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg disabled:opacity-40"
+           >
+             <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
+           </button>
+@@ -384,7 +384,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+       </div>
+ 
+       {/* Scrollable body */}
+-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
++      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+         {loadError && (
+           <div role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-[12.5px] text-danger">
+             {loadError}
+@@ -423,16 +423,19 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+ 
+             {/* Revision / misunderstanding callout (CR-03) */}
+             {preview.summary.previousMisunderstanding && (
+-              <div className="rounded-lg border border-accent/30 bg-active px-3.5 py-2.5 text-[12.5px]">
+-                <div className="mb-1 flex flex-wrap items-center gap-2 text-[11.5px] font-medium text-fg">
+-                  <span>{tz('上一版理解偏差说明', 'Previous misunderstanding')}</span>
++              <div className="rounded-r-lg border-l-2 border-accent bg-active/70 px-3.5 py-2.5 text-[12.5px]">
++                <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">
++                  <span className="font-medium text-fg">{tz('上一版理解偏差说明', 'Previous misunderstanding')}</span>
+                   {preview.summary.correctionCategory && (
+-                    <span className="rounded-full border border-accent/35 bg-elev px-2 py-0 text-[11px] text-accent">
+-                      {getCorrectionCategoryLabel(preview.summary.correctionCategory, isEn)}
+-                    </span>
++                    <>
++                      <span className="text-subtle">·</span>
++                      <span className="text-muted">
++                        {getCorrectionCategoryLabel(preview.summary.correctionCategory, isEn)}
++                      </span>
++                    </>
+                   )}
+                 </div>
+-                <p className="leading-[1.55] text-fg">{preview.summary.previousMisunderstanding}</p>
++                <p className="leading-[1.6] text-fg">{preview.summary.previousMisunderstanding}</p>
+               </div>
+             )}
+ 
+@@ -483,11 +486,11 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+               </section>
+             )}
+ 
+-            {/* Cohesive 6-item structured summary (no 6 repetitive heavy cards) */}
++            {/* Cohesive 6-item structured summary (editorial hairline spec list) */}
+             {!showCompare && (
+               <>
+-                <section aria-label={tz('方案要点', 'Proposal summary')} className="rounded-lg border border-line bg-elev px-3.5 py-1.5">
+-                  <dl>
++                <section aria-label={tz('方案要点', 'Proposal summary')} className="divide-y divide-line border-t border-b border-line">
++                  <dl className="divide-y divide-line">
+                     <SummaryFieldRow label={tz('任务目标', 'Goal')}>
+                       {preview.summary.goal ?? <span className="text-subtle">{tz('未知', 'Unknown')}</span>}
+                     </SummaryFieldRow>
+@@ -540,8 +543,8 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                 </section>
+ 
+                 {/* Full frozen Markdown body */}
+-                <section aria-label={tz('冻结方案全文', 'Frozen proposal body')} className="rounded-lg border border-line bg-bg px-3.5 py-3">
+-                  <div className="mb-2 flex items-center justify-between border-b border-line/60 pb-1.5 text-[11.5px] text-subtle">
++                <section aria-label={tz('冻结方案全文', 'Frozen proposal body')} className="pt-1">
++                  <div className="mb-2.5 flex items-center justify-between text-[11.5px] text-subtle">
+                     <span>{tz(`冻结方案全文（v${preview.version.version} · 只读）`, `Frozen proposal body (v${preview.version.version} · Read-only)`)}</span>
+                     {!isLatest && <span>{tz('历史版本仅供回看', 'Historical version (read-only)')}</span>}
+                   </div>
+@@ -554,7 +557,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                 </section>
+ 
+                 {/* Subtle collapsible technical info for users who want IDs/hashes */}
+-                <details className="rounded-md border border-line/60 bg-elev/30 px-3 py-1.5 text-[11.5px] text-subtle">
++                <details className="border-t border-line pt-2.5 text-[11.5px] text-subtle">
+                   <summary className="cursor-pointer select-none hover:text-fg">{tz('技术详情（版本引用与校验哈希）', 'Technical details (version ref & SHA-256)')}</summary>
+                   <div className="mt-1.5 space-y-1 break-all font-mono text-[11px]">
+                     <div>{tz(`版本：v${preview.version.version}（父版本：${preview.version.parentVersion ?? '无'}）`, `Version: v${preview.version.version} (parent: ${preview.version.parentVersion ?? 'none'})`)}</div>
+@@ -569,7 +572,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+ 
+             {/* Four-category Correction workflow */}
+             {correction.open && (
+-              <section ref={correctionSectionRef} aria-label={tz('指出理解偏差', 'Point out misunderstanding')} className="rounded-lg border border-accent/45 bg-elev p-3.5">
++              <section ref={correctionSectionRef} aria-label={tz('指出理解偏差', 'Point out misunderstanding')} className="rounded-xl border border-line-strong bg-elev p-4">
+                 <div className="mb-2 flex items-center justify-between">
+                   <span className="text-[13px] font-medium text-fg">{tz('指出理解偏差 / 请求修订', 'Request revision / correction')}</span>
+                   {!isCorrectionLocked && (
+@@ -651,8 +654,8 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                           type="button"
+                           onClick={() => onCorrectionCategoryChange(item.value)}
+                           className={cn(
+-                            'rounded-md border px-2.5 py-1.5 text-left transition-colors',
+-                            active ? 'border-fg/50 bg-active text-fg' : 'border-line bg-bg text-muted hover:bg-hover hover:text-fg'
++                            'cursor-pointer rounded-lg border px-3 py-2 text-left transition-colors',
++                            active ? 'border-accent bg-active text-fg' : 'border-line bg-bg text-muted hover:bg-hover hover:text-fg'
+                           )}
+                         >
+                           <div className="text-[12px] font-medium">{isEn ? item.labelEn : item.label}</div>
+@@ -722,9 +725,9 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+         )}
+       </div>
+ 
+-      {/* Footer: Correction entry + Independent Approve & Build actions */}
++      {/* Footer: Docked Governance Intervention Bar */}
+       {preview && (
+-        <div className="shrink-0 space-y-2 border-t border-line bg-elev/60 px-3.5 py-2.5">
++        <div className="shrink-0 space-y-2 border-t border-line bg-elev/95 px-4 py-2.5">
+           {(actionError || freshReviewError) && (
+             <div role="alert" className="text-[12px] text-danger">
+               {actionError || freshReviewError}
+@@ -736,7 +739,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                 type="button"
+                 disabled={reviewState?.correctionMode === 'unavailable'}
+                 onClick={onOpenCorrection}
+-                className="flex items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:bg-hover disabled:opacity-40"
++                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] font-medium text-muted hover:bg-hover hover:text-fg disabled:opacity-40"
+               >
+                 <Edit3 size={12.5} />
+                 {tz('指出理解偏差', 'Request revision')}
+@@ -749,7 +752,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+               <button
+                 type="button"
+                 onClick={() => onSelectVersion(latestRef)}
+-                className="rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] text-fg hover:bg-hover"
++                className="cursor-pointer rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] text-fg hover:bg-hover"
+               >
+                 {tz(`返回最新版本 v${latestRef.version}`, `Back to latest v${latestRef.version}`)}
+               </button>
+@@ -760,7 +763,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                   type="button"
+                   disabled={actionBusy}
+                   onClick={onRevoke}
+-                  className="cursor-pointer rounded-md border border-danger/35 bg-bg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45"
++                  className="cursor-pointer rounded-lg border border-danger/35 bg-bg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45"
+                 >
+                   {tz('撤销审批', 'Revoke approval')}
+                 </button>
+@@ -770,7 +773,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                   type="button"
+                   disabled={actionBusy}
+                   onClick={onReject}
+-                  className="cursor-pointer rounded-md border border-line-strong bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:border-danger/35 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45"
++                  className="cursor-pointer rounded-lg border border-line-strong bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:border-danger/35 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45"
+                 >
+                   {tz(`拒绝 v${preview.version.version}`, `Reject v${preview.version.version}`)}
+                 </button>
+@@ -780,7 +783,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                   type="button"
+                   disabled={actionBusy}
+                   onClick={onApprove}
+-                  className="cursor-pointer rounded-md border border-accent/45 bg-active px-3 py-1.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
++                  className="cursor-pointer rounded-lg border border-accent/40 bg-active px-3 py-1.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                 >
+                   {tz(`批准当前版本 v${preview.version.version}`, `Approve v${preview.version.version}`)}
+                 </button>
+@@ -791,7 +794,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
+                   disabled={!canBuildCurrent}
+                   onClick={onBuild}
+                   title={canBuildCurrent ? tz('使用已批准版本启动受控执行', 'Start governed execution using the approved version') : tz('需先独立批准当前版本并通过宿主资格校验', 'Requires independent approval and host eligibility check')}
+-                  className="plan-build cursor-pointer rounded-md px-3 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-45"
++                  className="plan-build cursor-pointer rounded-lg px-3.5 py-1.5 text-[12px] font-medium hover:opacity-88 disabled:cursor-not-allowed disabled:opacity-40"
+                 >
+                   {actionBusy ? tz('处理中…', 'Processing…') : `Build v${preview.version.version}`}
+                 </button>
+diff --git a/src/renderer/src/components/NewTabPage.tsx b/src/renderer/src/components/NewTabPage.tsx
+index ada6738..7bd87b4 100644
+--- a/src/renderer/src/components/NewTabPage.tsx
++++ b/src/renderer/src/components/NewTabPage.tsx
+@@ -2,6 +2,7 @@ import { AppWindow, Ellipsis, FileDiff, FileText, FolderOpen, Globe, MessageCirc
+ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+ import type { ProjectFileEntry } from '@shared/types'
+ import { cn } from '../lib/utils'
++import { useT } from '../lib/i18n'
+ import { useStore } from '../store'
+ import { IconButton, Popover } from './ui'
+ 
+@@ -28,6 +29,17 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+   visible: boolean
+   onOpen(type: NewTabTool): void
+ }): ReactNode {
++  const t = useT()
++  const toolLabel = (type: NewTabTool, fallback: string): string => {
++    switch (type) {
++      case 'terminal': return t('Terminal', '终端')
++      case 'side': return t('Side Chat', '侧边对话')
++      case 'review': return t('Changes', '变更差异')
++      case 'file': return t('Files', '文件')
++      case 'desktop': return t('Desktop Apps', '桌面应用')
++      default: return fallback
++    }
++  }
+   const chatId = useStore((s) => s.activeChatId ?? undefined)
+   const projectId = useStore((s) => s.activeChatId ? s.chats[s.activeChatId]?.projectId : s.draft.projectId)
+   const pinnedSetting = useStore((s) => s.settings.newTabPinned)
+@@ -106,14 +118,14 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+             <Search size={17} className="shrink-0 text-muted" />
+             <input
+               role="combobox"
+-              aria-label="Search files or enter a URL"
++              aria-label={t('Search files or enter a URL', '搜索工作区文件或输入网址')}
+               aria-expanded={showResults}
+               aria-controls={showResults ? resultsId : undefined}
+               aria-activedescendant={showResults ? `${resultsId}-${selectedIndex}` : undefined}
+               aria-autocomplete="list"
+               autoComplete="off"
+               spellCheck={false}
+-              placeholder="Search files or enter a URL"
++              placeholder={t('Search files or enter a URL', '搜索工作区文件或输入网址')}
+               value={query}
+               onFocus={() => setFocused(true)}
+               onBlur={() => {
+@@ -147,7 +159,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+           {showResults && (
+             <div className="absolute inset-x-0 top-full z-10 mt-2 rounded-xl border border-line bg-elev p-1.5 shadow-pop">
+               {(!current || current.failed) && (
+-                <div role="status" className="px-2.5 py-1.5 text-[11.5px] text-muted">{current?.failed ? 'Could not search project files.' : 'Searching project files…'}</div>
++                <div role="status" className="px-2.5 py-1.5 text-[11.5px] text-muted">{current?.failed ? t('Could not search project files.', '无法搜索工作区文件。') : t('Searching project files…', '正在搜索工作区文件…')}</div>
+               )}
+               <div id={resultsId} role="listbox" aria-label="Search results">
+                 {files.map((file, index) => (
+@@ -177,18 +189,18 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+                   className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] hover:bg-hover', files.length === selectedIndex && 'bg-active')}
+                 >
+                   <Globe size={15} className="shrink-0 text-muted" />
+-                  <span className="min-w-0 truncate">Open on the web</span>
++                  <span className="min-w-0 truncate">{t('Open on the web', '在内置浏览器中打开')}</span>
+                 </button>
+               </div>
+             </div>
+           )}
+         </div>
+ 
+-        <section aria-label="Open" className="@container mt-8">
++        <section aria-label={t('Open', '快速打开')} className="@container mt-8">
+           <div className="mb-3 flex items-center justify-between">
+-            <h2 className="text-[13px] font-medium text-muted">Open</h2>
++            <h2 className="text-[13px] font-medium text-muted">{t('Open', '快速打开')}</h2>
+             <div ref={more}>
+-              <IconButton label="More tools" aria-expanded={visible && menu} onClick={() => setMenu((open) => !open)}>
++              <IconButton label={t('More tools', '更多工具')} aria-expanded={visible && menu} onClick={() => setMenu((open) => !open)}>
+                 <Ellipsis size={16} />
+               </IconButton>
+             </div>
+@@ -205,7 +217,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+                   className="flex min-h-21 min-w-0 flex-col items-start justify-center gap-2.5 rounded-2xl border border-line bg-hover px-4 py-3 text-left text-[13px] font-medium text-fg transition-colors hover:bg-active focus-visible:outline-2 focus-visible:outline-link disabled:opacity-40"
+                 >
+                   <Icon size={16} strokeWidth={1.65} />
+-                  <span className="max-w-full truncate">{label}</span>
++                  <span className="max-w-full truncate">{toolLabel(type, label)}</span>
+                 </button>
+               )
+             })}
+@@ -220,7 +232,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
+                   className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[12.5px] text-fg disabled:pointer-events-none disabled:opacity-40"
+                 >
+                   <span className="flex w-4 shrink-0 justify-center text-muted"><Icon size={14} /></span>
+-                  <span className="min-w-0 flex-1 truncate">{label}</span>
++                  <span className="min-w-0 flex-1 truncate">{toolLabel(type, label)}</span>
+                 </button>
+                 <button
+                   type="button"
+diff --git a/src/renderer/src/components/PlanReview.tsx b/src/renderer/src/components/PlanReview.tsx
+index e808e5b..b3cb1ee 100644
+--- a/src/renderer/src/components/PlanReview.tsx
++++ b/src/renderer/src/components/PlanReview.tsx
+@@ -179,9 +179,11 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string |
+     )
+   }
+   return (
+-    <div className="plan-review pop-in mb-2 rounded-xl border border-accent/35 bg-elev px-4 pb-3 pt-3 text-[14px] text-fg">
++    <div className="plan-review pop-in mb-2 rounded-xl border border-line-strong/75 bg-elev px-4 pb-3 pt-3 text-[13.5px] text-fg">
+       <div className="flex items-center gap-2">
+-        <span className="rounded-full border border-accent/30 bg-active px-2 py-0 text-[11px] font-medium text-accent">{t('Review Plan', '审阅方案')}</span>
++        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-fg" aria-hidden="true" />
++        <span className="shrink-0 text-[11.5px] font-medium text-muted">{t('Review Plan', '审阅方案')}</span>
++        <span className="text-subtle">·</span>
+         <span className="min-w-0 flex-1 truncate font-medium text-fg">{summary.name}</span>
+         <button type="button" aria-label={t('Minimize plan', '收起方案')} title={t('Minimize', '收起')} onClick={() => setCollapsed(true)} className="ml-auto flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
+           <Minus size={14} />
+@@ -193,7 +195,7 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string |
+         </button>
+       )}
+       <div className="mt-2.5 flex items-center justify-end gap-2">
+-        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="cursor-pointer rounded-md border border-line-strong bg-bg px-3 py-1 text-[12.5px] font-medium text-fg transition-colors hover:bg-hover">
++        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="cursor-pointer rounded-lg border border-line-strong bg-bg px-3 py-1 text-[12px] font-medium text-fg transition-colors hover:bg-hover">
+           {t('Review & correct', '审阅与纠错')}
+         </button>
+         <BuildButton path={latest.path} root={root} size="sm" />
+diff --git a/src/renderer/src/components/ProjectMemoryDialog.tsx b/src/renderer/src/components/ProjectMemoryDialog.tsx
+index 66d7e7b..3a15c12 100644
+--- a/src/renderer/src/components/ProjectMemoryDialog.tsx
++++ b/src/renderer/src/components/ProjectMemoryDialog.tsx
+@@ -104,23 +104,23 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+   const runtimeAllowed = Boolean(view?.sharing.includes(runtime))
+ 
+   const dialogContent = (
+-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="presentation">
++    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]" role="presentation">
+       <section
+         role="dialog"
+         aria-modal="true"
+         aria-label={t('Project memory', '项目记忆')}
+         data-memory-chat-id={chatId}
+-        className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg text-[13px] text-fg shadow-pop"
++        className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong/80 bg-bg text-[13px] text-fg shadow-pop"
+       >
+-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-elev px-5 py-3">
+-          <BookOpen size={16} className="shrink-0 text-accent" />
+-          <strong className="text-[14px] font-semibold text-fg">{t('Project memory', '项目记忆')}</strong>
++        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-6 py-3.5">
++          <BookOpen size={15} className="shrink-0 text-muted" />
++          <strong className="text-[14.5px] font-semibold tracking-[-0.01em] text-fg">{t('Project memory', '项目记忆')}</strong>
+           {resolvedProjectName && (
+-            <span className="max-w-[240px] truncate rounded-md border border-line-strong bg-bg px-2 py-0.5 text-[11.5px] font-medium text-fg" title={resolvedProjectName}>
+-              {t('Project:', '当前项目：')}{resolvedProjectName}
++            <span className="max-w-[260px] truncate text-[12px] text-muted" title={resolvedProjectName}>
++              · {t('Project:', '当前项目：')}<span className="font-medium text-fg">{resolvedProjectName}</span>
+             </span>
+           )}
+-          <span className="rounded-full border border-accent/30 bg-active px-2 py-0 text-[10.5px] font-medium text-accent">
++          <span className="rounded-md bg-hover px-2 py-0.5 text-[11px] text-muted">
+             {t('Project-isolated', '项目隔离')}
+           </span>
+           <button
+@@ -133,50 +133,54 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+           </button>
+         </header>
+ 
+-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+-          <p className="rounded-lg border border-line bg-inset px-3 py-2 text-[12px] leading-relaxed text-muted">
+-            {t(
+-              'Legacy ~/.galaxy/MEMORY.md stays untouched and is never auto-migrated or injected. Copy and confirm manually if needed. Suggestions last only for this app run.',
+-              '旧 ~/.galaxy/MEMORY.md 保持原样，不自动迁移或注入。需要时请手动复制并确认。建议条目仅在本次应用运行期间保留。'
+-            )}
+-          </p>
++        <div className="min-h-0 flex-1 overflow-y-auto">
++          <div className="px-6 pt-4 pb-2">
++            <p className="rounded-lg bg-inset/70 px-3.5 py-2 text-[12px] leading-relaxed text-muted">
++              {t(
++                'Legacy ~/.galaxy/MEMORY.md stays untouched and is never auto-migrated or injected. Copy and confirm manually if needed. Suggestions last only for this app run.',
++                '旧 ~/.galaxy/MEMORY.md 保持原样，不自动迁移或注入。需要时请手动复制并确认。建议条目仅在本次应用运行期间保留。'
++              )}
++            </p>
++          </div>
+ 
+           {!view && !error && (
+-            <div className="flex items-center gap-2 py-4 text-[12.5px] text-muted">
++            <div className="flex items-center gap-2 px-6 py-4 text-[12.5px] text-muted">
+               <Spinner size={14} />
+               <span>{t('Loading project memory…', '正在加载项目记忆…')}</span>
+             </div>
+           )}
+ 
+           {error && (
+-            <div role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-[12.5px] text-danger">
++            <div role="alert" className="mx-6 mt-2 rounded-lg bg-danger/10 p-3 text-[12.5px] text-danger">
+               {error}
+             </div>
+           )}
+ 
+           {!view && error && (
+-            <Button
+-              size="sm"
+-              variant="secondary"
+-              onClick={() => {
+-                const current = lifetime.capture()
+-                setError('')
+-                void refresh().catch((e: unknown) => { if (current()) setError(String(e)) })
+-              }}
+-            >
+-              {t('Retry loading', '重新加载')}
+-            </Button>
++            <div className="px-6 pt-2">
++              <Button
++                size="sm"
++                variant="secondary"
++                onClick={() => {
++                  const current = lifetime.capture()
++                  setError('')
++                  void refresh().catch((e: unknown) => { if (current()) setError(String(e)) })
++                }}
++              >
++                {t('Retry loading', '重新加载')}
++              </Button>
++            </div>
+           )}
+ 
+           {pending && (
+-            <div className="space-y-2.5 rounded-xl border border-accent/45 bg-active p-3.5">
++            <div className="mx-6 mt-3 space-y-2.5 rounded-xl border border-line-strong bg-elev p-4">
+               <div className="flex items-center justify-between gap-2">
+                 <strong className="text-[13px] text-fg">{t('Review change', '审核即将写入的变更')}</strong>
+-                <span className="rounded-full border border-accent/35 bg-elev px-2 py-0 text-[10.5px] text-accent">
++                <span className="rounded-md bg-active px-2 py-0.5 text-[11px] font-medium text-fg">
+                   {memoryActionLabel(pending.edit.action, t)}
+                 </span>
+               </div>
+-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-bg p-2.5 font-mono text-[11px] text-fg">
++              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-inset/80 p-2.5 font-mono text-[11px] text-fg">
+                 {JSON.stringify(pending.edit, null, 2)}
+               </pre>
+               <div className="flex items-center gap-2">
+@@ -199,20 +203,21 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+             </div>
+           )}
+ 
+-          <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(240px,0.9fr)]">
+-            <div className="space-y-4">
++          <div className="mt-3 grid grid-cols-1 border-t border-line md:grid-cols-[minmax(0,1.4fr)_minmax(270px,0.9fr)] md:divide-x md:divide-line">
++            {/* Left column: Suggestions & Confirmed memory */}
++            <div className="divide-y divide-line px-6 py-4">
+               {/* Zone 1: Pending suggestions */}
+-              <div className="space-y-2">
++              <div className="space-y-2.5 pb-5">
+                 <div className="flex flex-wrap items-center gap-2">
+-                  <strong className="text-[12.5px] text-fg">{t('Pending suggestions', '待审核记忆建议')}</strong>
+-                  <span className="rounded-full border border-warn/30 bg-warn/10 px-2 py-0 text-[10.5px] text-warn">
++                  <strong className="text-[12.5px] font-semibold text-fg">{t('Pending suggestions', '待审核记忆建议')}</strong>
++                  <span className="text-[11px] text-warn">
+                     {t('Unapproved · Session only', '未审批 · 仅本次运行保留')}
+                   </span>
+                 </div>
+                 {view?.suggestions && view.suggestions.length > 0 ? (
+                   <div className="space-y-2">
+                     {view.suggestions.map((s) => (
+-                      <div key={s.id} className="space-y-2 rounded-xl border border-dashed border-warn/40 bg-warn/8 p-3">
++                      <div key={s.id} className="space-y-2 rounded-r-lg border-l-2 border-warn bg-warn/8 px-3 py-2.5">
+                         <div className="text-[11px] text-warn">
+                           {memorySourceLabel(s.source.kind, t)} · <span className="tabular-nums">{s.createdAt}</span>
+                         </div>
+@@ -224,45 +229,45 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+                     ))}
+                   </div>
+                 ) : (
+-                  <div className="rounded-lg border border-dashed border-line px-3 py-2.5 text-[12px] text-subtle">
++                  <div className="py-1 text-[12px] text-subtle">
+                     {t('No pending suggestions in this session.', '本次运行暂无待审核建议。')}
+                   </div>
+                 )}
+               </div>
+ 
+               {/* Zone 2: Confirmed project memory */}
+-              <div className="space-y-2">
++              <div className="space-y-2 pt-5">
+                 <div className="flex flex-wrap items-center gap-2">
+-                  <strong className="text-[12.5px] text-fg">{t('Confirmed memory', '正式项目记忆')}</strong>
+-                  <span className="rounded-full border border-ok/30 bg-ok/10 px-2 py-0 text-[10.5px] text-ok">
++                  <strong className="text-[12.5px] font-semibold text-fg">{t('Confirmed memory', '正式项目记忆')}</strong>
++                  <span className="text-[11.5px] tabular-nums text-ok">
+                     {view?.entries.filter((e) => e.status === 'current').length ?? 0} {t('current', '条有效')}
+                   </span>
+                 </div>
+                 {view?.entries && view.entries.length > 0 ? (
+-                  <div className="space-y-2">
++                  <div className="divide-y divide-line">
+                     {view.entries.map((e) => (
+                       <div
+                         key={e.id}
+                         className={cn(
+-                          'space-y-2 rounded-xl border border-line bg-elev p-3',
+-                          e.status !== 'current' && 'opacity-70'
++                          'space-y-2 py-3.5',
++                          e.status !== 'current' && 'opacity-65'
+                         )}
+                       >
+-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
++                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                           <span className={cn(
+-                            'rounded-full border px-1.5 py-0 text-[10.5px] font-medium',
+-                            e.status === 'current' ? 'border-ok/30 bg-ok/10 text-ok' : 'border-line bg-inset text-subtle'
++                            'rounded px-1.5 py-0.5 text-[10.5px] font-medium',
++                            e.status === 'current' ? 'bg-ok/12 text-ok' : 'bg-hover text-subtle'
+                           )}>
+                             {memoryStatusLabel(e.status, t)}
+                           </span>
+-                          <span className="rounded-full border border-line bg-inset px-1.5 py-0 text-[10.5px] tabular-nums">r{e.revision}</span>
++                          <span className="font-mono text-[10.5px] tabular-nums text-subtle">r{e.revision}</span>
+                           <span>{memorySourceLabel(e.source.kind, t)}</span>
+                           <span className="ml-auto tabular-nums text-subtle">{e.updatedAt}</span>
+                         </div>
+-                        <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-fg">{e.content || t('(deleted)', '（已删除）')}</p>
++                        <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-fg">{e.content || t('(deleted)', '（已删除）')}</p>
+                         {e.status !== 'deleted' && (
+-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+-                            <label className="mr-auto inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-muted">
++                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
++                            <label className="mr-auto inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] text-muted hover:text-fg">
+                               <input
+                                 type="checkbox"
+                                 disabled={e.status !== 'current'}
+@@ -286,20 +291,20 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+                     ))}
+                   </div>
+                 ) : (
+-                  <div className="rounded-lg border border-dashed border-line px-3 py-3 text-[12px] text-subtle">
++                  <div className="py-3 text-[12px] text-subtle">
+                     {t('No confirmed project memories yet.', '尚无已确认的正式项目记忆。')}
+                   </div>
+                 )}
+               </div>
+             </div>
+ 
+-            {/* Zone 3: Add + Sharing + Dispatch history */}
+-            <div className="space-y-3">
+-              <div className="space-y-2 rounded-xl border border-line bg-elev p-3">
+-                <strong className="text-[12.5px] text-fg">{t('Add or revise memory', '新增或修订记忆')}</strong>
++            {/* Right column: Add + Sharing + Dispatch history */}
++            <div className="divide-y divide-line px-6 py-4">
++              <div className="space-y-2.5 pb-5">
++                <strong className="text-[12.5px] font-semibold text-fg">{t('Add or revise memory', '新增或修订记忆')}</strong>
+                 <textarea
+                   aria-label={t('Memory text', '记忆内容')}
+-                  className="w-full rounded-md border border-line-strong bg-bg px-2.5 py-2 text-[12.5px] leading-relaxed text-fg placeholder:text-subtle"
++                  className="w-full rounded-lg border border-line-strong bg-elev px-3 py-2 text-[12.5px] leading-relaxed text-fg placeholder:text-subtle focus:border-fg/40"
+                   rows={3}
+                   value={text}
+                   onChange={(e) => setText(e.target.value)}
+@@ -310,26 +315,26 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+                 </Button>
+               </div>
+ 
+-              <div className="space-y-2.5 rounded-xl border border-line bg-elev p-3">
++              <div className="space-y-2.5 py-5">
+                 <div className="flex items-center justify-between gap-2">
+-                  <strong className="text-[12.5px] text-fg">{t('Share with runtime', '跨 Runtime 共享')}</strong>
++                  <strong className="text-[12.5px] font-semibold text-fg">{t('Share with runtime', '跨 Runtime 共享')}</strong>
+                   <span className={cn(
+-                    'rounded-full border px-2 py-0 text-[10.5px]',
+-                    runtimeAllowed ? 'border-ok/30 bg-ok/10 text-ok' : 'border-line bg-inset text-subtle'
++                    'rounded px-1.5 py-0.5 text-[10.5px] font-medium',
++                    runtimeAllowed ? 'bg-ok/12 text-ok' : 'bg-hover text-subtle'
+                   )}>
+                     {runtimeAllowed ? t('Allowed', '白名单已允许') : t('Blocked', '未加入白名单')}
+                   </span>
+                 </div>
+                 <select
+                   aria-label={t('Target Runtime', '目标 Runtime')}
+-                  className="h-7.5 w-full rounded-md border border-line-strong bg-bg px-2 text-[12px] text-fg"
++                  className="h-8 w-full rounded-lg border border-line-strong bg-elev px-2.5 text-[12px] text-fg"
+                   value={runtime}
+                   onChange={(e) => setRuntime(e.target.value as RuntimeId)}
+                 >
+                   <option value="galaxy-native">Galaxy Native</option>
+                   <option value="opencode-acp">OpenCode ACP</option>
+                 </select>
+-                <p className="text-[11px] leading-snug text-muted">
++                <p className="text-[11.5px] leading-snug text-muted">
+                   {t(
+                     "Allowlist is project-wide. Sharing applies to selected revisions in this chat's next turn, for its current runtime and workspace.",
+                     '白名单在当前项目范围生效；共享仅作用于本会话下一轮所选版本，且限定当前 Runtime 与工作区。'
+@@ -357,24 +362,24 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
+                 </div>
+               </div>
+ 
+-              <div className="space-y-1.5 rounded-xl border border-line bg-inset p-3">
+-                <strong className="text-[12px] text-fg">{t('Dispatch history', '分发历史')}</strong>
+-                <p className="text-[11px] text-muted">
++              <div className="space-y-1.5 pt-5">
++                <strong className="text-[12.5px] font-semibold text-fg">{t('Dispatch history', '分发历史')}</strong>
++                <p className="text-[11.5px] text-muted">
+                   {t(
+                     'Attached means handed to the transport, with no evidence of model use.',
+                     'Attached 仅表示已交给传输层，不代表模型已实际读取或使用。'
+                   )}
+                 </p>
+                 {view?.audits && view.audits.length > 0 ? (
+-                  <div className="max-h-36 space-y-1 overflow-y-auto pt-1">
++                  <div className="max-h-36 divide-y divide-line overflow-y-auto pt-1">
+                     {view.audits.map((a) => (
+-                      <div key={a.id} className="break-all rounded border border-line bg-elev px-2 py-1 font-mono text-[10.5px] text-muted">
++                      <div key={a.id} className="break-all py-1.5 font-mono text-[10.5px] text-muted">
+                         {a.at} · {a.recipient.runtimeId} · {a.state} · turn {a.turnId}
+                       </div>
+                     ))}
+                   </div>
+                 ) : (
+-                  <div className="text-[11px] text-subtle">{t('No dispatch records yet.', '暂无分发记录。')}</div>
++                  <div className="text-[11.5px] text-subtle">{t('No dispatch records yet.', '暂无分发记录。')}</div>
+                 )}
+               </div>
+             </div>
+diff --git a/src/renderer/src/components/SessionCard.tsx b/src/renderer/src/components/SessionCard.tsx
+index b7c7809..f44d5a7 100644
+--- a/src/renderer/src/components/SessionCard.tsx
++++ b/src/renderer/src/components/SessionCard.tsx
+@@ -2,6 +2,7 @@ import { Activity, AppWindow, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen
+ import { useEffect, useRef, useState, type ReactNode } from 'react'
+ import type { Chat } from '@shared/types'
+ import { useStore, type PanelTab } from '../store'
++import { useT } from '../lib/i18n'
+ import { TabFavicon } from './ui'
+ import { cn } from '../lib/utils'
+ import { openArtifactsTab, openBrowserNext, openExecutionMonitorTab } from './SidePanel'
+@@ -64,6 +65,7 @@ function tabIcon(tab: PanelTab, favicon?: string): ReactNode {
+ 
+ /** The chat's shortcuts: the open side panel tabs, the side panel's tools and the chat's artifacts, with the project it works in. */
+ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat: Chat; collapsed?: boolean; onCollapse?: (collapsed: boolean) => void }): ReactNode {
++  const t = useT()
+   const project = useStore((s) => s.projects.find((entry) => entry.id === chat.projectId))
+   const tabs = useStore((s) => s.panelTabs)
+   const setPanel = useStore((s) => s.setPanel)
+@@ -79,21 +81,21 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
+   }
+   const tools = (rail: boolean): ReactNode => (
+     <>
+-      {root && <CardRow rail={rail} icon={<FolderOpen size={14} />} label="Files" onClick={() => openTool('file')} />}
+-      <CardRow rail={rail} icon={<GitCompare size={14} />} label="Changes" onClick={() => openTool('review')} />
+-      <CardRow rail={rail} icon={<SquareTerminal size={14} />} label="Terminal" onClick={() => openTool('terminal')} />
+-      <CardRow rail={rail} icon={<AppWindow size={14} />} label="Desktop Apps" onClick={() => useStore.getState().addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })} />
+-      <CardRow rail={rail} icon={<Globe size={14} />} label="Browser" onClick={() => openTool('browser')} />
+-      <CardRow rail={rail} icon={<MessagesSquare size={14} />} label="Side chat" onClick={() => void useStore.getState().openSideChat()} />
+-      <CardRow rail={rail} icon={<Layers size={14} />} label="Artifacts" onClick={openArtifactsTab} />
+-      <CardRow rail={rail} icon={<Activity size={14} />} label="Execution Monitor" onClick={() => openExecutionMonitorTab()} />
++      {root && <CardRow rail={rail} icon={<FolderOpen size={14} />} label={t('Files', '文件')} onClick={() => openTool('file')} />}
++      <CardRow rail={rail} icon={<GitCompare size={14} />} label={t('Changes', '变更差异')} onClick={() => openTool('review')} />
++      <CardRow rail={rail} icon={<SquareTerminal size={14} />} label={t('Terminal', '终端')} onClick={() => openTool('terminal')} />
++      <CardRow rail={rail} icon={<AppWindow size={14} />} label={t('Desktop Apps', '桌面应用')} onClick={() => useStore.getState().addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })} />
++      <CardRow rail={rail} icon={<Globe size={14} />} label={t('Browser', '内置浏览器')} onClick={() => openTool('browser')} />
++      <CardRow rail={rail} icon={<MessagesSquare size={14} />} label={t('Side chat', '侧边对话')} onClick={() => void useStore.getState().openSideChat()} />
++      <CardRow rail={rail} icon={<Layers size={14} />} label={t('Artifacts', '产物')} onClick={openArtifactsTab} />
++      <CardRow rail={rail} icon={<Activity size={14} />} label={t('Execution Monitor', '智能体监控')} onClick={() => openExecutionMonitorTab()} />
+     </>
+   )
+   const rail = collapsed
+-  const collapse = onCollapse && <button type="button" title="Collapse" aria-label="Collapse" onClick={() => onCollapse(true)} className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-hover hover:text-fg"><ChevronsRight size={16} /></button>
++  const collapse = onCollapse && <button type="button" title={t('Collapse', '收起')} aria-label={t('Collapse', '收起')} onClick={() => onCollapse(true)} className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-hover hover:text-fg"><ChevronsRight size={16} /></button>
+   if (rail) return (
+     <div className="flex flex-col items-center gap-0.5 p-1.5">
+-      <button type="button" title="Expand" aria-label="Expand" onClick={() => onCollapse?.(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-hover text-subtle hover:text-fg"><ChevronsLeft size={16} /></button>
++      <button type="button" title={t('Expand', '展开')} aria-label={t('Expand', '展开')} onClick={() => onCollapse?.(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-hover text-subtle hover:text-fg"><ChevronsLeft size={16} /></button>
+       {tools(true)}
+     </div>
+   )
+@@ -101,12 +103,12 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
+     <div className="p-2">
+       {tabs.length > 0 && (
+         <div className="mb-3">
+-          <div className="flex items-center truncate px-2.5 pb-1 pt-1 text-[12px] text-subtle">Open Tabs{collapse}</div>
++          <div className="flex items-center truncate px-2.5 pb-1 pt-1 text-[12px] text-subtle">{t('Open Tabs', '已打开标签')}{collapse}</div>
+           {tabs.map((tab) => <CardRow key={tab.id} icon={tabIcon(tab, browserStates[tab.id]?.favicon)} label={tab.customTitle ?? (tab.type === 'browser' ? browserStates[tab.id]?.title || tab.title : tab.title)} onClick={() => setPanel(true, tab.id)} />)}
+         </div>
+       )}
+       <div className="flex items-center px-2.5 pb-1 pt-1 text-[12px] text-subtle" title={root ?? undefined}>
+-        <span className="min-w-0 truncate">On {project?.name ?? 'No project'}{chat.worktree ? ` · ${chat.worktree.branch}` : ''}</span>{!tabs.length && collapse}
++        <span className="min-w-0 truncate">{t(`On ${project?.name ?? 'No project'}`, `当前工作区 · ${project?.name ?? '未关联工作区'}`)}{chat.worktree ? ` · ${chat.worktree.branch}` : ''}</span>{!tabs.length && collapse}
+       </div>
+       <div>{tools(false)}</div>
+     </div>
+diff --git a/src/renderer/src/components/Settings.tsx b/src/renderer/src/components/Settings.tsx
+index 9747984..1342477 100644
+--- a/src/renderer/src/components/Settings.tsx
++++ b/src/renderer/src/components/Settings.tsx
+@@ -130,7 +130,7 @@ function cleanError(err: unknown): string {
+ // General
+ 
+ export const ACCENTS: { id: string; label: string; swatch: string; light?: string; dark?: string }[] = [
+-  { id: 'default', label: 'Default (Mineral Teal)', swatch: 'var(--accent-default)' },
++  { id: 'default', label: 'Default (Antigravity Blue)', swatch: 'var(--accent-default)' },
+   { id: 'blue', label: 'Blue', swatch: '#2f7cf6', light: '#2f6fe0', dark: '#5b9bff' },
+   { id: 'purple', label: 'Purple', swatch: '#8b5cf6', light: '#7c4ddb', dark: '#a78bfa' },
+   { id: 'pink', label: 'Pink', swatch: '#e8489a', light: '#d43a87', dark: '#f472b6' },
+diff --git a/src/renderer/src/components/SidePanel.tsx b/src/renderer/src/components/SidePanel.tsx
+index a4ef416..9e9d085 100644
+--- a/src/renderer/src/components/SidePanel.tsx
++++ b/src/renderer/src/components/SidePanel.tsx
+@@ -1287,6 +1287,7 @@ let fileClipboard: { projectId: string; path: string; relativePath: string; cut:
+ const REVEAL_LABEL = /Mac/i.test(navigator.platform) ? 'Reveal in Finder' : 'Show in Folder'
+ 
+ export function SidePanel({ root, covered }: { root: string | null; covered: boolean }): ReactNode {
++  const t = useT()
+   const tab = useStore((s) => s.panelTab)
+   const newUi = useStore((s) => s.settings.newUi)
+   const tabs = useStore((s) => s.panelTabs)
+@@ -1382,7 +1383,26 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
+   }, [tabs])
+   const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
+   const contextTab = tabs.find((entry) => entry.id === context?.id)
+-  const titleFor = (entry: PanelTab): string => (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
++  const localizeTabTitle = (title: string): string => {
++    switch (title) {
++      case 'Plan': return t('Plan', '实施计划')
++      case 'Task': return t('Task', '任务清单')
++      case 'Execution': return t('Execution', '智能体监控')
++      case 'Artifacts': return t('Artifacts', '产物')
++      case 'Changes': return t('Changes', '变更差异')
++      case 'Terminal': return t('Terminal', '终端')
++      case 'Files': return t('Files', '文件')
++      case 'Browser': return t('Browser', '浏览器')
++      case 'New tab': return t('New tab', '新标签')
++      case 'Side chat': return t('Side chat', '侧边对话')
++      case 'Desktop Apps': return t('Desktop Apps', '桌面应用')
++      default: return title
++    }
++  }
++  const titleFor = (entry: PanelTab): string => {
++    const raw = (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
++    return entry.customTitle ? raw : localizeTabTitle(raw)
++  }
+   /** The file a tab shows: a file tab's own, or the one open in a Files tab. Project actions need it inside a project. */
+   type TabFile = { tab: PanelTab; path: string; projectId: string | null; chatId: string | null; relativePath: string | null }
+   const tabFile = (entry: PanelTab): TabFile | null => {
+@@ -1504,12 +1524,12 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
+               onPointerDown={(event) => startTabDrag(event, entry.id)}
+               onClickCapture={(event) => { if (dragMoved.current) { event.stopPropagation(); event.preventDefault(); dragMoved.current = false } }}
+               onContextMenu={(event) => { event.preventDefault(); setContext({ id: entry.id, x: event.clientX, y: event.clientY }) }}
+-              className={cn('tab-enter group/tab flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors', active ? 'relative bg-hover text-fg' : 'text-muted hover:bg-hover/60 hover:text-fg', drag?.id === entry.id && 'relative z-10 bg-elev text-fg shadow-[0_4px_14px_rgb(0_0_0/0.18)]')}
++              className={cn('tab-enter group/tab flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors', active ? 'relative bg-active font-medium text-fg' : 'text-muted hover:bg-hover/60 hover:text-fg', drag?.id === entry.id && 'relative z-10 bg-elev text-fg shadow-[0_4px_14px_rgb(0_0_0/0.18)]')}
+               data-dragging={drag?.id === entry.id || undefined}
+               style={{ flex: '0 1 auto', width: 140, minWidth: 72, ...tabShift(entry.id) }}
+             >
+               {renaming === entry.id ? <input autoFocus value={renameValue} aria-label="Tab name" onChange={(event) => setRenameValue(event.target.value)} onBlur={commitRename} onKeyDown={(event) => { if (event.key === 'Enter') commitRename(); if (event.key === 'Escape') setRenaming(null) }} className="min-w-0 flex-1 rounded border border-line-strong bg-elev px-1 text-[12px] text-fg" /> : <button type="button" onClick={() => setPanel(true, entry.id)} className="flex h-full min-w-0 flex-1 items-center gap-2" title={title}>
+-                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'desktop' && entry.icon ? <img src={entry.icon} alt="" className="h-[14px] w-[14px] shrink-0" /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className="shrink-0" />}
++                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'desktop' && entry.icon ? <img src={entry.icon} alt="" className="h-[14px] w-[14px] shrink-0" /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className={cn('shrink-0', active && 'text-accent')} />}
+                 <span className="min-w-0 truncate">{title}</span>
+               </button>}
+               <button
+@@ -1581,7 +1601,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
+             {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
+           </div>
+         })}
+-        {!activeTab && <Placeholder icon={<Plus size={22} />} title="Open a tab" detail="Select a tab above, or use + to open a new tab." />}
++        {!activeTab && <Placeholder icon={<Plus size={22} />} title={t('Open a tab', '打开工作区面板')} detail={t('Select a tab above, or use + to open a new tab.', '请选择上方标签，或点击 + 新建面板。')} />}
+       </div>
+       <CloseSideChatDialog />
+     </div>
+@@ -1604,12 +1624,25 @@ const URL_LIKE = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+(:\d+)?(\/|$))/i
+ 
+ /** The + button beside the tabs: a search field that opens a URL or a file, then the tools. */
+ function NewTabMenu({ root }: { root: string | null }): ReactNode {
++  const t = useT()
+   const anchor = useRef<HTMLButtonElement>(null)
+   const [open, setOpen] = useState(false)
+   const [query, setQuery] = useState('')
+   const close = useCallback(() => { setOpen(false); setQuery('') }, [])
++  const labelFor = (item: (typeof NEW_TAB_MENU)[number]): string => {
++    switch (item.type) {
++      case 'file': return t('Files', '文件')
++      case 'review': return t('Changes', '变更差异')
++      case 'terminal': return t('Terminal', '终端')
++      case 'browser': return t('Browser', '内置浏览器')
++      case 'desktop': return t('Desktop Apps', '桌面应用')
++      case 'side': return t('Side chat', '侧边对话')
++      case 'artifacts': return t('Artifacts', '产物')
++      case 'execution': return t('Execution Monitor', '智能体监控')
++    }
++  }
+   const text = query.trim()
+-  const items = NEW_TAB_MENU.filter((item) => !text || item.label.toLowerCase().includes(text.toLowerCase()))
++  const items = NEW_TAB_MENU.filter((item) => !text || item.label.toLowerCase().includes(text.toLowerCase()) || labelFor(item).toLowerCase().includes(text.toLowerCase()))
+   const run = (type: (typeof NEW_TAB_MENU)[number]['type']): void => {
+     close()
+     const store = useStore.getState()
+@@ -1643,16 +1676,16 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
+           <input
+             autoFocus
+             value={query}
+-            aria-label="Open file or URL"
+-            placeholder="Open file, URL…"
++            aria-label={t('Open file or URL', '打开文件或网址')}
++            placeholder={t('Open file, URL…', '打开文件或网址…')}
+             onChange={(event) => setQuery(event.target.value)}
+             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submit() } if (event.key === 'Escape') close() }}
+             className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle"
+           />
+         </div>
+         <div role="menu" className="p-1">
+-          {items.map(({ type, label, Icon }) => <MenuItem key={type} icon={<Icon size={14} />} label={label} disabled={type === 'file' && !root} onClick={() => run(type)} />)}
+-          {!items.length && <div className="px-2 py-1.5 text-[12px] text-subtle">Press Enter to open “{text}”</div>}
++          {items.map((item) => <MenuItem key={item.type} icon={<item.Icon size={14} />} label={labelFor(item)} disabled={item.type === 'file' && !root} onClick={() => run(item.type)} />)}
++          {!items.length && <div className="px-2 py-1.5 text-[12px] text-subtle">{t(`Press Enter to open “${text}”`, `按 Enter 打开 “${text}”`)}</div>}
+         </div>
+       </Popover>
+     </>
+diff --git a/src/renderer/src/components/Sidebar.tsx b/src/renderer/src/components/Sidebar.tsx
+index 131e349..545213c 100644
+--- a/src/renderer/src/components/Sidebar.tsx
++++ b/src/renderer/src/components/Sidebar.tsx
+@@ -7,6 +7,7 @@ import {
+   Folder,
+   FolderOpen,
+   FolderPlus,
++  Laptop,
+   PanelLeft,
+   Pencil,
+   Plus,
+@@ -319,19 +320,9 @@ export function Sidebar(): ReactNode {
+   return (
+     <div className="flex h-full flex-col">
+       <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', platform === 'darwin' ? 'pl-[76px]' : 'pl-3')}>
+-        <div className="drag flex min-w-0 flex-1 items-center gap-2">
+-          <span className="flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent" aria-hidden="true">
+-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+-              <rect x="2" y="2" width="5" height="5" rx="1.2" fill="currentColor" />
+-              <rect x="9" y="2" width="5" height="5" rx="1.2" fill="currentColor" opacity="0.6" />
+-              <rect x="2" y="9" width="5" height="5" rx="1.2" fill="currentColor" opacity="0.6" />
+-              <rect x="9" y="9" width="5" height="5" rx="1.2" fill="currentColor" />
+-            </svg>
+-          </span>
+-          <span className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-fg">OmniHarness</span>
+-        </div>
++        <div className="drag flex min-w-0 flex-1 items-center" />
+         <IconButton
+-          label={t('Search chats', '搜索会话')}
++          label={t('Search chats', '搜索对话')}
+           active={searching}
+           onClick={() => {
+             setSearching(!searching)
+@@ -359,7 +350,7 @@ export function Sidebar(): ReactNode {
+                   setQuery('')
+                 }
+               }}
+-              placeholder={t('Search chats', '搜索会话标题')}
++              placeholder={t('Search chats', '搜索对话标题')}
+               className="h-full min-w-0 flex-1 bg-transparent text-[12.5px] placeholder:text-subtle"
+             />
+             {query && <X size={12} className="shrink-0 cursor-pointer text-subtle hover:text-fg" onClick={() => setQuery('')} />}
+@@ -369,12 +360,12 @@ export function Sidebar(): ReactNode {
+             type="button"
+             onClick={() => newChat()}
+             className={cn(
+-              'group/new flex h-[30px] w-full items-center gap-2 rounded-lg border border-transparent px-2 text-[13px] text-fg transition-colors hover:bg-hover',
+-              activeId === null && 'border-accent/30 bg-active font-medium'
++              'group/new flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[13px] transition-colors hover:bg-hover',
++              activeId === null ? 'bg-active font-medium text-accent' : 'text-fg'
+             )}
+           >
+             <SquarePen size={14} className={activeId === null ? 'text-accent' : 'text-muted'} />
+-            <span className="flex-1 text-left">{t('New chat', '新建协作对话')}</span>
++            <span className="flex-1 text-left">{t('New chat', '新建对话')}</span>
+             <kbd className="font-sans text-[11px] text-subtle opacity-0 transition-opacity group-hover/new:opacity-100">{platform === 'darwin' ? '⌘N' : 'Ctrl N'}</kbd>
+           </button>
+         )}
+@@ -384,9 +375,10 @@ export function Sidebar(): ReactNode {
+           className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover"
+         >
+           <Activity size={14} className="text-muted" />
+-          <span className="flex-1 text-left">{t('Execution Monitor', '执行监控')}</span>
++          <span className="flex-1 text-left">{t('Execution Monitor', '智能体监控')}</span>
+           {executionAttention > 0 && (
+-            <span className="rounded-full border border-warn/30 bg-warn/10 px-1.5 py-0 text-[10.5px] font-medium tabular-nums text-warn">
++            <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-warn">
++              <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-hidden="true" />
+               {executionAttention}
+             </span>
+           )}
+@@ -394,7 +386,7 @@ export function Sidebar(): ReactNode {
+         <button
+           type="button"
+           disabled={!activeChat?.projectId}
+-          title={activeChat?.projectId ? t('Open project memory for current project', '打开当前项目记忆') : t('Open a project chat to manage project memory', '请先打开某个项目的会话')}
++          title={activeChat?.projectId ? t('Open project memory for current project', '打开当前工作区项目记忆') : t('Open a project chat to manage project memory', '请先打开某个工作区的对话')}
+           onClick={() => { if (activeChat?.projectId) setMemoryChatId(activeChat.id) }}
+           className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
+         >
+@@ -407,13 +399,13 @@ export function Sidebar(): ReactNode {
+           className="flex h-[30px] w-full items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover"
+         >
+           <Blocks size={14} className="text-muted" />
+-          <span className="flex-1 text-left">{t('Customize', '自定义扩展')}</span>
++          <span className="flex-1 text-left">{t('Customize', '自定义与扩展')}</span>
+         </button>
+       </div>
+ 
+       <div className="flex h-8 shrink-0 items-center pl-4 pr-2">
+-        <span className="flex-1 text-[12px] text-subtle">{t('Projects', '项目空间')}</span>
+-        <IconButton label={t('Add project', '添加项目')} onClick={() => void addProject()}>
++        <span className="flex-1 text-[12px] text-subtle">{t('Projects', '工作区')}</span>
++        <IconButton label={t('Add project', '添加工作区')} onClick={() => void addProject()}>
+           <FolderPlus size={14} />
+         </IconButton>
+       </div>
+@@ -429,34 +421,29 @@ export function Sidebar(): ReactNode {
+               <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted">
+                 <FolderOpen size={13.5} />
+               </span>
+-              <span className="min-w-0 flex-1 truncate">{t('No project', '未关联项目')}</span>
++              <span className="min-w-0 flex-1 truncate">{t('No project', '未关联工作区')}</span>
+             </div>
+             <ChatList chats={recents} activeId={activeId} now={now} />
+           </div>
+         )}
+ 
+         {filtering && visibleProjects.length === 0 && recents.length === 0 && (
+-          <div className="px-2 py-6 text-center text-[12px] text-subtle">{t('No chats match.', '没有匹配的会话。')}</div>
++          <div className="px-2 py-6 text-center text-[12px] text-subtle">{t('No chats match.', '没有匹配的对话。')}</div>
+         )}
+         {!filtering && projects.length === 0 && recents.length === 0 && (
+           <div className="px-2 py-6 text-center text-[12px] leading-relaxed text-subtle">
+-            {t('Chats will appear here, grouped by project.', '会话将按项目分组显示在这里。')}
++            {t('Chats will appear here, grouped by project.', '对话将按工作区归类显示在这里。')}
+           </div>
+         )}
+       </div>
+ 
+-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-t border-line pl-3 pr-2">
+-        <span className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full border border-line-strong bg-elev text-[11.5px] font-semibold uppercase text-accent">
+-          {userName === 'home' ? 'O' : userName.slice(0, 1) || 'O'}
++      <div className="flex h-11 shrink-0 items-center gap-2 border-t border-line px-3">
++        <Laptop size={14} className="shrink-0 text-muted" aria-hidden="true" />
++        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-muted">
++          {userName === 'home' || !userName ? t('Local workspace', '本地工作区') : userName}
+         </span>
+-        <div className="min-w-0 flex-1">
+-          <div className="truncate text-[12.5px] font-medium text-fg">
+-            {userName === 'home' ? t('Local workspace', '本地工作区') : userName || 'OmniHarness'}
+-          </div>
+-          <div className="truncate text-[10.5px] text-subtle">OmniHarness</div>
+-        </div>
+-        <IconButton label={t('Settings', '设置')} onClick={() => useStore.setState({ settingsOpen: 'general' })}>
+-          <SettingsIcon size={15} />
++        <IconButton label={t('Settings', '设置')} size="sm" onClick={() => useStore.setState({ settingsOpen: 'general' })}>
++          <SettingsIcon size={14} />
+         </IconButton>
+       </div>
+     </div>
+diff --git a/src/renderer/src/components/SubscriptionPicker.tsx b/src/renderer/src/components/SubscriptionPicker.tsx
+index 42a6c42..dd671f2 100644
+--- a/src/renderer/src/components/SubscriptionPicker.tsx
++++ b/src/renderer/src/components/SubscriptionPicker.tsx
+@@ -54,7 +54,7 @@ export function SubscriptionPicker({ plain = false, placement = 'bottom-start' }
+         }}
+         className={cn(
+           'flex min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1.5 text-[12.5px]',
+-          plain ? 'h-6 rounded-md px-1.5' : 'h-7 rounded-full border border-line-strong bg-elev px-2.5',
++          plain ? 'h-6 rounded-md px-1.5' : 'h-6.5 rounded-md px-2',
+           'text-fg transition-colors hover:bg-hover disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60',
+           open && 'bg-active text-fg'
+         )}
+@@ -64,10 +64,10 @@ export function SubscriptionPicker({ plain = false, placement = 'bottom-start' }
+         {capabilityTag && !plain && (
+           <span
+             className={cn(
+-              'shrink-0 rounded-full border px-1.5 py-0 text-[10px] font-medium leading-[15px]',
++              'shrink-0 rounded px-1.5 py-0 text-[10.5px] font-medium leading-[16px]',
+               capabilityTag === 'Restricted'
+-                ? 'border-warn/30 bg-warn/10 text-warn'
+-                : 'border-link/30 bg-link/10 text-link'
++                ? 'bg-warn/12 text-warn'
++                : 'bg-link/12 text-link'
+             )}
+           >
+             {capabilityTag}
+diff --git a/src/renderer/src/components/execution/ExecutionMonitorPane.tsx b/src/renderer/src/components/execution/ExecutionMonitorPane.tsx
+index a995863..bdbca89 100644
+--- a/src/renderer/src/components/execution/ExecutionMonitorPane.tsx
++++ b/src/renderer/src/components/execution/ExecutionMonitorPane.tsx
+@@ -194,27 +194,19 @@ export function ExecutionMonitorView(props: ExecutionMonitorViewProps): ReactNod
+ 
+   return (
+     <div className="@container flex h-full min-h-0 flex-col bg-bg text-fg">
+-      <header className="shrink-0 space-y-1.5 border-b border-line bg-bg px-3.5 py-2">
+-        <div className="flex flex-wrap items-center gap-2">
+-          <h1 className="min-w-0 text-[13.5px] font-semibold text-fg">{t('Execution Monitor', '执行监控')}</h1>
+-          <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted">
+-            <span className="rounded-full border border-line bg-inset px-2 py-0">
+-              <strong className="font-medium text-fg">{summary.running}</strong> {t('running', '运行')}
+-            </span>
+-            <span className="rounded-full border border-line bg-inset px-2 py-0">
+-              <strong className="font-medium text-fg">{summary.active}</strong> {t('active', '活跃')}
+-            </span>
+-            <span
+-              className={cn(
+-                'rounded-full border px-2 py-0',
+-                attentionCount > 0 ? 'border-warn/30 bg-warn/10 text-warn' : 'border-line bg-inset'
+-              )}
+-            >
++      <header className="shrink-0 space-y-1.5 border-b border-line bg-bg px-4 py-2.5">
++        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
++          <h1 className="min-w-0 text-[13.5px] font-semibold tracking-[-0.01em] text-fg">{t('Execution Monitor', '智能体监控')}</h1>
++          <div className="flex items-center gap-1.5 text-[11.5px] tabular-nums text-muted">
++            <span><strong className="font-medium text-fg">{summary.running}</strong> {t('running', '运行')}</span>
++            <span className="text-subtle" aria-hidden="true">·</span>
++            <span><strong className="font-medium text-fg">{summary.active}</strong> {t('active', '活跃')}</span>
++            <span className="text-subtle" aria-hidden="true">·</span>
++            <span className={cn(attentionCount > 0 && 'font-medium text-warn')}>
+               <strong className="font-medium">{attentionCount}</strong> {t('attention', '待关注')}
+             </span>
+-            <span className="rounded-full border border-line bg-inset px-2 py-0">
+-              <strong className="font-medium text-fg">{summary.total}</strong> {t('total', '总计')}
+-            </span>
++            <span className="text-subtle" aria-hidden="true">·</span>
++            <span><strong className="font-medium text-fg">{summary.total}</strong> {t('total', '总计')}</span>
+           </div>
+           <div className="ml-auto flex flex-wrap items-center gap-1.5">
+             <Segmented<ExecutionMonitorTab>
+@@ -232,8 +224,8 @@ export function ExecutionMonitorView(props: ExecutionMonitorViewProps): ReactNod
+                 aria-expanded={searchOpen}
+                 onClick={() => setSearchOpen((open) => !open)}
+                 className={cn(
+-                  'inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-md border px-2 text-[11.5px] transition-colors',
+-                  searchOpen ? 'border-accent/40 bg-active text-accent' : 'border-line bg-elev text-muted hover:bg-hover hover:text-fg'
++                  'inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] transition-colors',
++                  searchOpen ? 'bg-active font-medium text-accent' : 'text-muted hover:bg-hover hover:text-fg'
+                 )}
+               >
+                 <Search size={12} />
+diff --git a/src/renderer/src/components/execution/ExecutionTimeline.tsx b/src/renderer/src/components/execution/ExecutionTimeline.tsx
+index 02a2209..f2789b5 100644
+--- a/src/renderer/src/components/execution/ExecutionTimeline.tsx
++++ b/src/renderer/src/components/execution/ExecutionTimeline.tsx
+@@ -33,14 +33,14 @@ function SourceIcon({ event }: { event: TimelineEventView }): ReactNode {
+ 
+ function railClass(event: TimelineEventView): string {
+   if (event.sourceCategory === 'host') {
+-    if (event.statusTone === 'danger') return 'border-line-strong bg-elev omni-tl-host-error'
+-    if (event.statusTone === 'warn') return 'border-line-strong bg-elev omni-tl-host-warn'
+-    return 'border-line-strong bg-elev omni-tl-host'
++    if (event.statusTone === 'danger') return 'bg-elev/40 omni-tl-host-error'
++    if (event.statusTone === 'warn') return 'bg-elev/40 omni-tl-host-warn'
++    return 'bg-elev/40 omni-tl-host'
+   }
+   if (event.sourceCategory === 'workspace') {
+-    return 'border-link/25 bg-elev omni-tl-workspace'
++    return 'bg-elev/40 omni-tl-workspace'
+   }
+-  return 'border-line bg-bg omni-tl-agent'
++  return 'bg-bg/40 omni-tl-agent'
+ }
+ 
+ function EventRow({ event }: { event: TimelineEventView }): ReactNode {
+@@ -62,7 +62,7 @@ function EventRow({ event }: { event: TimelineEventView }): ReactNode {
+ 
+   return (
+     <div
+-      className={cn('rounded-lg border px-3 py-2 text-[12px]', railClass(event))}
++      className={cn('px-3 py-2.5 text-[12px]', railClass(event))}
+       data-event-id={event.eventId}
+       data-event-type={event.eventType}
+       data-event-source={event.source}
+@@ -74,17 +74,17 @@ function EventRow({ event }: { event: TimelineEventView }): ReactNode {
+         {event.operationLabel !== event.operation && (
+           <span className="font-mono text-[10.5px] text-subtle">{event.operation}</span>
+         )}
+-        <span className={cn('rounded-full border px-1.5 py-0 text-[10.5px]', toneBadgeClass(event.statusTone))}>
++        <span className={cn('rounded-md border px-1.5 py-0 text-[10.5px] font-medium', toneBadgeClass(event.statusTone))}>
+           {event.status}
+         </span>
+         <span
+           className={cn(
+-            'rounded-full border px-1.5 py-0 text-[10.5px]',
++            'rounded-md px-1.5 py-0 text-[10.5px]',
+             event.sourceCategory === 'host'
+-              ? 'border-ok/30 bg-ok/8 text-ok'
++              ? 'bg-ok/10 text-ok'
+               : event.sourceCategory === 'workspace'
+-                ? 'border-link/30 bg-link/8 text-link'
+-                : 'border-dashed border-line bg-transparent text-subtle'
++                ? 'bg-link/10 text-link'
++                : 'bg-hover text-subtle'
+           )}
+           title={`eventType=${event.eventType}, source=${event.source}, evidence=${event.evidence}`}
+         >
+@@ -180,36 +180,36 @@ export function ExecutionTimeline({
+             { value: 'agent', label: t('Agent', 'Agent 自报') }
+           ]}
+         />
+-        <span className="hidden text-[11px] text-subtle @lg:inline">
+-          {t('Solid rail = host/observed · Dashed = unverified', '实线=宿主/观测 · 虚线=未验证自报')}
+-        </span>
+         <button
+           type="button"
+           onClick={() => onToggleFoldLowValue(!foldLowValue)}
+           className={cn(
+-            'ml-auto cursor-pointer rounded-md border px-2 py-0.5 text-[11.5px] transition-colors',
++            'ml-auto cursor-pointer rounded-md px-2 py-1 text-[11.5px] transition-colors',
+             foldLowValue
+-              ? 'border-accent/40 bg-active text-accent'
+-              : 'border-line bg-elev text-muted hover:bg-hover hover:text-fg'
++              ? 'bg-active font-medium text-accent'
++              : 'text-muted hover:bg-hover hover:text-fg'
+           )}
+         >
+           {foldLowValue ? t('Folding low-value events', '已折叠低价值事件') : t('Show all events', '显示全部事件')}
+         </button>
+       </div>
++      <div className="text-[11px] text-subtle">
++        {t('Solid rail = host/observed · Dashed = unverified', '实线左轨 = 宿主验证/工作区观测 · 虚线左轨 = 未验证自报')}
++      </div>
+ 
+       {rows.length === 0 ? (
+-        <div className="rounded-xl border border-line bg-elev px-4 py-6 text-center text-[12px] text-muted">
++        <div className="rounded-xl bg-inset/50 px-4 py-6 text-center text-[12px] text-muted">
+           {t('No execution events recorded for the current filter.', '当前筛选下没有执行事件。')}
+         </div>
+       ) : (
+-        <div className="space-y-1.5">
++        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+           {rows.map((row) => {
+             if (row.kind === 'event') {
+               return <EventRow key={row.event.eventId} event={row.event} />
+             }
+             const expanded = Boolean(expandedGroupIds[row.groupId])
+             return (
+-              <div key={row.groupId} className="rounded-lg border border-dashed border-line-strong bg-bg omni-tl-agent" data-folded-group={row.groupId}>
++              <div key={row.groupId} className="bg-bg/40 omni-tl-agent" data-folded-group={row.groupId}>
+                 <button
+                   type="button"
+                   onClick={() => onToggleGroup(row.groupId)}
+diff --git a/src/renderer/src/components/execution/ProgressPanel.tsx b/src/renderer/src/components/execution/ProgressPanel.tsx
+index b1c3e3e..5a05fbd 100644
+--- a/src/renderer/src/components/execution/ProgressPanel.tsx
++++ b/src/renderer/src/components/execution/ProgressPanel.tsx
+@@ -9,24 +9,24 @@ export function ProgressPanel({ progress, estimate, fixture = false }: { progres
+   const t = useT()
+   const samples = fixture ? progress.historicalSampleCount : estimate?.sampleCount ?? 0
+   return (
+-    <section className="rounded-xl border border-line bg-elev p-3.5" aria-label={t('Execution progress', '执行进度与耗时')}>
++    <section className="pb-4" aria-label={t('Execution progress', '执行进度与耗时')}>
+       <div className="flex flex-wrap items-center gap-2">
+         <Clock size={14} className="shrink-0 text-muted" />
+         <span className="text-[12.5px] font-medium text-fg">{t('Progress & Timing', '进度与耗时')}</span>
+         <span className="ml-auto text-[11.5px] text-subtle">{progress.currentStage}</span>
+       </div>
+ 
+-      <div className="mt-2.5 grid grid-cols-1 divide-y divide-line overflow-hidden rounded-lg border border-line bg-bg @md:grid-cols-3 @md:divide-x @md:divide-y-0">
+-        <div className="min-w-0 px-3 py-2">
++      <div className="mt-3 grid grid-cols-1 gap-3 @md:grid-cols-3">
++        <div className="min-w-0">
+           <div className="text-[11px] text-subtle">{t('Elapsed Runtime', '已运行时间')}</div>
+-          <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">
++          <div className="mt-0.5 text-[14px] font-semibold tabular-nums text-fg">
+             {progress.elapsedMs !== null ? formatDuration(progress.elapsedMs) : t('Not started', '未开始')}
+           </div>
+         </div>
+ 
+-        <div className="min-w-0 px-3 py-2">
++        <div className="min-w-0">
+           <div className="text-[11px] text-subtle">{t('Historical Median', '历史中位数')}</div>
+-          <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">
++          <div className="mt-0.5 text-[14px] font-semibold tabular-nums text-fg">
+             {fixture && progress.historicalMedianMs !== null
+               ? formatDuration(progress.historicalMedianMs)
+               : !fixture && estimate?.sampleCount ? t('Historical samples', '有历史样本') : t('Insufficient data', '样本不足')}
+@@ -36,9 +36,9 @@ export function ProgressPanel({ progress, estimate, fixture = false }: { progres
+           </div>
+         </div>
+ 
+-        <div className="min-w-0 px-3 py-2">
++        <div className="min-w-0">
+           <div className="text-[11px] text-subtle">{t('Estimated Remaining (ETA)', '预计剩余 (ETA)')}</div>
+-          <div className="mt-0.5 text-[13px] font-semibold tabular-nums text-fg">
++          <div className="mt-0.5 text-[14px] font-semibold tabular-nums text-fg">
+             {fixture ? (progress.etaMs !== null ? formatDuration(progress.etaMs) : t('Unavailable', '不可用')) :
+               estimate?.remaining && Date.parse(estimate.expiresAt) > Date.now()
+                 ? `${formatDuration(estimate.remaining.minMs)} – ${formatDuration(estimate.remaining.maxMs)}` : t('Unavailable (unknown)', '未知（暂不可用）')}
+@@ -57,7 +57,7 @@ export function ProgressPanel({ progress, estimate, fixture = false }: { progres
+         </div>
+       </div>
+ 
+-      <div className="mt-2.5">
++      <div className="mt-3">
+         {progress.measuredProgress !== null ? (
+           <div>
+             <div className="flex items-center justify-between text-[11.5px] text-muted">
+@@ -72,7 +72,7 @@ export function ProgressPanel({ progress, estimate, fixture = false }: { progres
+             </div>
+           </div>
+         ) : (
+-          <div className="flex items-start gap-2 rounded-lg border border-dashed border-line-strong bg-bg px-3 py-1.5 text-[11.5px] text-muted">
++          <div className="flex items-start gap-2 rounded-lg bg-inset/70 px-3 py-2 text-[11.5px] text-muted">
+             <Info size={13} className="mt-0.5 shrink-0 text-subtle" />
+             <span>{progress.progressUnavailableReason}</span>
+           </div>
+diff --git a/src/renderer/src/components/execution/ProposalStatusCard.tsx b/src/renderer/src/components/execution/ProposalStatusCard.tsx
+index cdad92f..271fba9 100644
+--- a/src/renderer/src/components/execution/ProposalStatusCard.tsx
++++ b/src/renderer/src/components/execution/ProposalStatusCard.tsx
+@@ -28,22 +28,22 @@ export function ProposalStatusCard({
+               ? '已绑定审批'
+               : proposal.statusLabel
+   return (
+-    <section className="rounded-xl border border-line bg-elev p-3.5" aria-label={t('Proposal status', '方案状态')}>
++    <section className="py-4" aria-label={t('Proposal status', '方案状态')}>
+       <div className="flex flex-wrap items-center gap-2">
+         <FileCheck2 size={14} className="shrink-0 text-muted" />
+         <span className="text-[12.5px] font-medium text-fg">
+           Proposal v{proposal.version}
+         </span>
+-        <span className={cn('rounded border px-1.5 py-0.5 text-[11px] font-medium', toneBadgeClass(proposal.statusTone))}>
++        <span className={cn('rounded-md border px-2 py-0.5 text-[11px] font-medium', toneBadgeClass(proposal.statusTone))}>
+           {t(proposal.statusLabel, statusZh)}
+         </span>
+         {!proposal.requiresApproval && (
+-          <span className="rounded border border-line bg-hover px-1.5 py-0.5 text-[10.5px] text-muted">
++          <span className="rounded-md bg-hover px-1.5 py-0.5 text-[10.5px] text-muted">
+             {t('Simple task (no approval gate required)', '简单任务（无需审批门禁）')}
+           </span>
+         )}
+         {proposal.isFixture && (
+-          <span className="rounded border border-line bg-hover px-1.5 py-0.5 text-[10.5px] text-subtle">
++          <span className="rounded-md bg-hover px-1.5 py-0.5 text-[10.5px] text-subtle">
+             Fixture
+           </span>
+         )}
+diff --git a/src/renderer/src/components/execution/RecoveryPanel.tsx b/src/renderer/src/components/execution/RecoveryPanel.tsx
+index 0deab3e..ec411e0 100644
+--- a/src/renderer/src/components/execution/RecoveryPanel.tsx
++++ b/src/renderer/src/components/execution/RecoveryPanel.tsx
+@@ -36,7 +36,7 @@ export function RecoveryPanel({ task, onInspect, onOpenChat }: {
+     } finally { if (token === request.current) setBusy(false) }
+   }
+   return (
+-    <section aria-label={t('Recovery review', '恢复核查')} className="space-y-2.5 rounded-xl border border-warn/35 bg-warn/8 p-3.5 text-[12px] omni-tl-host-warn">
++    <section aria-label={t('Recovery review', '恢复核查')} className="mb-3 space-y-2.5 rounded-r-lg border-l-2 border-warn bg-warn/8 px-3.5 py-3 text-[12px]">
+       <div className="flex items-center gap-2 font-medium text-fg">
+         <Wrench size={14} className="shrink-0 text-warn" />
+         <span>{t('Recovery review', '恢复核查（不会自动续跑）')}</span>
+diff --git a/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx b/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx
+index de3958d..2cc8b6b 100644
+--- a/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx
++++ b/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx
+@@ -17,10 +17,10 @@ function formatRuntimeName(runtimeId: string): string {
+ 
+ function observationBadgeClass(cls: string): string {
+   switch (cls) {
+-    case 'expected': return 'border-ok/30 bg-ok/10 text-ok'
+-    case 'unexpected': return 'border-warn/30 bg-warn/10 text-warn'
+-    case 'uncertain': return 'border-line-strong bg-inset text-muted'
+-    default: return 'border-line bg-bg text-subtle'
++    case 'expected': return 'bg-ok/12 text-ok'
++    case 'unexpected': return 'bg-warn/12 text-warn'
++    case 'uncertain': return 'bg-hover text-muted'
++    default: return 'bg-inset text-subtle'
+   }
+ }
+ 
+@@ -55,9 +55,9 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+     : brief.target.configuration
+ 
+   return (
+-    <div className="space-y-3">
++    <div className="divide-y divide-line">
+       {/* 1. Independent approval & source -> target summary */}
+-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-lg border border-line bg-bg p-3 text-[11.5px] @md:grid-cols-2">
++      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 pb-3 text-[11.5px] @md:grid-cols-2">
+         <div>
+           <dt className="text-subtle">{tz('源 Runtime', 'Source Runtime')}</dt>
+           <dd className="font-medium text-fg">
+@@ -107,7 +107,7 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+         <div>
+           <dt className="text-subtle">{tz('证据覆盖范围', 'Evidence Coverage')}</dt>
+           <dd>
+-            <span className="rounded-full border border-line-strong bg-elev px-2 py-0 text-[10.5px] text-fg">
++            <span className="rounded-md bg-hover px-2 py-0.5 text-[10.5px] font-medium text-fg">
+               {coverageLabel(brief.coverage, tz)}
+             </span>
+           </dd>
+@@ -115,7 +115,7 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </dl>
+ 
+       {/* 2. Actual source conversation context / handoff goal */}
+-      <div className="space-y-1 rounded-lg border border-line bg-bg p-3">
++      <div className="space-y-1 py-3">
+         <div className="text-[11.5px] font-medium text-fg">{tz('实际交接目标与源会话上下文', 'Handoff Goal & Source Context')}</div>
+         {brief.context.trim() ? (
+           <pre className="selectable max-h-40 overflow-auto whitespace-pre-wrap break-words font-sans text-[12px] leading-relaxed text-fg">
+@@ -127,7 +127,7 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </div>
+ 
+       {/* 3. Actual proposal content */}
+-      <div className="space-y-1 rounded-lg border border-line bg-bg p-3">
++      <div className="space-y-1.5 py-3">
+         <div className="flex items-center justify-between gap-2">
+           <span className="text-[11.5px] font-medium text-fg">
+             {tz(`实际 Proposal 内容（v${brief.source.proposal.version}）`, `Proposal Content (v${brief.source.proposal.version})`)}
+@@ -135,7 +135,7 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+           <span className="font-mono text-[10.5px] text-subtle" title={brief.source.proposal.contentHash}>SHA-256: {shortHash}</span>
+         </div>
+         {proposalBody.trim() ? (
+-          <pre className="selectable max-h-56 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-inset p-2.5 font-mono text-[11px] leading-relaxed text-fg">
++          <pre className="selectable max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-inset/80 p-2.5 font-mono text-[11px] leading-relaxed text-fg">
+             {proposalBody}
+           </pre>
+         ) : (
+@@ -144,21 +144,21 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </div>
+ 
+       {/* 4. Selected memory entries & revisions */}
+-      <div className="space-y-1.5 rounded-lg border border-line bg-bg p-3">
++      <div className="space-y-1.5 py-3">
+         <div className="flex items-center justify-between gap-2">
+           <span className="text-[11.5px] font-medium text-fg">{tz('选定项目记忆内容与版本', 'Selected Memory Content & Revisions')}</span>
+-          <span className="rounded-full border border-line bg-inset px-2 py-0 text-[10.5px] tabular-nums text-muted">
++          <span className="text-[10.5px] tabular-nums text-subtle">
+             {brief.memory.length} {tz('项', 'items')}
+           </span>
+         </div>
+         {brief.memory.length === 0 ? (
+           <p className="text-[11.5px] text-subtle">{tz('本次交接未附带项目记忆。', 'No project memory attached to this handoff.')}</p>
+         ) : (
+-          <ul className="max-h-44 space-y-1.5 overflow-auto">
++          <ul className="max-h-44 divide-y divide-line overflow-auto">
+             {brief.memory.map((item) => (
+-              <li key={`${item.id}@r${item.revision}`} className="rounded-md border border-line bg-elev px-2.5 py-1.5 text-[11.5px]">
++              <li key={`${item.id}@r${item.revision}`} className="py-1.5 text-[11.5px]">
+                 <div className="flex items-center gap-1.5 text-[10.5px] text-subtle">
+-                  <span className="rounded-full border border-ok/30 bg-ok/10 px-1.5 py-0 font-medium tabular-nums text-ok">r{item.revision}</span>
++                  <span className="rounded bg-ok/12 px-1.5 py-0 font-medium tabular-nums text-ok">r{item.revision}</span>
+                   <span className="truncate font-mono" title={item.id}>{item.id}</span>
+                 </div>
+                 <p className="selectable mt-1 whitespace-pre-wrap break-words text-fg">{item.content}</p>
+@@ -169,20 +169,20 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </div>
+ 
+       {/* 5. Workspace & observation evidence */}
+-      <div className="space-y-1.5 rounded-lg border border-line bg-bg p-3">
++      <div className="space-y-1.5 py-3">
+         <div className="flex items-center justify-between gap-2">
+           <span className="text-[11.5px] font-medium text-fg">{tz('工作区与观测证据', 'Workspace & Observation Evidence')}</span>
+-          <span className="rounded-full border border-line bg-inset px-2 py-0 text-[10.5px] tabular-nums text-muted">
++          <span className="text-[10.5px] tabular-nums text-subtle">
+             {brief.observations.length} {tz('条观测', 'observations')}
+           </span>
+         </div>
+         {brief.observations.length === 0 ? (
+           <p className="text-[11.5px] text-subtle">{tz('未记录工作区观测条目。', 'No workspace observations recorded.')}</p>
+         ) : (
+-          <ul className="max-h-44 divide-y divide-line overflow-auto rounded-md border border-line bg-elev">
++          <ul className="max-h-44 divide-y divide-line overflow-auto">
+             {brief.observations.map((obs, idx) => (
+-              <li key={`${obs.eventId ?? 'none'}-${obs.path ?? 'unknown'}-${idx}`} className="flex flex-wrap items-center gap-2 px-2.5 py-1.5 text-[11.5px]">
+-                <span className={cn('rounded-full border px-2 py-0 text-[10.5px] font-medium', observationBadgeClass(obs.classification))}>
++              <li key={`${obs.eventId ?? 'none'}-${obs.path ?? 'unknown'}-${idx}`} className="flex flex-wrap items-center gap-2 py-1.5 text-[11.5px]">
++                <span className={cn('rounded-md px-1.5 py-0.5 text-[10.5px] font-medium', observationBadgeClass(obs.classification))}>
+                   {observationLabel(obs.classification, tz)}
+                 </span>
+                 <span className="selectable min-w-0 flex-1 truncate font-mono text-fg" title={obs.path ?? undefined}>
+@@ -200,7 +200,7 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </div>
+ 
+       {/* 6. Known limitations */}
+-      <div className="space-y-1.5 rounded-lg border border-warn/30 bg-warn/6 p-3">
++      <div className="space-y-1.5 py-3">
+         <div className="text-[11.5px] font-medium text-fg">{tz('已知限制与核对提示', 'Known Limitations & Notices')}</div>
+         {brief.limitations.length === 0 ? (
+           <p className="text-[11.5px] text-subtle">{tz('未返回额外限制说明。', 'No additional limitations reported.')}</p>
+@@ -214,11 +214,11 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
+       </div>
+ 
+       {/* 7. Advanced raw JSON evidence */}
+-      <details>
++      <details className="pt-2.5">
+         <summary className="cursor-pointer select-none text-[11px] text-subtle hover:text-fg">
+           {tz('查看原始交接 JSON（高级证据）', 'View raw handoff JSON (advanced evidence)')}
+         </summary>
+-        <pre className="selectable mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-md border border-line bg-bg p-2 font-mono text-[11px] text-fg">
++        <pre className="selectable mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-inset/80 p-2 font-mono text-[11px] text-fg">
+           {JSON.stringify(brief, null, 2)}
+         </pre>
+       </details>
+@@ -277,7 +277,7 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
+   }
+   const sourceLabel = formatRuntimeName(runtimeId)
+   return (
+-    <section className="space-y-2.5 rounded-xl border border-line bg-elev p-3.5" aria-label={tz('跨 Runtime 交接', 'Cross-Runtime Handoff')}>
++    <section className="space-y-2.5 py-4" aria-label={tz('跨 Runtime 交接', 'Cross-Runtime Handoff')}>
+       <button
+         type="button"
+         aria-expanded={expanded}
+@@ -288,14 +288,14 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
+       >
+         {expanded ? <ChevronDown size={14} className="shrink-0 text-muted" /> : <ChevronRight size={14} className="shrink-0 text-muted" />}
+         <span className="text-[12.5px] font-medium text-fg">{tz('跨 Runtime 交接', 'Cross-Runtime Handoff')}</span>
+-        <span className="ml-auto rounded-full border border-warn/30 bg-warn/10 px-2 py-0 text-[10.5px] text-warn">
++        <span className="ml-auto text-[11px] text-warn">
+           {t('Independent approval required', '目标方案需独立审批')}
+         </span>
+       </button>
+ 
+       {expanded && (
+         <div className="space-y-3 pt-1">
+-          <div className="flex items-start gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 py-2 text-[11.5px] leading-relaxed text-fg">
++          <div className="flex items-start gap-2 rounded-r-lg border-l-2 border-warn bg-warn/8 px-3 py-2 text-[11.5px] leading-relaxed text-fg">
+             <ShieldAlert size={14} className="mt-0.5 shrink-0 text-warn" />
+             <span>
+               <strong>{tz('独立审批契约：', 'Independent approval contract: ')}</strong>
+@@ -375,17 +375,17 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
+           </div>
+ 
+           {brief && (
+-            <div className="space-y-3 rounded-lg border border-accent/35 bg-active p-3">
+-              <div className="flex flex-wrap items-center justify-between gap-2">
+-                <strong className="text-[12px] text-fg">
++            <div className="space-y-3 rounded-xl border border-line-strong bg-elev/70 p-3.5">
++              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
++                <strong className="text-[12.5px] text-fg">
+                   {tz('Handoff Preview · 交接预览', 'Handoff Preview')}
+                 </strong>
+-                <span className="rounded-full border border-warn/35 bg-elev px-2 py-0 text-[10.5px] font-medium text-warn">
++                <span className="rounded-md bg-warn/12 px-2 py-0.5 text-[10.5px] font-medium text-warn">
+                   {tz('目标会话需独立审批', 'Target session requires independent approval')}
+                 </span>
+               </div>
+               <HandoffBriefPreview brief={brief.brief} />
+-              <div className="flex items-center justify-end gap-2 pt-1">
++              <div className="flex items-center justify-end gap-2 border-t border-line pt-2.5">
+                 <Button size="sm" variant="ghost" disabled={busy} onClick={clear}>{tz('取消', 'Cancel')}</Button>
+                 <Button size="sm" variant="primary" disabled={busy} onClick={() => void confirm()}>{tz('确认交接', 'Confirm handoff')}</Button>
+               </div>
+diff --git a/src/renderer/src/components/execution/RuntimeStatusPanel.tsx b/src/renderer/src/components/execution/RuntimeStatusPanel.tsx
+index 6214770..da8ddfb 100644
+--- a/src/renderer/src/components/execution/RuntimeStatusPanel.tsx
++++ b/src/renderer/src/components/execution/RuntimeStatusPanel.tsx
+@@ -35,17 +35,19 @@ export function RuntimeStatusStrip({ runtimes }: { runtimes: readonly RuntimeSta
+   const t = useT()
+   if (runtimes.length === 0) return null
+   return (
+-    <div className="flex flex-wrap items-center gap-2 text-[11.5px]" aria-label={t('Runtime status summary', 'Runtime 状态摘要')}>
++    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]" aria-label={t('Runtime status summary', 'Runtime 状态摘要')}>
+       {runtimes.map((runtime, index) => (
+-        <span
+-          key={`${runtime.runtimeId}-${runtime.status}-${index}`}
+-          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-elev px-2 py-0.5 text-fg"
+-          title={runtime.policySummary}
+-        >
+-          <span className={cn('h-1.5 w-1.5 rounded-full', toneDotClass(runtime.statusTone))} />
+-          <span className="font-medium">{runtime.displayName}</span>
+-          <span className={toneTextClass(runtime.statusTone)}>{t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}</span>
+-          {runtime.isFixture && <span className="text-subtle">(fixture)</span>}
++        <span key={`${runtime.runtimeId}-${runtime.status}-${index}`} className="inline-flex items-center gap-2.5">
++          {index > 0 && <span className="text-subtle/50" aria-hidden="true">·</span>}
++          <span
++            className="inline-flex items-center gap-1.5 text-muted"
++            title={runtime.policySummary}
++          >
++            <span className={cn('h-1.5 w-1.5 rounded-full', toneDotClass(runtime.statusTone))} />
++            <span className="font-medium text-fg/85">{runtime.displayName}</span>
++            <span className={toneTextClass(runtime.statusTone)}>{t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}</span>
++            {runtime.isFixture && <span className="text-subtle">(fixture)</span>}
++          </span>
+         </span>
+       ))}
+     </div>
+@@ -153,16 +155,16 @@ export function RuntimeStatusPanel({
+                   <div className="text-[11.5px] font-medium text-subtle">
+                     {t('Capability Snapshot Routes', '能力快照路由')}
+                   </div>
+-                  <div className="grid gap-2 @lg:grid-cols-2">
++                  <div className="divide-y divide-line rounded-lg border border-line bg-bg/60">
+                     {runtime.capabilityGroups.map((group) => (
+-                      <div key={group.key} className="rounded-lg border border-line bg-bg p-2.5">
++                      <div key={group.key} className="px-3 py-2.5">
+                         <div className="text-[11.5px] font-medium text-fg">{group.label}</div>
+                         <div className="mt-1.5 space-y-1.5">
+                           {group.routes.map((route) => (
+                             <div key={route.route} className="text-[11.5px]">
+                               <div className="flex flex-wrap items-center gap-1.5">
+                                 <span className="font-mono text-fg">{route.route}</span>
+-                                <span className="rounded border border-line bg-hover px-1 py-0.5 text-[10px] text-muted">
++                                <span className="rounded bg-hover px-1.5 py-0.5 text-[10px] text-muted">
+                                   {route.classification}
+                                 </span>
+                                 <span className="text-[10.5px] text-subtle">
+diff --git a/src/renderer/src/components/execution/ScopeVerificationPanel.tsx b/src/renderer/src/components/execution/ScopeVerificationPanel.tsx
+index f9f2a0c..8a8d311 100644
+--- a/src/renderer/src/components/execution/ScopeVerificationPanel.tsx
++++ b/src/renderer/src/components/execution/ScopeVerificationPanel.tsx
+@@ -15,10 +15,10 @@ function scopeLabel(cls: ScopeClass, tz: (zh: string, en: string) => string): st
+ 
+ function badgeClass(cls: ScopeClass): string {
+   switch (cls) {
+-    case 'expected': return 'border-ok/30 bg-ok/10 text-ok'
+-    case 'unexpected': return 'border-warn/30 bg-warn/10 text-warn'
+-    case 'uncertain': return 'border-line-strong bg-inset text-muted'
+-    default: return 'border-line bg-bg text-subtle'
++    case 'expected': return 'bg-ok/12 text-ok'
++    case 'unexpected': return 'bg-warn/12 text-warn'
++    case 'uncertain': return 'bg-hover text-muted'
++    default: return 'bg-inset text-subtle'
+   }
+ }
+ 
+@@ -48,26 +48,28 @@ export function ScopeVerificationPanel({ chatId, taskId }: { chatId: string; tas
+     unchanged: data?.rows.filter((r) => r.classification === 'unchanged').length ?? 0
+   }
+   return (
+-    <section className="space-y-2.5 rounded-xl border border-line bg-elev p-3.5" aria-label={tz('范围核对', 'Scope verification')}>
++    <section className="space-y-2.5 py-4" aria-label={tz('范围核对', 'Scope verification')}>
+       <div className="flex flex-wrap items-center gap-2">
+-        <strong className="text-[12.5px] font-medium text-fg">{t('Scope verification', '范围核对')}</strong>
+-        <span className="rounded-full border border-line bg-inset px-2 py-0 text-[10.5px] text-muted">
+-          {t('Post-hoc read-only · not preventive', '事后只读核对 · 非事前写入拦截')}
+-        </span>
++        <div className="min-w-0">
++          <strong className="text-[12.5px] font-medium text-fg">{t('Scope verification', '范围核对')}</strong>
++          <div className="text-[11px] text-subtle">
++            {t('Post-hoc read-only · not preventive', '事后只读核对 · 非事前写入拦截')}
++          </div>
++        </div>
+         <button
+           type="button"
+-          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md border border-line bg-bg px-2 py-0.5 text-[11.5px] text-muted hover:bg-hover hover:text-fg"
++          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11.5px] text-muted hover:bg-hover hover:text-fg"
+           onClick={() => setRefresh((n) => n + 1)}
+         >
+           <RotateCw size={11} />
+           {t('Refresh', '刷新')}
+         </button>
+       </div>
+-      {error && <p role="alert" className="rounded-md border border-danger/30 bg-danger/10 p-2 text-[12px] text-danger">{error}</p>}
++      {error && <p role="alert" className="rounded-md bg-danger/10 p-2 text-[12px] text-danger">{error}</p>}
+       {!data && !error && <p className="text-[12px] text-subtle">{tz('正在读取证据…', 'Reading evidence…')}</p>}
+       {data && (
+         <>
+-          <div className="flex flex-wrap items-center gap-1.5">
++          <div className="flex flex-wrap items-center gap-1">
+             {(['all', 'expected', 'unexpected', 'uncertain', 'unchanged'] as const).map((key) => (
+               <button
+                 key={key}
+@@ -75,21 +77,21 @@ export function ScopeVerificationPanel({ chatId, taskId }: { chatId: string; tas
+                 aria-pressed={filter === key}
+                 onClick={() => setFilter(key)}
+                 className={cn(
+-                  'cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] tabular-nums transition-colors',
++                  'cursor-pointer rounded-md px-2 py-0.5 text-[11.5px] tabular-nums transition-colors',
+                   filter === key
+-                    ? 'border-accent/45 bg-active font-medium text-accent'
+-                    : 'border-line bg-bg text-muted hover:bg-hover hover:text-fg'
++                    ? 'bg-active font-medium text-accent'
++                    : 'text-muted hover:bg-hover hover:text-fg'
+                 )}
+               >
+                 {key === 'all' ? tz('全部', 'All') : scopeLabel(key, tz)} ({counts[key]})
+               </button>
+             ))}
+           </div>
+-          <div className="divide-y divide-line rounded-lg border border-line bg-bg">
++          <div className="divide-y divide-line border-t border-b border-line">
+             {data.rows.filter((row) => filter === 'all' || row.classification === filter).map((row, index) => (
+-              <div key={row.path ?? index} className="space-y-1 px-3 py-2 text-[12px]">
++              <div key={row.path ?? index} className="space-y-1 py-2.5 text-[12px]">
+                 <div className="flex flex-wrap items-center gap-2">
+-                  <span className={cn('rounded-full border px-2 py-0 text-[10.5px] font-medium', badgeClass(row.classification))}>
++                  <span className={cn('rounded-md px-1.5 py-0.5 text-[10.5px] font-medium', badgeClass(row.classification))}>
+                     {scopeLabel(row.classification, tz)}
+                   </span>
+                   <span className="min-w-0 flex-1 truncate font-mono text-fg" title={row.path ?? undefined}>
+diff --git a/src/renderer/src/components/execution/TaskDetail.tsx b/src/renderer/src/components/execution/TaskDetail.tsx
+index 9229df5..29a0f4f 100644
+--- a/src/renderer/src/components/execution/TaskDetail.tsx
++++ b/src/renderer/src/components/execution/TaskDetail.tsx
+@@ -23,7 +23,7 @@ import type {
+ } from '../../execution/viewModels'
+ import { useT } from '../../lib/i18n'
+ import { cn } from '../../lib/utils'
+-import { Button, CopyButton, IconButton, Segmented, Spinner } from '../ui'
++import { Button, CopyButton, IconButton, Spinner } from '../ui'
+ import { ExecutionTimeline } from './ExecutionTimeline'
+ import type { TaskEstimate, TaskEvidenceProjection } from '@shared/executionExperience'
+ import { ProgressPanel } from './ProgressPanel'
+@@ -117,7 +117,7 @@ export function TaskDetail({
+ 
+   return (
+     <div className="flex h-full min-h-0 flex-col bg-bg">
+-      <div className="shrink-0 space-y-2.5 border-b border-line p-3.5">
++      <div className="shrink-0 space-y-2 border-b border-line px-4 pt-3">
+         <div className="flex items-start gap-2">
+           {onBack && (
+             <IconButton label="Back to task list" size="sm" onClick={onBack} className="mt-0.5 @2xl:hidden">
+@@ -126,12 +126,12 @@ export function TaskDetail({
+           )}
+           <div className="min-w-0 flex-1">
+             <div className="flex flex-wrap items-center gap-2">
+-              <h2 className="truncate text-[13.5px] font-semibold text-fg">{task.title}</h2>
+-              <span className={cn('rounded border px-1.5 py-0.5 text-[11px] font-medium', toneBadgeClass(task.statusTone))}>
++              <h2 className="truncate text-[14px] font-semibold tracking-[-0.01em] text-fg">{task.title}</h2>
++              <span className={cn('rounded-md border px-2 py-0.5 text-[11px] font-medium', toneBadgeClass(task.statusTone))}>
+                 {t(task.statusLabel, taskStatusLabelZh(task.status, task.statusLabel))}
+               </span>
+               {task.isFixture && (
+-                <span className="rounded border border-line bg-hover px-1.5 py-0.5 text-[10.5px] text-subtle">
++                <span className="rounded-md bg-hover px-1.5 py-0.5 text-[10.5px] text-subtle">
+                   Fixture
+                 </span>
+               )}
+@@ -214,21 +214,35 @@ export function TaskDetail({
+           </div>
+         )}
+ 
+-        <Segmented<TaskDetailTab>
+-          size="sm"
+-          value={detailTab}
+-          onChange={onDetailTabChange}
+-          options={[
++        <div className="flex items-center gap-5 pt-0.5" role="tablist" aria-label={t('Task detail sections', '任务详情视图')}>
++          {([
+             { value: 'overview', label: t('Overview', '概览') },
+             { value: 'execution', label: t('Execution', '时间线') },
+             { value: 'changes', label: `${t('Changes', '变更与核对')} (${changes.observedChanges.length})` }
+-          ]}
+-        />
++          ] as { value: TaskDetailTab; label: string }[]).map((tab) => {
++            const active = detailTab === tab.value
++            return (
++              <button
++                key={tab.value}
++                type="button"
++                role="tab"
++                aria-selected={active}
++                onClick={() => onDetailTabChange(tab.value)}
++                className={cn(
++                  'cursor-pointer border-b-2 pb-2 text-[12.5px] transition-colors',
++                  active ? 'border-accent font-medium text-accent' : 'border-transparent text-muted hover:text-fg'
++                )}
++              >
++                {tab.label}
++              </button>
++            )
++          })}
++        </div>
+       </div>
+ 
+-      <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
++      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+         {detailTab === 'overview' && (
+-          <div className="space-y-3">
++          <div className="divide-y divide-line">
+             {task.failureReason && (
+               <div
+                 className={cn(
+@@ -258,41 +272,41 @@ export function TaskDetail({
+             {recoveryPanel}
+             <ProgressPanel progress={progress} estimate={estimate?.taskId === task.taskId && estimate.generation === task.executionGeneration ? estimate : null} fixture={isFixture} />
+             {!isFixture && (
+-              <section className="rounded-xl border border-line bg-elev p-3.5" aria-label={t('Approval and capability evidence', '批准与能力证据')}>
++              <section className="py-4" aria-label={t('Approval and capability evidence', '批准与能力证据')}>
+                 <div className="flex items-center justify-between gap-2">
+                   <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg">
+-                    <ShieldCheck size={14} className="shrink-0 text-accent" />
++                    <ShieldCheck size={14} className="shrink-0 text-muted" />
+                     <span>{t('Approval & Capability Evidence', '批准与能力证据')}</span>
+                   </div>
+                   {projection && projection.taskId === task.taskId && projection.generation === task.executionGeneration && (
+-                    <span className="rounded-full border border-line bg-inset px-2 py-0 text-[11px] text-muted">
++                    <span className="rounded-md bg-hover px-2 py-0.5 text-[11px] text-muted">
+                       {projection.approval.admission}
+                     </span>
+                   )}
+                 </div>
+                 {projection && projection.taskId === task.taskId && projection.generation === task.executionGeneration ? (
+                   <dl className="mt-2.5 grid grid-cols-1 gap-x-4 gap-y-2 text-[11.5px] @md:grid-cols-2">
+-                    <div>
++                    <div className="min-w-0">
+                       <dt className="text-subtle">{t('Bound approval', '历史批准记录')}</dt>
+-                      <dd className="text-fg">
++                      <dd className="truncate text-fg">
+                         v{projection.approval.version} · {projection.approval.historical}
+                       </dd>
+                     </div>
+-                    <div>
++                    <div className="min-w-0">
+                       <dt className="text-subtle">{t('Approval ID', '批准 ID')}</dt>
+                       <dd className="selectable truncate font-mono text-muted" title={projection.approval.id}>
+                         {projection.approval.id}
+                       </dd>
+                     </div>
+-                    <div>
++                    <div className="min-w-0">
+                       <dt className="text-subtle">{t('Task-bound snapshot', '任务绑定快照')}</dt>
+-                      <dd className="selectable font-mono text-muted">
++                      <dd className="selectable truncate font-mono text-muted">
+                         {projection.capability.bound ? `${projection.capability.bound.policyVersion}` : t('Unknown', '未知')}
+                       </dd>
+                     </div>
+-                    <div>
++                    <div className="min-w-0">
+                       <dt className="text-subtle">{t('Latest observed policy', '最近观察策略')}</dt>
+-                      <dd className="selectable font-mono text-muted">
++                      <dd className="selectable truncate font-mono text-muted">
+                         {projection.capability.latestObserved ? `${projection.capability.latestObserved.policyVersion}` : t('Unknown', '未知')}
+                       </dd>
+                     </div>
+@@ -309,7 +323,7 @@ export function TaskDetail({
+               />
+             )}
+ 
+-            <section className="rounded-xl border border-line bg-elev p-3.5" aria-label={t('Workspace and runtime binding', '工作区与 Runtime 绑定')}>
++            <section className="py-4" aria-label={t('Workspace and runtime binding', '工作区与 Runtime 绑定')}>
+               <div className="flex items-center gap-2 text-[12.5px] font-medium text-fg">
+                 <GitBranch size={14} className="shrink-0 text-muted" />
+                 <span>{t('Runtime & Workspace Binding', 'Runtime 与工作区绑定')}</span>
+@@ -422,12 +436,12 @@ export function TaskDetail({
+         )}
+ 
+         {detailTab === 'changes' && (
+-          <div className="space-y-3">
+-            <section className="rounded-xl border border-line bg-elev p-3.5" aria-label={t('Workspace-observed file changes', '工作区观测到的文件变化')}>
++          <div className="divide-y divide-line">
++            <section className="pb-4" aria-label={t('Workspace-observed file changes', '工作区观测到的文件变化')}>
+               <div className="flex flex-wrap items-center gap-2">
+                 <FileDiff size={14} className="shrink-0 text-link" />
+                 <span className="text-[12.5px] font-medium text-fg">{t('Workspace-Observed Changes', '工作区观测变化')}</span>
+-                <span className="rounded border border-link/30 bg-link/8 px-1.5 py-0.5 text-[10.5px] text-link">
++                <span className="rounded-md bg-link/12 px-2 py-0.5 text-[10.5px] font-medium text-link">
+                   {t('Checkpoint observed', '检查点观测')}
+                 </span>
+                 {onOpenDiff && (
+@@ -451,23 +465,23 @@ export function TaskDetail({
+               </p>
+ 
+               {changes.observedChanges.length === 0 ? (
+-                <div className="mt-3 rounded-lg border border-dashed border-line px-3 py-5 text-center text-[12px] text-muted">
++                <div className="mt-3 rounded-lg bg-inset/60 px-3 py-5 text-center text-[12px] text-muted">
+                   {t('No workspace checkpoint changes recorded for this task.', '此任务尚未记录工作区检查点变化。')}
+                 </div>
+               ) : (
+-                <div className="mt-3 space-y-1.5">
++                <div className="mt-3 divide-y divide-line border-t border-b border-line">
+                   {changes.observedChanges.map((change) => (
+                     <div
+                       key={change.eventId}
+-                      className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg px-3 py-2 text-[12px]"
++                      className="flex flex-wrap items-center gap-2.5 py-2 text-[12px]"
+                     >
+-                      <span className="rounded border border-link/30 bg-link/8 px-1.5 py-0.5 text-[10.5px] text-link">
++                      <span className="rounded-md bg-link/12 px-1.5 py-0.5 text-[10.5px] font-medium text-link">
+                         {change.changeStatus}
+                       </span>
+                       <span className="selectable min-w-0 flex-1 truncate font-mono text-fg" title={change.filePath}>
+                         {change.filePath}
+                       </span>
+-                      <span className="font-mono text-[10.5px] text-subtle">{formatUtcShort(change.timestamp)}</span>
++                      <span className="font-mono text-[10.5px] tabular-nums text-subtle">{formatUtcShort(change.timestamp)}</span>
+                       {onOpenDiff && !isFixture && (
+                         <Button size="sm" variant="ghost" onClick={() => onOpenDiff(change.filePath)}>
+                           {t('View', '查看')}
+@@ -481,7 +495,7 @@ export function TaskDetail({
+ 
+             {workspaceReview}
+ 
+-            <section className="rounded-xl border border-dashed border-line-strong bg-bg p-3.5" aria-label={t('Agent-reported file paths', 'Agent 自报文件路径')}>
++            <section className="py-4" aria-label={t('Agent-reported file paths', 'Agent 自报文件路径')}>
+               <div className="flex items-center gap-2">
+                 <Bot size={14} className="shrink-0 text-subtle" />
+                 <span className="text-[12.5px] font-medium text-muted">{t('Agent-Reported Paths (Not Workspace-Verified)', 'Agent 自报路径（未经工作区核验）')}</span>
+@@ -489,7 +503,7 @@ export function TaskDetail({
+               {changes.agentReportedPaths.length === 0 ? (
+                 <p className="mt-2 text-[11.5px] text-subtle">{t('No paths reported by agent activity events.', 'Agent 活动事件未上报文件路径。')}</p>
+               ) : (
+-                <div className="mt-2 space-y-1">
++                <div className="mt-2 space-y-1 border-l-2 border-dashed border-line-strong pl-3">
+                   {changes.agentReportedPaths.map((entry) => (
+                     <div key={entry.eventId} className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
+                       <span className="font-mono text-fg">{entry.filePath}</span>
+diff --git a/src/renderer/src/components/execution/TaskList.tsx b/src/renderer/src/components/execution/TaskList.tsx
+index 701ce24..17f0145 100644
+--- a/src/renderer/src/components/execution/TaskList.tsx
++++ b/src/renderer/src/components/execution/TaskList.tsx
+@@ -130,8 +130,8 @@ export function TaskList({
+             type="button"
+             onClick={() => onToggleTaskIds(!showTaskIds)}
+             className={cn(
+-              'ml-auto cursor-pointer rounded-md border px-1.5 py-0.5 text-[11px] transition-colors',
+-              showTaskIds ? 'border-accent/40 bg-active text-accent' : 'border-line text-subtle hover:bg-hover hover:text-fg'
++              'ml-auto cursor-pointer rounded-md px-2 py-0.5 text-[11px] transition-colors',
++              showTaskIds ? 'bg-active font-medium text-fg' : 'text-subtle hover:bg-hover hover:text-fg'
+             )}
+           >
+             IDs
+diff --git a/src/renderer/src/components/execution/statusStyles.ts b/src/renderer/src/components/execution/statusStyles.ts
+index a5e7d64..c75e3e0 100644
+--- a/src/renderer/src/components/execution/statusStyles.ts
++++ b/src/renderer/src/components/execution/statusStyles.ts
+@@ -33,15 +33,15 @@ export function toneDotClass(tone: StatusTone): string {
+ export function toneBadgeClass(tone: StatusTone): string {
+   switch (tone) {
+     case 'ok':
+-      return 'border-ok/30 bg-ok/8 text-ok'
++      return 'border-transparent bg-ok/12 text-ok'
+     case 'warn':
+-      return 'border-warn/30 bg-warn/8 text-warn'
++      return 'border-transparent bg-warn/12 text-warn'
+     case 'danger':
+-      return 'border-danger/30 bg-danger/8 text-danger'
++      return 'border-transparent bg-danger/12 text-danger'
+     case 'active':
+-      return 'border-link/30 bg-link/8 text-link'
++      return 'border-transparent bg-link/12 text-link'
+     case 'neutral':
+-      return 'border-line bg-hover text-muted'
++      return 'border-transparent bg-hover text-muted'
+   }
+ }
+ 
+diff --git a/src/renderer/src/components/timeline/Timeline.tsx b/src/renderer/src/components/timeline/Timeline.tsx
+index 854a33c..c5c0821 100644
+--- a/src/renderer/src/components/timeline/Timeline.tsx
++++ b/src/renderer/src/components/timeline/Timeline.tsx
+@@ -126,11 +126,11 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
+       )}
+       {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? t('Plan mode', 'Plan 模式') : item.mode === 'multitask' ? t('Multitask mode', 'Multitask 模式') : t('Ask mode', 'Ask 模式')}</div>}
+       {item.plan ? (
+-        <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl bg-elev py-2 pl-2.5 pr-1.5 text-left bubble-ring">
++        <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl border border-line bg-elev px-3 py-2.5 text-left transition-colors hover:border-line-strong">
+           <div className="flex items-center gap-2">
+-            <FileText size={14} className="shrink-0" style={{ color: 'var(--orange)' }} />
+-            <span className="shrink-0 text-[13.5px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : t('Build plan', '执行方案')}</span>
+-            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
++            <FileText size={14} className="shrink-0 text-muted" />
++            <span className="shrink-0 text-[13px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : t('Build plan', '执行方案')}</span>
++            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
+             {item.revertible && idle && (
+               <IconButton label={t('Revert to before this message', '回退到此消息之前')} size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">
+                 <Undo2 size={14} />
+@@ -143,15 +143,18 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
+           </div>
+         </div>
+       ) : parsedCorrection ? (
+-        <div className="max-w-[85%] rounded-xl border border-accent/30 bg-active px-3.5 py-2.5 text-left">
+-          <div className="mb-1 flex flex-wrap items-center gap-2">
+-            <span className="rounded-full border border-accent/35 bg-elev px-2 py-0 text-[11px] font-medium text-accent">
++        <div className="max-w-[85%] rounded-xl border border-line bg-inset/80 px-3.5 py-2.5 text-left">
++          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">
++            <span className="font-medium text-fg">
+               {t('Correction submitted', '已提交纠错')}
+             </span>
+             {correctionCatLabel && (
+-              <span className="rounded-full border border-line bg-elev px-2 py-0 text-[11px] text-muted">
+-                {correctionCatLabel}
+-              </span>
++              <>
++                <span className="text-subtle">·</span>
++                <span className="text-muted">
++                  {correctionCatLabel}
++                </span>
++              </>
+             )}
+           </div>
+           <div className="selectable whitespace-pre-wrap break-words text-[13px] leading-[1.55] text-fg">
+@@ -285,6 +288,7 @@ function mergeDiffs(items: ToolItem[]): FileDiff[] {
+ const CHANGES_SHOWN = 5
+ 
+ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; folded: boolean; changes: FileDiff[]; answer: string; root: string | null }): ReactNode {
++  const t = useT()
+   const openFile = useStore((s) => s.openFile)
+   const [showAll, setShowAll] = useState(false)
+   return (
+@@ -313,10 +317,10 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
+         </div>
+       )}
+       {(answer || !folded) && (
+-        <div className="flex h-7 items-center gap-2 text-[14px] text-subtle">
+-          {!folded && <span>{item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`}</span>}
+-          {answer && <CopyButton text={answer} label="Copy response" size={14} className="-ml-1" />}
+-          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? 'just now' : `${ago} ago` })()}</span>}
++        <div className="flex h-7 items-center gap-2 text-[12.5px] text-subtle">
++          {!folded && <span>{item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)}</span>}
++          {answer && <CopyButton text={answer} label={t('Copy response', '复制回复')} size={13} className="-ml-1" />}
++          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? t('just now', '刚刚') : t(`${ago} ago`, `${ago} 前`) })()}</span>}
+         </div>
+       )}
+     </div>
+@@ -325,6 +329,7 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
+ 
+ /** A finished turn's work, folded above its final response. */
+ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx: TimelineContext }): ReactNode {
++  const t = useT()
+   // A turn that just ended starts open so its work visibly folds away.
+   const [open, setOpen] = useState(() => !!blocks.length && Date.now() - item.ts < 3000)
+   useEffect(() => {
+@@ -332,7 +337,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
+     const frame = requestAnimationFrame(() => requestAnimationFrame(() => setOpen(false)))
+     return () => cancelAnimationFrame(frame)
+   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+-  const label = item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`
++  const label = item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)
+   return (
+     <div className="py-1">
+       <button
+@@ -340,7 +345,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
+         onClick={blocks.length ? () => setOpen(!open) : undefined}
+         disabled={!blocks.length}
+         aria-expanded={blocks.length ? open : undefined}
+-        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[15px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
++        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[13px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
+       >
+         <span>{label}</span>
+         {blocks.length > 0 && <ChevronRight size={14} className={cn('shrink-0 text-subtle opacity-0 transition-all group-hover/work:opacity-100', open && 'rotate-90 opacity-100')} />}
+diff --git a/src/renderer/src/components/timeline/Tools.tsx b/src/renderer/src/components/timeline/Tools.tsx
+index e5a384e..c4c3095 100644
+--- a/src/renderer/src/components/timeline/Tools.tsx
++++ b/src/renderer/src/components/timeline/Tools.tsx
+@@ -1,4 +1,5 @@
+ import { PLAN_ARTIFACT, artifactName, artifactTitle, isScreenshotArtifact } from '@shared/artifacts'
++import { useT } from '../../lib/i18n'
+ import {
+   FileOutput,
+   Layers,
+@@ -842,12 +843,12 @@ const isPlanPath = (path: string): boolean => artifactName(path)?.toLowerCase()
+ function PlanCard({ path, name, label }: { path: string; name: string; label: string }): ReactNode {
+   const openFile = useStore((s) => s.openFile)
+   return (
+-    <button type="button" onClick={() => openFile(path)} className="plan-card group/plan my-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-elev px-5 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--bg-hover)_50%,white)]">
++    <button type="button" onClick={() => openFile(path)} className="plan-card group/plan my-2 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-line bg-elev px-4 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-hover/60">
+       <span className="min-w-0 flex-1">
+-        <span className="block text-[12.5px] text-muted">{label}</span>
+-        <span className="mt-0.5 block truncate text-[15px] text-fg">{name}</span>
++        <span className="block text-[11.5px] font-medium text-muted">{label}</span>
++        <span className="mt-0.5 block truncate text-[14px] font-medium text-fg">{name}</span>
+       </span>
+-      <ChevronRight size={16} className="shrink-0 text-subtle transition-transform group-hover/plan:translate-x-0.5" />
++      <ChevronRight size={15} className="shrink-0 text-subtle transition-transform group-hover/plan:translate-x-0.5" />
+     </button>
+   )
+ }
+@@ -1289,9 +1290,15 @@ function AskTool({ item, ctx }: { item: ToolItem; ctx: TimelineContext }): React
+ // Present
+ 
+ export function PresentTool({ item }: { item: ToolItem }): ReactNode {
++  const t = useT()
+   const openFile = useStore((s) => s.openFile)
+   const files = item.meta?.files ?? []
+-  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name} label={item.title === 'Plan' ? 'Created Plan' : item.title} />
++  const planLabel = item.title === 'Plan' || item.title === 'Created Plan'
++    ? t('Created Plan', '已创建方案')
++    : item.title === 'Updated Plan'
++      ? t('Updated Plan', '已更新方案')
++      : item.title
++  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name} label={planLabel} />
+   if (item.status !== 'done' || files.length === 0) {
+     return <Row icon={item.title === 'Plan' ? <FileText size={13.5} className="text-subtle" /> : <FileIcon size={13.5} className="text-subtle" />} title={item.title} live={isLive(item)} trailing={<StatusMark item={item} />} />
+   }
+diff --git a/src/renderer/src/components/ui.tsx b/src/renderer/src/components/ui.tsx
+index cae5172..7a11a62 100644
+--- a/src/renderer/src/components/ui.tsx
++++ b/src/renderer/src/components/ui.tsx
+@@ -126,12 +126,12 @@ export function Button({ variant = 'secondary', size = 'md', className, children
+     <button
+       type="button"
+       className={cn(
+-        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45',
+-        size === 'sm' ? 'h-6.5 px-2 text-[12px]' : 'h-7.5 px-3 text-[12.5px]',
+-        variant === 'primary' && 'bg-accent text-on-accent hover:opacity-90',
++        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-35',
++        size === 'sm' ? 'h-6.5 px-2.5 text-[12px]' : 'h-7.5 px-3 text-[12.5px]',
++        variant === 'primary' && 'bg-accent text-on-accent hover:opacity-88',
+         variant === 'secondary' && 'border border-line-strong bg-elev text-fg hover:bg-hover',
+         variant === 'ghost' && 'text-muted hover:bg-hover hover:text-fg',
+-        variant === 'danger' && 'border border-danger/40 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_10%,var(--bg-elev))]',
++        variant === 'danger' && 'border border-danger/35 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_9%,var(--bg-elev))]',
+         className
+       )}
+       {...rest}
+@@ -282,7 +282,7 @@ export function Popover({ open, onClose, anchor, placement = 'bottom-start', off
+       data-state={open ? 'open' : 'closed'}
+       data-side={style?.origin.startsWith('bottom') ? 'top' : 'bottom'}
+       inert={!open}
+-      className={cn('popover-panel no-drag fixed z-[70] rounded-2xl border border-line bg-elev shadow-sm', !style && 'invisible', className)}
++      className={cn('popover-panel no-drag fixed z-[70] rounded-xl border border-line-strong/80 bg-elev shadow-pop', !style && 'invisible', className)}
+       style={{ left: style?.left ?? 0, top: style?.top ?? 0, transformOrigin: style?.origin }}
+     >
+       {children}
+@@ -406,7 +406,7 @@ export function Modal({ onClose, children, className, backdrop }: ModalProps): R
+         if (event.target === event.currentTarget) onClose()
+       }}
+     >
+-      <div className={cn('pop-in max-h-full overflow-hidden rounded-2xl bg-bg shadow-pop', className)}>{children}</div>
++      <div className={cn('pop-in max-h-full overflow-hidden rounded-2xl border border-line bg-bg shadow-pop', className)}>{children}</div>
+     </div>,
+     document.body
+   )
+@@ -458,7 +458,7 @@ export function Segmented<T extends string>({
+   size?: 'sm' | 'md'
+ }): ReactNode {
+   return (
+-    <div className={cn('inline-flex rounded-md bg-hover p-0.5', size === 'sm' ? 'text-[11.5px]' : 'text-[12px]')}>
++    <div className={cn('inline-flex rounded-lg bg-inset p-0.5', size === 'sm' ? 'text-[11.5px]' : 'text-[12px]')}>
+       {options.map((option) => (
+         <button
+           key={option.value}
+@@ -466,9 +466,9 @@ export function Segmented<T extends string>({
+           title={option.title}
+           onClick={() => onChange(option.value)}
+           className={cn(
+-            'inline-flex items-center gap-1 rounded-[5px] transition-colors',
+-            size === 'sm' ? 'h-5 px-1.5' : 'h-6 px-2.5',
+-            value === option.value ? 'bg-elev text-fg shadow-[0_0_0_1px_var(--border)]' : 'text-muted hover:text-fg'
++            'inline-flex cursor-pointer items-center gap-1 rounded-[6px] transition-colors',
++            size === 'sm' ? 'h-5.5 px-2' : 'h-6.5 px-2.5',
++            value === option.value ? 'bg-elev font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted hover:text-fg'
+           )}
+         >
+           {option.label}
+diff --git a/src/renderer/src/styles.css b/src/renderer/src/styles.css
+index 3bc6fa7..649b361 100644
+--- a/src/renderer/src/styles.css
++++ b/src/renderer/src/styles.css
+@@ -1,5 +1,4 @@
+-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Precision Studio Slate & Mineral Teal · states: 8 · contrast: pass · v2.0.0 */
+-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, flattened nested cards and removed decorative chrome so evidence rails and governance states lead */
++/* OmniHarness · Google Antigravity Chinese Desktop UI design system · v3.1 */
+ 
+ @import 'tailwindcss';
+ 
+@@ -31,94 +30,94 @@
+ :root,
+ :root[data-theme='dark'] {
+   color-scheme: dark;
+-  --bg: #171a1e;
+-  --bg-sidebar: #121417;
+-  --bg-elev: #1e2228;
+-  --bg-inset: #111316;
+-  --bg-hover: rgba(232, 236, 239, 0.055);
+-  --bg-active: rgba(75, 182, 202, 0.14);
+-  --border: rgba(232, 236, 239, 0.085);
+-  --border-strong: rgba(232, 236, 239, 0.16);
+-  --fg: #e8ecef;
+-  --fg-muted: #96a0ab;
+-  --fg-subtle: #6f7b88;
+-  --accent-default: #4bb6ca;
++  --bg: #161920;
++  --bg-sidebar: #111318;
++  --bg-elev: #1d212b;
++  --bg-inset: #12151c;
++  --bg-hover: rgba(232, 234, 237, 0.055);
++  --bg-active: rgba(138, 180, 248, 0.14);
++  --border: rgba(232, 234, 237, 0.085);
++  --border-strong: rgba(232, 234, 237, 0.16);
++  --fg: #e8eaed;
++  --fg-muted: #9aa0a6;
++  --fg-subtle: #6f7680;
++  --accent-default: #8ab4f8;
+   --accent: var(--accent-default);
+-  --accent-hover: #62c3d5;
+-  --accent-soft: rgba(75, 182, 202, 0.14);
+-  --accent-border: rgba(75, 182, 202, 0.36);
+-  --on-accent: #0e1418;
+-  --green: #3ecf8e;
+-  --red: #f06a64;
+-  --amber: #e5a93b;
+-  --orange: #e0924b;
+-  --blue: #63a4f4;
+-  --comment: #4bb6ca;
+-  --purple: #63a4f4;
+-  --slider: #4bb6ca;
+-  --diff-add: rgba(62, 207, 142, 0.15);
+-  --diff-add-gutter: rgba(62, 207, 142, 0.6);
+-  --diff-add-fg: #7ce3b4;
+-  --diff-del: rgba(240, 106, 100, 0.16);
+-  --diff-del-gutter: rgba(240, 106, 100, 0.65);
+-  --diff-del-fg: #f7a29e;
+-  --shadow-popover: 0 0 0 1px rgba(232, 236, 239, 0.10), 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+-  --shadow-input: 0 0 0 1px rgba(232, 236, 239, 0.11), 0 6px 20px rgba(0, 0, 0, 0.22);
+-  --input-ring: rgba(232, 236, 239, 0.11);
+-  --hl-keyword: #79b8ff;
+-  --hl-string: #7ce3b4;
+-  --hl-number: #e5a93b;
+-  --hl-comment: #6f7b88;
+-  --hl-function: #4bb6ca;
+-  --hl-type: #63a4f4;
+-  --hl-attr: #e2b86b;
+-  --hl-tag: #f06a64;
++  --accent-hover: #a8c7fa;
++  --accent-soft: rgba(138, 180, 248, 0.14);
++  --accent-border: rgba(138, 180, 248, 0.34);
++  --on-accent: #0b1220;
++  --green: #5bb974;
++  --red: #f28b82;
++  --amber: #fdd663;
++  --orange: #f5a65b;
++  --blue: #8ab4f8;
++  --comment: #8ab4f8;
++  --purple: #a8c7fa;
++  --slider: #8ab4f8;
++  --diff-add: rgba(91, 185, 116, 0.15);
++  --diff-add-gutter: rgba(91, 185, 116, 0.6);
++  --diff-add-fg: #81c995;
++  --diff-del: rgba(242, 139, 130, 0.15);
++  --diff-del-gutter: rgba(242, 139, 130, 0.65);
++  --diff-del-fg: #f6aea9;
++  --shadow-popover: 0 0 0 1px rgba(232, 234, 237, 0.10), 0 16px 36px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.28);
++  --shadow-input: 0 0 0 1px rgba(232, 234, 237, 0.10), 0 8px 24px rgba(0, 0, 0, 0.26);
++  --input-ring: rgba(232, 234, 237, 0.12);
++  --hl-keyword: #8ab4f8;
++  --hl-string: #81c995;
++  --hl-number: #fdd663;
++  --hl-comment: #6f7680;
++  --hl-function: #a8c7fa;
++  --hl-type: #78d9ec;
++  --hl-attr: #f5a65b;
++  --hl-tag: #f28b82;
+ }
+ 
+ :root[data-theme='light'] {
+   color-scheme: light;
+-  --bg: #f7f8fa;
+-  --bg-sidebar: #eceff2;
+-  --bg-elev: #fdfdfe;
+-  --bg-inset: #efeff3;
+-  --bg-hover: rgba(22, 27, 34, 0.048);
+-  --bg-active: rgba(14, 107, 126, 0.10);
+-  --border: rgba(22, 27, 34, 0.09);
+-  --border-strong: rgba(22, 27, 34, 0.17);
+-  --fg: #161b22;
+-  --fg-muted: #576270;
+-  --fg-subtle: #788492;
+-  --accent-default: #0e6b7e;
++  --bg: #f8fafc;
++  --bg-sidebar: #f1f4f9;
++  --bg-elev: #ffffff;
++  --bg-inset: #eef2f7;
++  --bg-hover: rgba(26, 35, 50, 0.048);
++  --bg-active: rgba(26, 115, 232, 0.10);
++  --border: rgba(26, 35, 50, 0.085);
++  --border-strong: rgba(26, 35, 50, 0.15);
++  --fg: #1f2329;
++  --fg-muted: #5f6368;
++  --fg-subtle: #80868b;
++  --accent-default: #1a73e8;
+   --accent: var(--accent-default);
+-  --accent-hover: #0a5868;
+-  --accent-soft: rgba(14, 107, 126, 0.10);
+-  --accent-border: rgba(14, 107, 126, 0.32);
+-  --on-accent: #f7fbfb;
+-  --green: #1b7f4b;
+-  --red: #b82d28;
+-  --amber: #9a5b07;
+-  --orange: #b85a17;
+-  --blue: #1862b5;
+-  --comment: #0e6b7e;
+-  --purple: #1862b5;
+-  --slider: #0e6b7e;
+-  --diff-add: rgba(27, 127, 75, 0.11);
+-  --diff-add-gutter: rgba(27, 127, 75, 0.58);
+-  --diff-add-fg: #145e37;
+-  --diff-del: rgba(196, 49, 43, 0.11);
+-  --diff-del-gutter: rgba(196, 49, 43, 0.62);
+-  --diff-del-fg: #97221d;
+-  --shadow-popover: 0 0 0 1px rgba(22, 27, 34, 0.09), 0 12px 32px rgba(22, 27, 34, 0.12), 0 2px 6px rgba(22, 27, 34, 0.05);
+-  --shadow-input: 0 0 0 1px rgba(22, 27, 34, 0.12), 0 6px 20px rgba(22, 27, 34, 0.06);
+-  --input-ring: rgba(22, 27, 34, 0.12);
+-  --hl-keyword: #1862b5;
+-  --hl-string: #1b7f4b;
+-  --hl-number: #9a5b07;
+-  --hl-comment: #788492;
+-  --hl-function: #0e6b7e;
+-  --hl-type: #0e6b7e;
+-  --hl-attr: #8a5600;
+-  --hl-tag: #b82d28;
++  --accent-hover: #1557b0;
++  --accent-soft: rgba(26, 115, 232, 0.10);
++  --accent-border: rgba(26, 115, 232, 0.32);
++  --on-accent: #ffffff;
++  --green: #188038;
++  --red: #d93025;
++  --amber: #b06000;
++  --orange: #d96b1f;
++  --blue: #1a73e8;
++  --comment: #1a73e8;
++  --purple: #7c4dff;
++  --slider: #1a73e8;
++  --diff-add: rgba(24, 128, 56, 0.10);
++  --diff-add-gutter: rgba(24, 128, 56, 0.55);
++  --diff-add-fg: #137333;
++  --diff-del: rgba(217, 48, 37, 0.10);
++  --diff-del-gutter: rgba(217, 48, 37, 0.6);
++  --diff-del-fg: #a50e0e;
++  --shadow-popover: 0 0 0 1px rgba(26, 35, 50, 0.08), 0 12px 32px rgba(26, 35, 50, 0.10), 0 2px 6px rgba(26, 35, 50, 0.04);
++  --shadow-input: 0 0 0 1px rgba(26, 35, 50, 0.09), 0 4px 16px rgba(26, 35, 50, 0.05);
++  --input-ring: rgba(26, 35, 50, 0.10);
++  --hl-keyword: #1967d2;
++  --hl-string: #188038;
++  --hl-number: #b06000;
++  --hl-comment: #80868b;
++  --hl-function: #1a73e8;
++  --hl-type: #0b8043;
++  --hl-attr: #c26401;
++  --hl-tag: #d93025;
+ }
+ 
+ .chat-surface,
+@@ -353,24 +352,35 @@
+ }
+ 
+ /* OmniHarness unified surface tokens & 3-tier evidence timeline rails */
+-:root { --tool-card: #1e2228; }
+-:root[data-theme='light'] { --tool-card: #fdfdfe; }
++:root { --tool-card: #1d212b; }
++:root[data-theme='light'] { --tool-card: #ffffff; }
+ 
+ .omni-tl-host {
+-  border-left: 3px solid var(--green);
++  border-left: 2px solid var(--green);
+ }
+ .omni-tl-host-error {
+-  border-left: 3px solid var(--red);
++  border-left: 2px solid var(--red);
+ }
+ .omni-tl-host-warn {
+-  border-left: 3px solid var(--amber);
++  border-left: 2px solid var(--amber);
+ }
+ .omni-tl-workspace {
+-  border-left: 3px solid var(--blue);
++  border-left: 2px solid var(--blue);
+ }
+ .omni-tl-agent {
+-  border-style: dashed;
+-  border-left: 3px dashed var(--fg-subtle);
++  border-left: 2px dashed var(--fg-subtle);
++}
++
++.omni-composer-dock {
++  box-shadow: var(--shadow-input);
++  transition: border-color 150ms ease, box-shadow 150ms ease;
++}
++.omni-composer-dock:focus-within {
++  border-color: var(--accent-border);
++  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 24px rgba(26, 115, 232, 0.10);
++}
++:root[data-theme='dark'] .omni-composer-dock:focus-within {
++  box-shadow: 0 0 0 1px var(--accent-border), 0 10px 28px rgba(138, 180, 248, 0.12);
+ }
+ 
+ .omni-diff-add {
+@@ -383,13 +393,9 @@
+ }
+ 
+ .omni-lifecycle-step {
+-  border: 1px solid var(--border);
+-  background: var(--bg-elev);
+-  color: var(--fg-muted);
++  color: var(--fg-subtle);
+ }
+ .omni-lifecycle-step[data-current='true'] {
+-  border-color: var(--accent-border);
+-  background: var(--accent-soft);
+   color: var(--accent);
+   font-weight: 500;
+ }
+@@ -529,68 +535,7 @@
+   }
+ }
+ 
+-/* Ultra: the one place the interface is allowed to glow. */
+-@keyframes aurora {
+-  0% {
+-    background-position: 0% 50%;
+-  }
+-  100% {
+-    background-position: 200% 50%;
+-  }
+-}
+-
+-.aurora-text {
+-  background: linear-gradient(90deg, #8b5cf6, #c084fc, #818cf8, #e879f9, #a78bfa, #8b5cf6);
+-  background-size: 200% 100%;
+-  -webkit-background-clip: text;
+-  background-clip: text;
+-  color: transparent;
+-  animation: aurora 3.2s linear infinite;
+-}
+-
+-.aurora-fill {
+-  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
+-  background-size: 200% 100%;
+-  animation: aurora 3.2s linear infinite;
+-}
+-
+-.aurora-glow {
+-  box-shadow:
+-    0 0 0 1px color-mix(in srgb, var(--purple) 55%, transparent),
+-    0 0 14px color-mix(in srgb, var(--purple) 45%, transparent);
+-}
+-
+-@keyframes aurora-pulse {
+-  0%,
+-  100% {
+-    opacity: 0.55;
+-  }
+-  50% {
+-    opacity: 1;
+-  }
+-}
+-
+-.aurora-ring {
+-  position: relative;
+-}
+-.aurora-ring::before {
+-  content: '';
+-  position: absolute;
+-  inset: -1px;
+-  border-radius: inherit;
+-  padding: 1px;
+-  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
+-  background-size: 200% 100%;
+-  animation:
+-    aurora 3.2s linear infinite,
+-    aurora-pulse 2.4s ease-in-out infinite;
+-  -webkit-mask:
+-    linear-gradient(#000 0 0) content-box,
+-    linear-gradient(#000 0 0);
+-  -webkit-mask-composite: xor;
+-  mask-composite: exclude;
+-  pointer-events: none;
+-}
++/* Keep aurora utility classes aligned with the restrained monochrome accent. */
+ 
+ @media (prefers-reduced-motion: reduce) {
+   .shimmer,
+@@ -824,8 +769,7 @@
+   display: flex;
+   align-items: center;
+   gap: 2px;
+-  padding: 7px;
+-  border-radius: 9999px;
++  padding: 7px 9px;
+ }
+ .composer-compact .composer-toolbar,
+ .composer-compact .composer-options,
+@@ -983,14 +927,14 @@
+   background: var(--bg);
+ }
+ 
+-/* Preserve Precision Studio Slate & Mineral Teal contrast in Light newUi mode. */
++/* Preserve Antigravity crisp cool-neutral contrast in Light newUi mode. */
+ :root[data-theme='light'] .app-shell[data-new-ui] {
+-  --bg-hover: rgba(22, 27, 34, 0.045);
+-  --bg-active: rgba(14, 107, 126, 0.10);
+-  --border: rgba(22, 27, 34, 0.085);
+-  --border-strong: rgba(22, 27, 34, 0.16);
+-  --fg-muted: #525d6b;
+-  --fg-subtle: #687483;
++  --bg-hover: rgba(26, 35, 50, 0.048);
++  --bg-active: rgba(26, 115, 232, 0.10);
++  --border: rgba(26, 35, 50, 0.085);
++  --border-strong: rgba(26, 35, 50, 0.15);
++  --fg-muted: #5f6368;
++  --fg-subtle: #80868b;
+ }
+ 
+ .app-shell[data-new-ui] .sidebar-surface {
+@@ -1093,9 +1037,9 @@
+ /* Turns a restore took out, shown below the message box until something new is sent: user messages go grey and cannot be restored again. */
+ .undone-turns .bubble-ring, .undone-turns .user-bubble { opacity: 0.5; }
+ 
+-/* Sent messages use the OmniHarness neutral surface ladder. */
+-:root { --user-bubble: #252a31; }
+-:root[data-theme='light'] { --user-bubble: #eaedf1; }
++/* Sent messages use the Antigravity cool-slate surface ladder. */
++:root { --user-bubble: #212838; }
++:root[data-theme='light'] { --user-bubble: #eaf1fb; }
+ .user-bubble { background: var(--user-bubble); }
+ .undone-turns [aria-label="Restore checkpoint"] { display: none; }
+ 

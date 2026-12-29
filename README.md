@@ -2,18 +2,19 @@
 
 OmniHarness is a local-first AI coding workspace built by extending [Galaxy Code](https://github.com/galaxysj/galaxy-code). Its goal is to help people clarify and review an agent's plan before a coding task runs, while keeping the existing desktop IDE, terminal, Git, and agent infrastructure.
 
-> **Development status:** B0–B3 and Python Core Foundation (P0) are implemented. The project is still under active development; this is not a security-certified product. See the limitations below and the phase reports before relying on runtime controls.
+> **Local review candidate, 2026-12-29.** [Start here · 工作区入口](START_HERE.md) covers the default app, custom API setup and restoration from a fresh checkout. The current candidate includes proposal review, task monitoring, memory sharing and direct provider setup. Final integration, live provider acceptance and installer validation remain open.
 
 ## What is in the repository
 
-- `galaxy-code/` — the Electron, React, and TypeScript desktop application, based on Galaxy Code 2.0.0.
+- `candidates/custom-api-setup/galaxy-code/` — the current local desktop candidate. Restore it using the [snapshot instructions](reports/snapshots/2026-12-29/README.md) if absent.
+- `galaxy-code/` — the tracked B0–B3 baseline based on Galaxy Code 2.0.0. Running the baseline alone omits later candidate features.
 - Root Markdown files — product brief, architecture, technical decisions, roadmap, and phase reports.
 - `audit/` — isolated audit and desktop smoke-test probes.
 - `src/omniharness/` and `pyproject.toml` — the Python Core package and its build configuration. P0 implements a system-method sidecar and protocol foundation.
 
 The root Git history preserves the Galaxy Code upstream ancestry and the OmniHarness development commits. The original upstream clone metadata is archived locally at `.git/galaxy-code-upstream.git`. This archive is checkout-local and is not needed to build the application.
 
-## Current implementation
+## Tracked baseline
 
 ### Runtime capability foundation
 
@@ -46,7 +47,7 @@ On macOS, double-click [Open OmniHarness.command](<Open OmniHarness.command>) in
 2. Click **Find models** and choose a chat model. If the provider does not list models, enter the exact **Model ID** manually. Choose a model with tool calling support for coding tasks.
 3. Click **Add provider**. In the chat model picker, search for the connection name and select the model. Saving a provider leaves the current conversation's model unchanged.
 
-To reconstruct the local candidate, apply the [custom API patch](CUSTOM-API-SETUP.patch) inside a copy of `candidates/host-runtime-project-memory/galaxy-code`.
+The [cumulative snapshot](reports/snapshots/2026-12-29/README.md) restores the current app without earlier local candidates. The [incremental custom API patch](CUSTOM-API-SETUP.patch) is only for a copy of the preceding Project Memory candidate.
 
 In a Codex or Claude project chat, use **Plan**, review the versioned proposal, select **Approve**, then choose **Build**. Each Build patch shows a diff and requires separate confirmation. **Stop** cancels the active turn and revokes further edits. Codex uses the local `codex app-server` with your existing ChatGPT login. Claude uses the bundled Agent SDK and your Anthropic API key from **Settings → Providers** or `ANTHROPIC_API_KEY`. The [Claude Build patch](CLAUDE-AGENT-SDK-BUILD.patch) applies to the [Codex Build candidate](CODEX-APP-SERVER-BUILD.patch).
 
@@ -60,7 +61,9 @@ To start a different candidate or worktree, pass its checkout directory or its `
 
 The launcher uses the selected app's existing dependencies. If they are missing, run `npm ci` in the app directory printed by the launcher.
 
-The desktop application and its locked dependencies are under `galaxy-code/`. Use Node.js 22.12+ and Python 3.10+ with the checked-in lockfile. From the repository root, run both processes with:
+### Running the older baseline
+
+The following commands target the original B0–B3 checkout. Use Node.js 22.12+ and Python 3.10+ with the checked-in lockfile. From the repository root, run both processes with:
 
 ```sh
 ./scripts/dev.sh
@@ -91,6 +94,8 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 See [Python Core foundation](PYTHON_CORE_FOUNDATION.md) and [JSON-RPC protocol](JSONRPC_PROTOCOL.md) for the system methods and development setup.
 
 ## Validation
+
+The restored December 29 candidate passed all 319 app tests, TypeScript checks and the Electron build with the existing local dependencies. The [offline check](reports/snapshots/2026-12-29/offline-check.json) covers an overlapping subset. Live provider behavior and the packaged installer remain unverified.
 
 The P0 report records **107/107 TypeScript tests passing** (including all 92 B0–B3 tests), 12/12 Python tests on both Python 3.10 and 3.13, successful builds, and real Electron/Python IPC and shutdown probes. The B2 report records the restricted ACP and worktree checks. These results describe the tested paths and environment, not a blanket security guarantee.
 

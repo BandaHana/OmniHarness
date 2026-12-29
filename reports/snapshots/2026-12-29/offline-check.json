@@ -1,0 +1,170 @@
+{
+  "recordedAt": "2026-12-29T11:23:00.819Z",
+  "scenario": "Local greeting change",
+  "checks": [
+    {
+      "name": "scenario has fixed local input and expected output",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.review",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.getPreview",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.getReviewState",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.revise",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.compareRefs",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring proposals.decide",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring execution.listTasks",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring execution.getTask",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring execution.reviewWorkspace",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring execution.cancelTask",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring handoff.preview",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring handoff.confirm",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring memory.view",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring experience.search",
+      "status": "passed"
+    },
+    {
+      "name": "IPC wiring experience.estimate",
+      "status": "passed"
+    },
+    {
+      "name": "renderer BuildButton",
+      "status": "passed"
+    },
+    {
+      "name": "renderer proposals.decide",
+      "status": "passed"
+    },
+    {
+      "name": "renderer buildPlan",
+      "status": "passed"
+    },
+    {
+      "name": "renderer RevisionController",
+      "status": "passed"
+    },
+    {
+      "name": "renderer compareRefs",
+      "status": "passed"
+    },
+    {
+      "name": "renderer BuildButton",
+      "status": "passed"
+    },
+    {
+      "name": "renderer ProjectMemoryDialog",
+      "status": "passed"
+    },
+    {
+      "name": "renderer ScopeVerificationPanel",
+      "status": "passed"
+    },
+    {
+      "name": "renderer RuntimeHandoffPanel",
+      "status": "passed"
+    },
+    {
+      "name": "renderer ExperienceHistorySearch",
+      "status": "passed"
+    },
+    {
+      "name": "renderer RecoveryPanel",
+      "status": "passed"
+    },
+    {
+      "name": "renderer proposals.getPreview",
+      "status": "passed"
+    },
+    {
+      "name": "renderer inspect-workspace",
+      "status": "passed"
+    },
+    {
+      "name": "renderer revise-proposal",
+      "status": "passed"
+    },
+    {
+      "name": "Main recovery projection",
+      "status": "passed"
+    }
+  ],
+  "syntheticTests": [
+    {
+      "name": "native-synthetic",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 8,
+      "skipped": 12
+    },
+    {
+      "name": "contract",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 11,
+      "skipped": 0
+    },
+    {
+      "name": "read-only-and-handoff",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 25,
+      "skipped": 0
+    },
+    {
+      "name": "governance",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 11,
+      "skipped": 0
+    },
+    {
+      "name": "renderer",
+      "status": "passed",
+      "exitCode": 0,
+      "passed": 77,
+      "skipped": 0
+    }
+  ],
+  "actualElectronIPC": "not_run",
+  "liveProvider": "not_run",
+  "note": "Static wiring and synthetic integration tests do not establish live Electron IPC or provider behavior."
+}
