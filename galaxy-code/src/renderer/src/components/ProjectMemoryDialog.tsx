@@ -104,22 +104,25 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
   const runtimeAllowed = Boolean(view?.sharing.includes(runtime))
 
   const dialogContent = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px]" role="presentation">
       <section
         role="dialog"
         aria-modal="true"
         aria-label={t('Project memory', '项目记忆')}
         data-memory-chat-id={chatId}
-        className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-line-strong bg-bg text-[13px] text-fg shadow-pop"
+        className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line-strong/80 bg-bg text-[13px] text-fg shadow-pop"
       >
-        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-elev px-5 py-3">
-          <BookOpen size={16} className="shrink-0 text-accent" />
-          <strong className="text-[14px] font-semibold text-fg">{t('Project memory', '项目记忆')}</strong>
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-6 py-3.5">
+          <BookOpen size={15} className="shrink-0 text-muted" />
+          <strong className="text-[14.5px] font-semibold tracking-[-0.01em] text-fg">{t('Project memory', '项目记忆')}</strong>
           {resolvedProjectName && (
-            <span className="max-w-[240px] truncate text-[12px] text-muted" title={resolvedProjectName}>
-              · {resolvedProjectName}
+            <span className="max-w-[260px] truncate text-[12px] text-muted" title={resolvedProjectName}>
+              · {t('Project:', '当前项目：')}<span className="font-medium text-fg">{resolvedProjectName}</span>
             </span>
           )}
+          <span className="rounded-md bg-hover px-2 py-0.5 text-[11px] text-muted">
+            {t('Project-isolated', '项目隔离')}
+          </span>
           <button
             type="button"
             onClick={close}
@@ -154,7 +157,7 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
           {pending && (
             <div className="space-y-2.5 rounded-xl border border-accent/45 bg-active p-3.5">
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-[13px] text-fg">{t('Review change', '确认变更')}</strong>
+                <strong className="text-[13px] text-fg">{t('Review change', '审核即将写入的变更')}</strong>
                 <span className="text-[11.5px] text-accent">
                   {memoryActionLabel(pending.edit.action, t)}
                 </span>
