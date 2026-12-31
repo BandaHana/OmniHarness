@@ -1296,8 +1296,8 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
           {/* The to-do list always leads the row. */}
           {chat && <CurrentTask chat={chat} items={items} />}
           {chat && chat.queued.length > 0 && (
-            <button type="button" title={queueCollapsed ? 'Show queued messages' : 'Hide queued messages'} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
-              Queued <span className="tabular-nums text-subtle">{chat.queued.length}</span>
+            <button type="button" title={queueCollapsed ? t('Show queued messages', '显示排队消息') : t('Hide queued messages', '隐藏排队消息')} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
+              {t('Queued', '排队中')} <span className="tabular-nums text-subtle">{chat.queued.length}</span>
             </button>
           )}
           {!compact && !chat && <ProjectChip chat={chat} />}
@@ -1337,11 +1337,11 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          'composer-swap relative rounded-2xl border border-line bg-elev',
-          compact && 'composer-compact',
+          'composer-swap omni-composer-dock relative rounded-2xl border border-line-strong/75 bg-elev',
           dragging && 'shadow-[0_0_0_2px_var(--blue)]!'
         )}
       >
+        <div className={cn(compact && 'composer-compact')}>
         {followUp && (
           <div aria-hidden="true" className="composer-wrap-measure">
             <div ref={wrapProbe} className="composer-wrap-probe">{text || '\u200b'}</div>
@@ -1517,11 +1517,11 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
               submit()
             }
           }}
-          placeholder={agent ? (agent.running ? 'Message this subagent' : 'This subagent has finished') : mode ? MODES[mode].placeholder : compact ? 'Send follow-up' :
+          placeholder={agent ? (agent.running ? t('Message this subagent', '向此子 Agent 发送消息') : t('This subagent has finished', '此子 Agent 已完成')) : mode ? MODES[mode].placeholder : compact ? t('Send follow-up', '继续对话') :
             acp && model
               ? chat
-                ? running ? `Queue a follow-up for ${model.name}…` : 'Send follow-up'
-                : `Ask ${model.name} to build, fix, or explain something`
+                ? running ? t(`Queue a follow-up for ${model.name}…`, `为 ${model.name} 追加下一条消息…`) : t('Send follow-up', '继续对话')
+                : t(`Ask ${model.name} to build, fix, or explain something`, `让 ${model.name} 构建、修复或解释代码`)
               : chat ? (running ? t('Queue a follow-up…', '追加下一条消息…') : t('Send follow-up', '继续对话')) : t('Plan, build, / for skills, @ for context', '描述开发目标，/ 使用技能，@ 引用上下文')
           }
           className={cn('relative block max-h-[40vh] w-full resize-none', centered ? 'min-h-[66px]' : 'min-h-[42px]', 'bg-transparent px-4 pb-1', centered ? 'pt-3.5' : 'pt-2.5', 'text-[14px] leading-[1.55] placeholder:text-subtle', chipTokens.length > 0 && 'text-transparent caret-[var(--fg)]')}
@@ -1570,33 +1570,40 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             )}
           </div>
         </div>
-      </div>}
-      <div className={cn('flex min-h-6.5 items-center justify-start gap-1', centered ? 'mt-2.5 flex-wrap gap-1.5 gap-y-2' : 'mt-2')}>
-        {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
-        {!edit && chat && !chat.side && <WorkspaceToggle chat={chat} />}
-        {/* Each mode pill hides while its mode is on; the mode chip in the box shows it instead. */}
-        {centered && !edit && modesAvailable && (
-          <>
-            {mode !== 'plan' && (
-              <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
-                Plan a new idea
-                <kbd className="font-sans text-[11.5px] text-subtle">⇧Tab</kbd>
-              </button>
-            )}
-            {supportedModes.includes('multitask') && mode !== 'multitask' && (
-              <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
-                Multitask
-              </button>
-            )}
-          </>
+        </div>
+        {!edit && (
+          <div className="flex min-h-8 items-center gap-1.5 rounded-b-2xl border-t border-line/70 bg-inset/45 px-2.5 py-1">
+            {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
+            {chat && !chat.side && <WorkspaceToggle chat={chat} />}
+            {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
+          </div>
         )}
-        {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
-      </div>
+      </div>}
+      {edit && footer && (
+        <div className="mt-2 flex min-h-6.5 items-center justify-start gap-1">
+          {footer}
+        </div>
+      )}
+      {centered && !edit && modesAvailable && (
+        <div className="mt-2.5 flex min-h-6.5 flex-wrap items-center justify-start gap-1.5">
+          {mode !== 'plan' && (
+            <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
+              {t('Plan a new idea', '制定实施计划')}
+              <kbd className="font-sans text-[11px] text-subtle">⇧Tab</kbd>
+            </button>
+          )}
+          {supportedModes.includes('multitask') && mode !== 'multitask' && (
+            <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
+              {t('Multitask', '并行多任务')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-const MODE_PILL = 'flex h-6.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg'
+const MODE_PILL = 'flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-transparent px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
 
 const EMPTY: Attachment[] = []
 const NO_COMMENTS: ComposerComment[] = []
@@ -1651,9 +1658,10 @@ function ChatError({ message, onDismiss }: { message: string; onDismiss: () => v
 
 /** Round chips above the box mid-chat: Continue after a stopped turn, and Commit while the folder has uncommitted changes. */
 /** The suggestion bubbles above the message box. */
-const SUGGESTION_CHIP = 'flex h-[26px] min-w-0 items-center gap-1.5 rounded-full border border-line bg-elev px-2.5 text-[12.5px] text-fg transition-colors hover:bg-hover'
+const SUGGESTION_CHIP = 'flex h-[24px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-bg/90 px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
 
 function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }): ReactNode {
+  const t = useT()
   const cwd = useStore((s) => chat.worktree?.path ?? s.projects.find((entry) => entry.id === chat.projectId)?.path)
   const [git, setGit] = useState<{ dirty: boolean; hasRemote: boolean } | null>(null)
   const [committing, setCommitting] = useState<GitCommand | null>(null)
@@ -1681,9 +1689,9 @@ function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }): 
   return (
     <div className="flex min-w-0 items-center gap-2">
       {stopped && (
-        <button type="button" title="Have the agent pick up where it stopped" onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
+        <button type="button" title={t('Have the agent pick up where it stopped', '让智能体从中断处继续执行')} onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
           <Play size={12.5} />
-          Continue
+          {t('Continue', '继续执行')}
         </button>
       )}
       {commands.map((command) => (

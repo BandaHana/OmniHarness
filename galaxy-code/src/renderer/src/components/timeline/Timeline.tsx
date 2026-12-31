@@ -126,11 +126,11 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
       )}
       {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? t('Plan mode', 'Plan 模式') : item.mode === 'multitask' ? t('Multitask mode', 'Multitask 模式') : t('Ask mode', 'Ask 模式')}</div>}
       {item.plan ? (
-        <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl bg-elev py-2 pl-2.5 pr-1.5 text-left bubble-ring">
+        <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl border border-line bg-elev px-3 py-2.5 text-left transition-colors hover:border-line-strong">
           <div className="flex items-center gap-2">
-            <FileText size={14} className="shrink-0" style={{ color: 'var(--orange)' }} />
-            <span className="shrink-0 text-[13.5px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : t('Build plan', '执行方案')}</span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
+            <FileText size={14} className="shrink-0 text-muted" />
+            <span className="shrink-0 text-[13px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : t('Build plan', '执行方案')}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
             {item.revertible && idle && (
               <IconButton label={t('Revert to before this message', '回退到此消息之前')} size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">
                 <Undo2 size={14} />
@@ -143,15 +143,18 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
           </div>
         </div>
       ) : parsedCorrection ? (
-        <div className="max-w-[85%] rounded-xl border border-accent/30 bg-active px-3.5 py-2.5 text-left">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-accent/35 bg-elev px-2 py-0 text-[11px] font-medium text-accent">
+        <div className="max-w-[85%] rounded-xl border border-line bg-inset/80 px-3.5 py-2.5 text-left">
+          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            <span className="font-medium text-fg">
               {t('Correction submitted', '已提交纠错')}
             </span>
             {correctionCatLabel && (
-              <span className="rounded-full border border-line bg-elev px-2 py-0 text-[11px] text-muted">
-                {correctionCatLabel}
-              </span>
+              <>
+                <span className="text-subtle">·</span>
+                <span className="text-muted">
+                  {correctionCatLabel}
+                </span>
+              </>
             )}
           </div>
           <div className="selectable whitespace-pre-wrap break-words text-[13px] leading-[1.55] text-fg">
@@ -285,6 +288,7 @@ function mergeDiffs(items: ToolItem[]): FileDiff[] {
 const CHANGES_SHOWN = 5
 
 function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; folded: boolean; changes: FileDiff[]; answer: string; root: string | null }): ReactNode {
+  const t = useT()
   const openFile = useStore((s) => s.openFile)
   const [showAll, setShowAll] = useState(false)
   return (
@@ -313,10 +317,10 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
         </div>
       )}
       {(answer || !folded) && (
-        <div className="flex h-7 items-center gap-2 text-[14px] text-subtle">
-          {!folded && <span>{item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`}</span>}
-          {answer && <CopyButton text={answer} label="Copy response" size={14} className="-ml-1" />}
-          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? 'just now' : `${ago} ago` })()}</span>}
+        <div className="flex h-7 items-center gap-2 text-[12.5px] text-subtle">
+          {!folded && <span>{item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)}</span>}
+          {answer && <CopyButton text={answer} label={t('Copy response', '复制回复')} size={13} className="-ml-1" />}
+          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? t('just now', '刚刚') : t(`${ago} ago`, `${ago} 前`) })()}</span>}
         </div>
       )}
     </div>
@@ -325,6 +329,7 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
 
 /** A finished turn's work, folded above its final response. */
 function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx: TimelineContext }): ReactNode {
+  const t = useT()
   // A turn that just ended starts open so its work visibly folds away.
   const [open, setOpen] = useState(() => !!blocks.length && Date.now() - item.ts < 3000)
   useEffect(() => {
@@ -332,7 +337,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => setOpen(false)))
     return () => cancelAnimationFrame(frame)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`
+  const label = item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)
   return (
     <div className="py-1">
       <button
@@ -340,7 +345,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
         onClick={blocks.length ? () => setOpen(!open) : undefined}
         disabled={!blocks.length}
         aria-expanded={blocks.length ? open : undefined}
-        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[15px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
+        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[13px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
       >
         <span>{label}</span>
         {blocks.length > 0 && <ChevronRight size={14} className={cn('shrink-0 text-subtle opacity-0 transition-all group-hover/work:opacity-100', open && 'rotate-90 opacity-100')} />}

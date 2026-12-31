@@ -1,4 +1,5 @@
 import { PLAN_ARTIFACT, artifactName, artifactTitle, isScreenshotArtifact } from '@shared/artifacts'
+import { useT } from '../../lib/i18n'
 import {
   FileOutput,
   Layers,
@@ -842,12 +843,12 @@ const isPlanPath = (path: string): boolean => artifactName(path)?.toLowerCase() 
 function PlanCard({ path, name, label }: { path: string; name: string; label: string }): ReactNode {
   const openFile = useStore((s) => s.openFile)
   return (
-    <button type="button" onClick={() => openFile(path)} className="plan-card group/plan my-2 flex w-full items-center gap-3 rounded-2xl border border-line bg-elev px-5 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--bg-hover)_50%,white)]">
+    <button type="button" onClick={() => openFile(path)} className="plan-card group/plan my-2 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-line bg-elev px-4 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-hover/60">
       <span className="min-w-0 flex-1">
-        <span className="block text-[12.5px] text-muted">{label}</span>
-        <span className="mt-0.5 block truncate text-[15px] text-fg">{name}</span>
+        <span className="block text-[11.5px] font-medium text-muted">{label}</span>
+        <span className="mt-0.5 block truncate text-[14px] font-medium text-fg">{name}</span>
       </span>
-      <ChevronRight size={16} className="shrink-0 text-subtle transition-transform group-hover/plan:translate-x-0.5" />
+      <ChevronRight size={15} className="shrink-0 text-subtle transition-transform group-hover/plan:translate-x-0.5" />
     </button>
   )
 }
@@ -1289,9 +1290,15 @@ function AskTool({ item, ctx }: { item: ToolItem; ctx: TimelineContext }): React
 // Present
 
 export function PresentTool({ item }: { item: ToolItem }): ReactNode {
+  const t = useT()
   const openFile = useStore((s) => s.openFile)
   const files = item.meta?.files ?? []
-  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name} label={item.title === 'Plan' ? 'Created Plan' : item.title} />
+  const planLabel = item.title === 'Plan' || item.title === 'Created Plan'
+    ? t('Created Plan', '已创建方案')
+    : item.title === 'Updated Plan'
+      ? t('Updated Plan', '已更新方案')
+      : item.title
+  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name} label={planLabel} />
   if (item.status !== 'done' || files.length === 0) {
     return <Row icon={item.title === 'Plan' ? <FileText size={13.5} className="text-subtle" /> : <FileIcon size={13.5} className="text-subtle" />} title={item.title} live={isLive(item)} trailing={<StatusMark item={item} />} />
   }

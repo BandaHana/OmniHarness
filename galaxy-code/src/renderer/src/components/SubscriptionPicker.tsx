@@ -54,7 +54,7 @@ export function SubscriptionPicker({ plain = false, placement = 'bottom-start' }
         }}
         className={cn(
           'flex min-w-0 max-w-[240px] shrink-0 cursor-pointer items-center gap-1.5 text-[12.5px]',
-          plain ? 'h-6 rounded-md px-1.5' : 'h-7 rounded-full border border-line-strong bg-elev px-2.5',
+          plain ? 'h-6 rounded-md px-1.5' : 'h-6.5 rounded-md px-2',
           'text-fg transition-colors hover:bg-hover disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-60',
           open && 'bg-active text-fg'
         )}
@@ -64,10 +64,10 @@ export function SubscriptionPicker({ plain = false, placement = 'bottom-start' }
         {capabilityTag && !plain && (
           <span
             className={cn(
-              'shrink-0 rounded-full border px-1.5 py-0 text-[10px] font-medium leading-[15px]',
+              'shrink-0 rounded px-1.5 py-0 text-[10.5px] font-medium leading-[16px]',
               capabilityTag === 'Restricted'
-                ? 'border-warn/30 bg-warn/10 text-warn'
-                : 'border-link/30 bg-link/10 text-link'
+                ? 'bg-warn/12 text-warn'
+                : 'bg-link/12 text-link'
             )}
           >
             {capabilityTag}
