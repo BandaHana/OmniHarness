@@ -1,5 +1,4 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Precision Studio Slate & Mineral Teal · states: 8 · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, flattened nested cards and removed decorative chrome so evidence rails and governance states lead */
+/* OmniHarness · Google Antigravity Chinese Desktop UI design system · v3.1 (unified with Dec 30 design principles) */
 
 @import 'tailwindcss';
 
@@ -31,94 +30,94 @@
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #171a1e;
-  --bg-sidebar: #121417;
-  --bg-elev: #1e2228;
-  --bg-inset: #111316;
-  --bg-hover: rgba(232, 236, 239, 0.055);
-  --bg-active: rgba(75, 182, 202, 0.14);
-  --border: rgba(232, 236, 239, 0.085);
-  --border-strong: rgba(232, 236, 239, 0.16);
-  --fg: #e8ecef;
-  --fg-muted: #96a0ab;
-  --fg-subtle: #6f7b88;
-  --accent-default: #4bb6ca;
+  --bg: #161920;
+  --bg-sidebar: #111318;
+  --bg-elev: #1d212b;
+  --bg-inset: #12151c;
+  --bg-hover: rgba(232, 234, 237, 0.055);
+  --bg-active: rgba(138, 180, 248, 0.14);
+  --border: rgba(232, 234, 237, 0.085);
+  --border-strong: rgba(232, 234, 237, 0.16);
+  --fg: #e8eaed;
+  --fg-muted: #9aa0a6;
+  --fg-subtle: #6f7680;
+  --accent-default: #8ab4f8;
   --accent: var(--accent-default);
-  --accent-hover: #62c3d5;
-  --accent-soft: rgba(75, 182, 202, 0.14);
-  --accent-border: rgba(75, 182, 202, 0.36);
-  --on-accent: #0e1418;
-  --green: #3ecf8e;
-  --red: #f06a64;
-  --amber: #e5a93b;
-  --orange: #e0924b;
-  --blue: #63a4f4;
-  --comment: #4bb6ca;
-  --purple: #63a4f4;
-  --slider: #4bb6ca;
-  --diff-add: rgba(62, 207, 142, 0.15);
-  --diff-add-gutter: rgba(62, 207, 142, 0.6);
-  --diff-add-fg: #7ce3b4;
-  --diff-del: rgba(240, 106, 100, 0.16);
-  --diff-del-gutter: rgba(240, 106, 100, 0.65);
-  --diff-del-fg: #f7a29e;
-  --shadow-popover: 0 0 0 1px rgba(232, 236, 239, 0.10), 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
-  --shadow-input: 0 0 0 1px rgba(232, 236, 239, 0.11), 0 6px 20px rgba(0, 0, 0, 0.22);
-  --input-ring: rgba(232, 236, 239, 0.11);
-  --hl-keyword: #79b8ff;
-  --hl-string: #7ce3b4;
-  --hl-number: #e5a93b;
-  --hl-comment: #6f7b88;
-  --hl-function: #4bb6ca;
-  --hl-type: #63a4f4;
-  --hl-attr: #e2b86b;
-  --hl-tag: #f06a64;
+  --accent-hover: #a8c7fa;
+  --accent-soft: rgba(138, 180, 248, 0.14);
+  --accent-border: rgba(138, 180, 248, 0.34);
+  --on-accent: #0b1220;
+  --green: #5bb974;
+  --red: #f28b82;
+  --amber: #fdd663;
+  --orange: #f5a65b;
+  --blue: #8ab4f8;
+  --comment: #8ab4f8;
+  --purple: #a8c7fa;
+  --slider: #8ab4f8;
+  --diff-add: rgba(91, 185, 116, 0.15);
+  --diff-add-gutter: rgba(91, 185, 116, 0.6);
+  --diff-add-fg: #81c995;
+  --diff-del: rgba(242, 139, 130, 0.15);
+  --diff-del-gutter: rgba(242, 139, 130, 0.65);
+  --diff-del-fg: #f6aea9;
+  --shadow-popover: 0 0 0 1px rgba(232, 234, 237, 0.10), 0 16px 36px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-input: 0 0 0 1px rgba(232, 234, 237, 0.10), 0 8px 24px rgba(0, 0, 0, 0.26);
+  --input-ring: rgba(232, 234, 237, 0.12);
+  --hl-keyword: #8ab4f8;
+  --hl-string: #81c995;
+  --hl-number: #fdd663;
+  --hl-comment: #6f7680;
+  --hl-function: #a8c7fa;
+  --hl-type: #78d9ec;
+  --hl-attr: #f5a65b;
+  --hl-tag: #f28b82;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f7f8fa;
-  --bg-sidebar: #eceff2;
-  --bg-elev: #fdfdfe;
-  --bg-inset: #efeff3;
-  --bg-hover: rgba(22, 27, 34, 0.048);
-  --bg-active: rgba(14, 107, 126, 0.10);
-  --border: rgba(22, 27, 34, 0.09);
-  --border-strong: rgba(22, 27, 34, 0.17);
-  --fg: #161b22;
-  --fg-muted: #576270;
-  --fg-subtle: #788492;
-  --accent-default: #0e6b7e;
+  --bg: #f8fafc;
+  --bg-sidebar: #f1f4f9;
+  --bg-elev: #ffffff;
+  --bg-inset: #eef2f7;
+  --bg-hover: rgba(26, 35, 50, 0.048);
+  --bg-active: rgba(26, 115, 232, 0.10);
+  --border: rgba(26, 35, 50, 0.085);
+  --border-strong: rgba(26, 35, 50, 0.15);
+  --fg: #1f2329;
+  --fg-muted: #5f6368;
+  --fg-subtle: #80868b;
+  --accent-default: #1a73e8;
   --accent: var(--accent-default);
-  --accent-hover: #0a5868;
-  --accent-soft: rgba(14, 107, 126, 0.10);
-  --accent-border: rgba(14, 107, 126, 0.32);
-  --on-accent: #f7fbfb;
-  --green: #1b7f4b;
-  --red: #b82d28;
-  --amber: #9a5b07;
-  --orange: #b85a17;
-  --blue: #1862b5;
-  --comment: #0e6b7e;
-  --purple: #1862b5;
-  --slider: #0e6b7e;
-  --diff-add: rgba(27, 127, 75, 0.11);
-  --diff-add-gutter: rgba(27, 127, 75, 0.58);
-  --diff-add-fg: #145e37;
-  --diff-del: rgba(196, 49, 43, 0.11);
-  --diff-del-gutter: rgba(196, 49, 43, 0.62);
-  --diff-del-fg: #97221d;
-  --shadow-popover: 0 0 0 1px rgba(22, 27, 34, 0.09), 0 12px 32px rgba(22, 27, 34, 0.12), 0 2px 6px rgba(22, 27, 34, 0.05);
-  --shadow-input: 0 0 0 1px rgba(22, 27, 34, 0.12), 0 6px 20px rgba(22, 27, 34, 0.06);
-  --input-ring: rgba(22, 27, 34, 0.12);
-  --hl-keyword: #1862b5;
-  --hl-string: #1b7f4b;
-  --hl-number: #9a5b07;
-  --hl-comment: #788492;
-  --hl-function: #0e6b7e;
-  --hl-type: #0e6b7e;
-  --hl-attr: #8a5600;
-  --hl-tag: #b82d28;
+  --accent-hover: #1557b0;
+  --accent-soft: rgba(26, 115, 232, 0.10);
+  --accent-border: rgba(26, 115, 232, 0.32);
+  --on-accent: #ffffff;
+  --green: #188038;
+  --red: #d93025;
+  --amber: #b06000;
+  --orange: #d96b1f;
+  --blue: #1a73e8;
+  --comment: #1a73e8;
+  --purple: #7c4dff;
+  --slider: #1a73e8;
+  --diff-add: rgba(24, 128, 56, 0.10);
+  --diff-add-gutter: rgba(24, 128, 56, 0.55);
+  --diff-add-fg: #137333;
+  --diff-del: rgba(217, 48, 37, 0.10);
+  --diff-del-gutter: rgba(217, 48, 37, 0.6);
+  --diff-del-fg: #a50e0e;
+  --shadow-popover: 0 0 0 1px rgba(26, 35, 50, 0.08), 0 12px 32px rgba(26, 35, 50, 0.10), 0 2px 6px rgba(26, 35, 50, 0.04);
+  --shadow-input: 0 0 0 1px rgba(26, 35, 50, 0.09), 0 4px 16px rgba(26, 35, 50, 0.05);
+  --input-ring: rgba(26, 35, 50, 0.10);
+  --hl-keyword: #1967d2;
+  --hl-string: #188038;
+  --hl-number: #b06000;
+  --hl-comment: #80868b;
+  --hl-function: #1a73e8;
+  --hl-type: #0b8043;
+  --hl-attr: #c26401;
+  --hl-tag: #d93025;
 }
 
 .chat-surface,
@@ -353,8 +352,8 @@
 }
 
 /* OmniHarness unified surface tokens */
-:root { --tool-card: #1e2228; }
-:root[data-theme='light'] { --tool-card: #fdfdfe; }
+:root { --tool-card: #1d212b; }
+:root[data-theme='light'] { --tool-card: #ffffff; }
 
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 0.45; }
@@ -364,6 +363,18 @@
   border-radius: 6px;
   background: var(--bg-hover);
   animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.omni-composer-dock {
+  box-shadow: var(--shadow-input);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.omni-composer-dock:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-border), 0 8px 24px rgba(26, 115, 232, 0.10);
+}
+:root[data-theme='dark'] .omni-composer-dock:focus-within {
+  box-shadow: 0 0 0 1px var(--accent-border), 0 10px 28px rgba(138, 180, 248, 0.12);
 }
 
 .omni-diff-add {
@@ -510,68 +521,7 @@
   }
 }
 
-/* Ultra: the one place the interface is allowed to glow. */
-@keyframes aurora {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-.aurora-text {
-  background: linear-gradient(90deg, #8b5cf6, #c084fc, #818cf8, #e879f9, #a78bfa, #8b5cf6);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: aurora 3.2s linear infinite;
-}
-
-.aurora-fill {
-  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
-  background-size: 200% 100%;
-  animation: aurora 3.2s linear infinite;
-}
-
-.aurora-glow {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--purple) 55%, transparent),
-    0 0 14px color-mix(in srgb, var(--purple) 45%, transparent);
-}
-
-@keyframes aurora-pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.aurora-ring {
-  position: relative;
-}
-.aurora-ring::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(90deg, #7c3aed, #c084fc, #6366f1, #e879f9, #a78bfa, #7c3aed);
-  background-size: 200% 100%;
-  animation:
-    aurora 3.2s linear infinite,
-    aurora-pulse 2.4s ease-in-out infinite;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
+/* Keep aurora utility classes aligned with the restrained monochrome accent. */
 
 @media (prefers-reduced-motion: reduce) {
   .shimmer,
@@ -809,8 +759,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 7px;
-  border-radius: 9999px;
+  padding: 7px 9px;
 }
 .composer-compact .composer-toolbar,
 .composer-compact .composer-options,
@@ -968,14 +917,14 @@
   background: var(--bg);
 }
 
-/* Preserve Precision Studio Slate & Mineral Teal contrast in Light newUi mode. */
+/* Preserve Antigravity crisp cool-neutral contrast in Light newUi mode. */
 :root[data-theme='light'] .app-shell[data-new-ui] {
-  --bg-hover: rgba(22, 27, 34, 0.045);
-  --bg-active: rgba(14, 107, 126, 0.10);
-  --border: rgba(22, 27, 34, 0.085);
-  --border-strong: rgba(22, 27, 34, 0.16);
-  --fg-muted: #525d6b;
-  --fg-subtle: #687483;
+  --bg-hover: rgba(26, 35, 50, 0.048);
+  --bg-active: rgba(26, 115, 232, 0.10);
+  --border: rgba(26, 35, 50, 0.085);
+  --border-strong: rgba(26, 35, 50, 0.15);
+  --fg-muted: #5f6368;
+  --fg-subtle: #80868b;
 }
 
 .app-shell[data-new-ui] .sidebar-surface {
@@ -1078,9 +1027,9 @@
 /* Turns a restore took out, shown below the message box until something new is sent: user messages go grey and cannot be restored again. */
 .undone-turns .bubble-ring, .undone-turns .user-bubble { opacity: 0.5; }
 
-/* Sent messages use the OmniHarness neutral surface ladder. */
-:root { --user-bubble: #252a31; }
-:root[data-theme='light'] { --user-bubble: #eaedf1; }
+/* Sent messages use the Antigravity cool-slate surface ladder. */
+:root { --user-bubble: #212838; }
+:root[data-theme='light'] { --user-bubble: #eaf1fb; }
 .user-bubble { background: var(--user-bubble); }
 .undone-turns [aria-label="Restore checkpoint"] { display: none; }
 

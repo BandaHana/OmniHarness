@@ -130,12 +130,12 @@ export function Button({ variant = 'secondary', size = 'md', className, children
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45',
-        size === 'sm' ? 'h-6.5 px-2 text-[12px]' : 'h-7.5 px-3 text-[12.5px]',
-        variant === 'primary' && 'bg-accent text-on-accent hover:opacity-90',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-35',
+        size === 'sm' ? 'h-6.5 px-2.5 text-[12px]' : 'h-7.5 px-3 text-[12.5px]',
+        variant === 'primary' && 'bg-accent text-on-accent hover:opacity-88',
         variant === 'secondary' && 'border border-line-strong bg-elev text-fg hover:bg-hover',
         variant === 'ghost' && 'text-muted hover:bg-hover hover:text-fg',
-        variant === 'danger' && 'border border-danger/40 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_10%,var(--bg-elev))]',
+        variant === 'danger' && 'border border-danger/35 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_9%,var(--bg-elev))]',
         className
       )}
       {...rest}
@@ -286,7 +286,7 @@ export function Popover({ open, onClose, anchor, placement = 'bottom-start', off
       data-state={open ? 'open' : 'closed'}
       data-side={style?.origin.startsWith('bottom') ? 'top' : 'bottom'}
       inert={!open}
-      className={cn('popover-panel no-drag fixed z-[70] rounded-2xl border border-line bg-elev shadow-sm', !style && 'invisible', className)}
+      className={cn('popover-panel no-drag fixed z-[70] rounded-xl border border-line-strong/80 bg-elev shadow-pop', !style && 'invisible', className)}
       style={{ left: style?.left ?? 0, top: style?.top ?? 0, transformOrigin: style?.origin }}
     >
       {children}
@@ -410,7 +410,7 @@ export function Modal({ onClose, children, className, backdrop }: ModalProps): R
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className={cn('pop-in max-h-full overflow-hidden rounded-2xl bg-bg shadow-pop', className)}>{children}</div>
+      <div className={cn('pop-in max-h-full overflow-hidden rounded-2xl border border-line bg-bg shadow-pop', className)}>{children}</div>
     </div>,
     document.body
   )
@@ -462,7 +462,7 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md'
 }): ReactNode {
   return (
-    <div className={cn('inline-flex rounded-md bg-hover p-0.5', size === 'sm' ? 'text-[11.5px]' : 'text-[12px]')}>
+    <div className={cn('inline-flex rounded-lg bg-inset p-0.5', size === 'sm' ? 'text-[11.5px]' : 'text-[12px]')}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -470,9 +470,9 @@ export function Segmented<T extends string>({
           title={option.title}
           onClick={() => onChange(option.value)}
           className={cn(
-            'inline-flex items-center gap-1 rounded-[5px] transition-colors',
-            size === 'sm' ? 'h-5 px-1.5' : 'h-6 px-2.5',
-            value === option.value ? 'bg-elev text-fg shadow-[0_0_0_1px_var(--border)]' : 'text-muted hover:text-fg'
+            'inline-flex cursor-pointer items-center gap-1 rounded-[6px] transition-colors',
+            size === 'sm' ? 'h-5.5 px-2' : 'h-6.5 px-2.5',
+            value === option.value ? 'bg-elev font-medium text-fg shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-muted hover:text-fg'
           )}
         >
           {option.label}
