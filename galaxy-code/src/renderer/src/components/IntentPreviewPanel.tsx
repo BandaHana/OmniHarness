@@ -71,15 +71,17 @@ function formatExpectedFiles(summary: IntentPreview['summary'], tz: (zh: string,
       {files.map((item, idx) => {
         if (item.kind === 'path') {
           return (
-            <li key={`path-${idx}`}>
+            <li key={`path-${idx}`} className="flex items-center gap-1.5">
               <code className="rounded bg-inset px-1.5 py-0.5 font-mono text-[11.5px] text-fg">{item.relativePath}</code>
+              <span className="text-[11px] text-subtle">{tz('文件', 'file')}</span>
             </li>
           )
         }
         if (item.kind === 'module') {
           return (
-            <li key={`mod-${idx}`} className="font-medium text-fg">
-              {item.label}
+            <li key={`mod-${idx}`} className="flex items-center gap-1.5">
+              <span className="font-medium text-fg">{item.label}</span>
+              <span className="text-[11px] text-subtle">{tz('模块', 'module')}</span>
             </li>
           )
         }
@@ -311,9 +313,9 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
   return (
     <div className="flex h-full min-w-0 flex-col bg-bg text-[13px] text-fg">
       {/* Top status & version bar */}
-      <div className="flex min-h-[45px] shrink-0 flex-wrap items-center gap-2 border-b border-line bg-elev/50 px-3 py-2">
+      <div className="flex min-h-[45px] shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg px-4 py-2">
         {source === 'fixture' && (
-          <span className="rounded border border-warn/35 bg-warn/10 px-1.5 py-0.5 text-[11px] font-medium text-warn">
+          <span className="rounded-md bg-warn/12 px-2 py-0.5 text-[11px] font-medium text-warn">
             {tz('Fixture 演示数据 · 无真实授权', 'Fixture demo data · No real authorization')}
           </span>
         )}
@@ -593,7 +595,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
 
             {/* Four-category Correction workflow */}
             {correction.open && (
-              <section ref={correctionSectionRef} aria-label={tz('指出理解偏差', 'Point out misunderstanding')} className="rounded-lg border border-accent/45 bg-elev p-3.5">
+              <section ref={correctionSectionRef} aria-label={tz('指出理解偏差', 'Point out misunderstanding')} className="rounded-xl border border-line-strong bg-elev p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[13px] font-medium text-fg">{tz('指出理解偏差 / 请求修订', 'Request revision / correction')}</span>
                   {!isCorrectionLocked && (
@@ -675,8 +677,8 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                           type="button"
                           onClick={() => onCorrectionCategoryChange(item.value)}
                           className={cn(
-                            'rounded-md border px-2.5 py-1.5 text-left transition-colors',
-                            active ? 'border-fg/50 bg-active text-fg' : 'border-line bg-bg text-muted hover:bg-hover hover:text-fg'
+                            'cursor-pointer rounded-lg border px-3 py-2 text-left transition-colors',
+                            active ? 'border-accent bg-active text-fg' : 'border-line bg-bg text-muted hover:bg-hover hover:text-fg'
                           )}
                         >
                           <div className="text-[12px] font-medium">{isEn ? item.labelEn : item.label}</div>
@@ -757,7 +759,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
         </div>
       )}
       {preview && (
-        <div className="min-h-[49px] shrink-0 space-y-2 border-t border-line bg-elev/60 px-3.5 py-2.5">
+        <div className="min-h-[49px] shrink-0 space-y-2 border-t border-line bg-elev/95 px-4 py-2.5">
           {(actionError || freshReviewError) && (
             <div role="alert" className="text-[12px] text-danger">
               {actionError || freshReviewError}
@@ -769,7 +771,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                 type="button"
                 disabled={reviewState?.correctionMode === 'unavailable'}
                 onClick={onOpenCorrection}
-                className="flex items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:bg-hover disabled:opacity-40"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] font-medium text-muted hover:bg-hover hover:text-fg disabled:opacity-40"
               >
                 <Edit3 size={12.5} />
                 {tz('指出理解偏差', 'Request revision')}
@@ -782,7 +784,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
               <button
                 type="button"
                 onClick={() => onSelectVersion(latestRef)}
-                className="rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] text-fg hover:bg-hover"
+                className="cursor-pointer rounded-lg border border-line bg-bg px-2.5 py-1.5 text-[12px] text-fg hover:bg-hover"
               >
                 {tz(`返回最新版本 v${latestRef.version}`, `Back to latest v${latestRef.version}`)}
               </button>
@@ -793,7 +795,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                   type="button"
                   disabled={actionBusy}
                   onClick={onRevoke}
-                  className="cursor-pointer rounded-md border border-danger/35 bg-bg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="cursor-pointer rounded-lg border border-danger/35 bg-bg px-2.5 py-1.5 text-[12px] font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {tz('撤销审批', 'Revoke approval')}
                 </button>
@@ -803,7 +805,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                   type="button"
                   disabled={actionBusy}
                   onClick={onReject}
-                  className="cursor-pointer rounded-md border border-line-strong bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:border-danger/35 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45"
+                  className="cursor-pointer rounded-lg border border-line-strong bg-bg px-2.5 py-1.5 text-[12px] font-medium text-fg hover:border-danger/35 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {tz(`拒绝 v${preview.version.version}`, `Reject v${preview.version.version}`)}
                 </button>
@@ -813,7 +815,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                   type="button"
                   disabled={actionBusy}
                   onClick={onApprove}
-                  className="cursor-pointer rounded-md border border-accent/45 bg-active px-3 py-1.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                  className="cursor-pointer rounded-lg border border-accent/40 bg-active px-3 py-1.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {tz(`批准当前版本 v${preview.version.version}`, `Approve v${preview.version.version}`)}
                 </button>
@@ -824,7 +826,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                   disabled={!canBuildCurrent}
                   onClick={onBuild}
                   title={canBuildCurrent ? tz('使用已批准版本启动受控执行', 'Start governed execution using the approved version') : tz('需先独立批准当前版本并通过宿主资格校验', 'Requires independent approval and host eligibility check')}
-                  className="plan-build cursor-pointer rounded-md px-3 py-1.5 text-[12px] font-medium disabled:cursor-not-allowed disabled:opacity-45"
+                  className="plan-build cursor-pointer rounded-lg px-3.5 py-1.5 text-[12px] font-medium hover:opacity-88 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {actionBusy ? tz('处理中…', 'Processing…') : `Build v${preview.version.version}`}
                 </button>

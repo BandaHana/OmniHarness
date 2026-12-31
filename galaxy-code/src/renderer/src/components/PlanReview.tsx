@@ -179,32 +179,24 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
     )
   }
   return (
-    <div className="plan-review pop-in mb-2 overflow-hidden rounded-xl border border-line-strong bg-elev text-[14px] text-fg">
-      <div className="flex items-start gap-2">
-        <button
-          type="button"
-          onClick={() => useStore.getState().openFile(latest.path)}
-          title={t('Open the plan', '打开方案')}
-          className="min-w-0 flex-1 cursor-pointer px-4 pb-2 pt-3 text-left transition-colors hover:bg-hover"
-        >
-          <span className="block truncate font-medium text-fg">{summary.name}</span>
-          {summary.overview && (
-            <span className="mt-1 line-clamp-2 block text-[12.5px] leading-[1.55] text-muted">{summary.overview}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          aria-label={t('Minimize plan', '收起方案')}
-          title={t('Minimize', '收起')}
-          onClick={() => setCollapsed(true)}
-          className="mr-2.5 mt-2.5 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg"
-        >
+    <div className="plan-review pop-in mb-2 rounded-xl border border-line-strong/75 bg-elev px-4 pb-3 pt-3 text-[13.5px] text-fg">
+      <div className="flex items-center gap-2">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-fg" aria-hidden="true" />
+        <span className="shrink-0 text-[11.5px] font-medium text-muted">{t('Review Plan', '审阅方案')}</span>
+        <span className="text-subtle">·</span>
+        <span className="min-w-0 flex-1 truncate font-medium text-fg">{summary.name}</span>
+        <button type="button" aria-label={t('Minimize plan', '收起方案')} title={t('Minimize', '收起')} onClick={() => setCollapsed(true)} className="ml-auto flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
           <Minus size={14} />
         </button>
       </div>
-      <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-1">
-        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="cursor-pointer rounded-md border border-line-strong bg-bg px-3 py-1 text-[12.5px] font-medium text-fg transition-colors hover:bg-hover">
-          {t('Review & correct', '审阅与修改')}
+      {summary.overview && (
+        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} title={t('Open the plan', '打开方案')} className="mt-1.5 block w-full cursor-pointer text-left">
+          <span className="line-clamp-2 block text-[12.5px] leading-[1.55] text-muted">{summary.overview}</span>
+        </button>
+      )}
+      <div className="mt-2.5 flex items-center justify-end gap-2">
+        <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="cursor-pointer rounded-lg border border-line-strong bg-bg px-3 py-1 text-[12px] font-medium text-fg transition-colors hover:bg-hover">
+          {t('Review & correct', '审阅与纠错')}
         </button>
         <BuildButton path={latest.path} root={root} size="sm" />
       </div>
