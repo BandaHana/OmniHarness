@@ -170,7 +170,7 @@ function GeneralSection(): ReactNode {
           <RowItem label={t('Accent color', '强调色')}>
             <div className="flex items-center gap-1.5">
               {ACCENTS.map((accent) => (
-                <button key={accent.id} type="button" title={accent.id === 'default' ? t('Default (Mineral Teal)', '默认（矿物青）') : accent.label} aria-label={accent.id === 'default' ? t('Default (Mineral Teal)', '默认（矿物青）') : accent.label} aria-pressed={(settings.accentColor ?? 'default') === accent.id} onClick={() => void update({ accentColor: accent.id })} className={cn('h-5 w-5 rounded-full ring-offset-2 ring-offset-[var(--bg)] transition-shadow', (settings.accentColor ?? 'default') === accent.id ? 'ring-2 ring-fg/40' : 'hover:ring-2 hover:ring-fg/15')} style={{ background: accent.swatch }} />
+                <button key={accent.id} type="button" title={accent.id === 'default' ? t('Default (Antigravity Blue)', '默认（Antigravity 蓝）') : accent.label} aria-label={accent.id === 'default' ? t('Default (Antigravity Blue)', '默认（Antigravity 蓝）') : accent.label} aria-pressed={(settings.accentColor ?? 'default') === accent.id} onClick={() => void update({ accentColor: accent.id })} className={cn('h-5 w-5 rounded-full ring-offset-2 ring-offset-[var(--bg)] transition-shadow', (settings.accentColor ?? 'default') === accent.id ? 'ring-2 ring-fg/40' : 'hover:ring-2 hover:ring-fg/15')} style={{ background: accent.swatch }} />
               ))}
             </div>
           </RowItem>
