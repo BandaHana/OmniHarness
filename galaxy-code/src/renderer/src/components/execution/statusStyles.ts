@@ -44,15 +44,15 @@ export function statusInlineClass(tone: StatusTone): string {
 export function toneBadgeClass(tone: StatusTone): string {
   switch (tone) {
     case 'ok':
-      return 'border-ok/30 bg-ok/8 text-ok'
+      return 'border-transparent bg-ok/12 text-ok'
     case 'warn':
-      return 'border-warn/30 bg-warn/8 text-warn'
+      return 'border-transparent bg-warn/12 text-warn'
     case 'danger':
-      return 'border-danger/30 bg-danger/8 text-danger'
+      return 'border-transparent bg-danger/12 text-danger'
     case 'active':
-      return 'border-link/30 bg-link/8 text-link'
+      return 'border-transparent bg-link/12 text-link'
     case 'neutral':
-      return 'border-line bg-hover text-muted'
+      return 'border-transparent bg-hover text-muted'
   }
 }
 

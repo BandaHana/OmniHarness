@@ -47,7 +47,7 @@ export function ProposalStatusCard({
         )}
         {!proposal.requiresApproval && (
           <span className="text-[11px] text-subtle">
-            {t('Simple task (no approval gate required)', '简单任务，无需审批')}
+            {t('Simple task (no approval gate required)', '简单任务（无需审批门禁）')}
           </span>
         )}
         {proposal.isFixture && (

@@ -57,7 +57,7 @@ export function ScopeVerificationPanel({ chatId, taskId }: { chatId: string; tas
       <div className="flex flex-wrap items-center gap-2">
         <strong className="text-[12.5px] font-medium text-fg">{t('Scope verification', '范围核对')}</strong>
         <span className="text-[11px] text-subtle">
-          {t('Post-hoc read-only · not preventive', '事后只读核对')}
+          {t('Post-hoc read-only · not preventive', '事后只读核对 · 非事前写入拦截')}
         </span>
         <button
           type="button"

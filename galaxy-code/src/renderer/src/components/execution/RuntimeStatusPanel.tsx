@@ -83,7 +83,7 @@ export function RuntimeStatusPanel({
         <div>
           <h2 className="text-[13.5px] font-semibold text-fg">{t('Runtime Status', '运行环境状态')}</h2>
           <p className="mt-0.5 text-[12px] text-muted">
-            {t('Capabilities come from backend snapshots.', '展示各运行环境当前状态与后端上报能力。')}
+            {t('Capabilities are rendered strictly from backend snapshots and are never inferred from a runtime name.', '能力仅依据后端快照客观展示，绝不按 Runtime 名称臆测。')}
           </p>
         </div>
         {canToggleFixtureStates && onToggleAllFixtureStates && (

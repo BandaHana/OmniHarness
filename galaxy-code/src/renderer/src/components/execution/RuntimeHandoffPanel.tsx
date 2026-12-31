@@ -296,8 +296,8 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
       >
         {expanded ? <ChevronDown size={14} className="shrink-0 text-muted" /> : <ChevronRight size={14} className="shrink-0 text-muted" />}
         <span className="text-[12.5px] font-medium text-fg">{tz('跨 Runtime 交接', 'Cross-Runtime Handoff')}</span>
-        <span className="ml-auto text-[11px] text-subtle">
-          {t('Independent approval required', '需在目标会话重新审批')}
+        <span className="ml-auto text-[11px] text-warn">
+          {t('Independent approval required', '目标方案需独立审批')}
         </span>
       </button>
 
@@ -383,17 +383,17 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
           </div>
 
           {brief && (
-            <div className="space-y-3 rounded-lg border border-accent/35 bg-active p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-[12px] text-fg">
+            <div className="space-y-3 rounded-xl border border-line-strong bg-elev/70 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+                <strong className="text-[12.5px] text-fg">
                   {tz('Handoff Preview · 交接预览', 'Handoff Preview')}
                 </strong>
-                <span className="rounded-full border border-warn/35 bg-elev px-2 py-0 text-[10.5px] font-medium text-warn">
+                <span className="rounded-md bg-warn/12 px-2 py-0.5 text-[10.5px] font-medium text-warn">
                   {tz('目标会话需独立审批', 'Target session requires independent approval')}
                 </span>
               </div>
               <HandoffBriefPreview brief={brief.brief} />
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2 border-t border-line pt-2.5">
                 <Button size="sm" variant="ghost" disabled={busy} onClick={clear}>{tz('取消', 'Cancel')}</Button>
                 <Button size="sm" variant="primary" disabled={busy} onClick={() => void confirm()}>{tz('确认交接', 'Confirm handoff')}</Button>
               </div>

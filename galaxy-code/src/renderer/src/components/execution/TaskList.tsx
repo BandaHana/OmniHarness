@@ -132,8 +132,8 @@ export function TaskList({
             type="button"
             onClick={() => onToggleTaskIds(!showTaskIds)}
             className={cn(
-              'ml-auto cursor-pointer rounded-md border px-1.5 py-0.5 text-[11px] transition-colors',
-              showTaskIds ? 'border-accent/40 bg-active text-accent' : 'border-line text-subtle hover:bg-hover hover:text-fg'
+              'ml-auto cursor-pointer rounded-md px-2 py-0.5 text-[11px] transition-colors',
+              showTaskIds ? 'bg-active font-medium text-fg' : 'text-subtle hover:bg-hover hover:text-fg'
             )}
           >
             IDs

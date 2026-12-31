@@ -40,13 +40,16 @@ export function ExperienceHistorySearch({ chatId, onTask }: { chatId: string; on
         className="flex flex-wrap items-center gap-2"
         onSubmit={(event) => { event.preventDefault(); if (query.trim()) void search(query.trim()) }}
       >
+        <span className="shrink-0 rounded-md bg-active px-2 py-0.5 text-[10.5px] font-medium text-accent">
+          {t('Current project only', '仅限当前项目')}
+        </span>
         <div className="flex h-7.5 min-w-[160px] flex-1 items-center gap-1.5 rounded-md border border-line-strong bg-bg px-2.5">
           <Search size={12.5} className="shrink-0 text-subtle" />
           <input
             className="min-w-0 flex-1 bg-transparent text-[12px] text-fg placeholder:text-subtle"
             value={query}
             maxLength={200}
-            placeholder={tz('搜索当前项目的对话或任务…', 'Search chats or tasks in this project…')}
+            placeholder={tz('搜索对话或任务目标', 'Search chats or task goals')}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
