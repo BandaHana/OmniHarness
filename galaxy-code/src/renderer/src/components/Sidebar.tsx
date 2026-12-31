@@ -375,7 +375,7 @@ export function Sidebar(): ReactNode {
           <span className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-fg">OmniHarness</span>
         </div>
         <IconButton
-          label={t('Search chats', '搜索会话')}
+          label={t('Search chats', '搜索对话')}
           active={searching}
           onClick={() => {
             setSearching(!searching)
@@ -403,7 +403,7 @@ export function Sidebar(): ReactNode {
                   setQuery('')
                 }
               }}
-              placeholder={t('Search chats', '搜索对话')}
+              placeholder={t('Search chats', '搜索对话标题')}
               className="h-full min-w-0 flex-1 bg-transparent text-[12.5px] placeholder:text-subtle"
             />
             {query && <X size={12} className="shrink-0 cursor-pointer text-subtle hover:text-fg" onClick={() => setQuery('')} />}
@@ -413,8 +413,8 @@ export function Sidebar(): ReactNode {
             type="button"
             onClick={() => newChat()}
             className={cn(
-              'group/new flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent px-2 text-[13px] text-fg transition-colors hover:bg-hover',
-              activeId === null && 'border-accent/30 bg-active font-medium'
+              'group/new flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] transition-colors hover:bg-hover',
+              activeId === null ? 'bg-active font-medium text-accent' : 'text-fg'
             )}
           >
             <SquarePen size={14} className={activeId === null ? 'text-accent' : 'text-muted'} />
@@ -428,9 +428,10 @@ export function Sidebar(): ReactNode {
           className="flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover"
         >
           <Activity size={14} className="text-muted" />
-          <span className="flex-1 text-left">{t('Execution Monitor', '执行监控')}</span>
+          <span className="flex-1 text-left">{t('Execution Monitor', '智能体监控')}</span>
           {executionAttention > 0 && (
-            <span className="rounded-full border border-warn/30 bg-warn/10 px-1.5 py-0 text-[10.5px] font-medium tabular-nums text-warn">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-warn">
+              <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-hidden="true" />
               {executionAttention}
             </span>
           )}
@@ -438,7 +439,7 @@ export function Sidebar(): ReactNode {
         <button
           type="button"
           disabled={!activeChat?.projectId}
-          title={activeChat?.projectId ? t('Open project memory for current project', '打开当前项目记忆') : t('Open a project chat to manage project memory', '请先打开某个项目的会话')}
+          title={activeChat?.projectId ? t('Open project memory for current project', '打开当前工作区项目记忆') : t('Open a project chat to manage project memory', '请先打开某个工作区的对话')}
           onClick={() => {
             if (activeChat?.projectId) {
               useStore.setState({ settingsOpen: null })
@@ -456,13 +457,13 @@ export function Sidebar(): ReactNode {
           className="flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-[13px] text-fg transition-colors hover:bg-hover"
         >
           <Blocks size={14} className="text-muted" />
-          <span className="flex-1 text-left">{t('Customize', '自定义扩展')}</span>
+          <span className="flex-1 text-left">{t('Customize', '自定义与扩展')}</span>
         </button>
       </div>
 
       <div className="flex h-8 shrink-0 items-center pl-4 pr-2">
-        <span className="flex-1 text-[12px] text-subtle">{t('Projects', '项目')}</span>
-        <IconButton label={t('Add project', '添加项目')} onClick={() => void addProject()}>
+        <span className="flex-1 text-[12px] text-subtle">{t('Projects', '工作区')}</span>
+        <IconButton label={t('Add project', '添加工作区')} onClick={() => void addProject()}>
           <FolderPlus size={14} />
         </IconButton>
       </div>
@@ -478,18 +479,18 @@ export function Sidebar(): ReactNode {
               <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted">
                 <FolderOpen size={13.5} />
               </span>
-              <span className="min-w-0 flex-1 truncate">{t('No project', '未关联项目')}</span>
+              <span className="min-w-0 flex-1 truncate">{t('No project', '未关联工作区')}</span>
             </div>
             <ChatList chats={recents} activeId={activeId} now={now} />
           </div>
         )}
 
         {filtering && visibleProjects.length === 0 && recents.length === 0 && (
-          <div className="px-2 py-6 text-center text-[12px] text-subtle">{t('No chats match.', '没有匹配的会话。')}</div>
+          <div className="px-2 py-6 text-center text-[12px] text-subtle">{t('No chats match.', '没有匹配的对话。')}</div>
         )}
         {!filtering && projects.length === 0 && recents.length === 0 && (
           <div className="px-2 py-6 text-center text-[12px] leading-relaxed text-subtle">
-            {t('Chats will appear here, grouped by project.', '会话将按项目分组显示在这里。')}
+            {t('Chats will appear here, grouped by project.', '对话将按工作区归类显示在这里。')}
           </div>
         )}
       </div>

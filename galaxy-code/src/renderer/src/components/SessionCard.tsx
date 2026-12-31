@@ -2,6 +2,7 @@ import { Activity, AppWindow, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Chat } from '@shared/types'
 import { useStore, type PanelTab } from '../store'
+import { useT } from '../lib/i18n'
 import { TabFavicon } from './ui'
 import { cn } from '../lib/utils'
 import { openArtifactsTab, openBrowserNext, openExecutionMonitorTab } from './SidePanel'
@@ -64,6 +65,7 @@ function tabIcon(tab: PanelTab, favicon?: string): ReactNode {
 
 /** The chat's shortcuts: the open side panel tabs, the side panel's tools and the chat's artifacts, with the project it works in. */
 export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat: Chat; collapsed?: boolean; onCollapse?: (collapsed: boolean) => void }): ReactNode {
+  const t = useT()
   const project = useStore((s) => s.projects.find((entry) => entry.id === chat.projectId))
   const tabs = useStore((s) => s.panelTabs)
   const setPanel = useStore((s) => s.setPanel)
@@ -79,21 +81,21 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
   }
   const tools = (rail: boolean): ReactNode => (
     <>
-      {root && <CardRow rail={rail} icon={<FolderOpen size={14} />} label="Files" onClick={() => openTool('file')} />}
-      <CardRow rail={rail} icon={<GitCompare size={14} />} label="Changes" onClick={() => openTool('review')} />
-      <CardRow rail={rail} icon={<SquareTerminal size={14} />} label="Terminal" onClick={() => openTool('terminal')} />
-      <CardRow rail={rail} icon={<AppWindow size={14} />} label="Desktop Apps" onClick={() => useStore.getState().addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })} />
-      <CardRow rail={rail} icon={<Globe size={14} />} label="Browser" onClick={() => openTool('browser')} />
-      <CardRow rail={rail} icon={<MessagesSquare size={14} />} label="Side chat" onClick={() => void useStore.getState().openSideChat()} />
-      <CardRow rail={rail} icon={<Layers size={14} />} label="Artifacts" onClick={openArtifactsTab} />
-      <CardRow rail={rail} icon={<Activity size={14} />} label="Execution Monitor" onClick={() => openExecutionMonitorTab()} />
+      {root && <CardRow rail={rail} icon={<FolderOpen size={14} />} label={t('Files', '文件')} onClick={() => openTool('file')} />}
+      <CardRow rail={rail} icon={<GitCompare size={14} />} label={t('Changes', '变更差异')} onClick={() => openTool('review')} />
+      <CardRow rail={rail} icon={<SquareTerminal size={14} />} label={t('Terminal', '终端')} onClick={() => openTool('terminal')} />
+      <CardRow rail={rail} icon={<AppWindow size={14} />} label={t('Desktop Apps', '桌面应用')} onClick={() => useStore.getState().addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })} />
+      <CardRow rail={rail} icon={<Globe size={14} />} label={t('Browser', '内置浏览器')} onClick={() => openTool('browser')} />
+      <CardRow rail={rail} icon={<MessagesSquare size={14} />} label={t('Side chat', '侧边对话')} onClick={() => void useStore.getState().openSideChat()} />
+      <CardRow rail={rail} icon={<Layers size={14} />} label={t('Artifacts', '产物')} onClick={openArtifactsTab} />
+      <CardRow rail={rail} icon={<Activity size={14} />} label={t('Execution Monitor', '智能体监控')} onClick={() => openExecutionMonitorTab()} />
     </>
   )
   const rail = collapsed
-  const collapse = onCollapse && <button type="button" title="Collapse" aria-label="Collapse" onClick={() => onCollapse(true)} className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-hover hover:text-fg"><ChevronsRight size={16} /></button>
+  const collapse = onCollapse && <button type="button" title={t('Collapse', '收起')} aria-label={t('Collapse', '收起')} onClick={() => onCollapse(true)} className="-my-1 ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-hover hover:text-fg"><ChevronsRight size={16} /></button>
   if (rail) return (
     <div className="flex flex-col items-center gap-0.5 p-1.5">
-      <button type="button" title="Expand" aria-label="Expand" onClick={() => onCollapse?.(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-hover text-subtle hover:text-fg"><ChevronsLeft size={16} /></button>
+      <button type="button" title={t('Expand', '展开')} aria-label={t('Expand', '展开')} onClick={() => onCollapse?.(false)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-hover text-subtle hover:text-fg"><ChevronsLeft size={16} /></button>
       {tools(true)}
     </div>
   )
@@ -101,12 +103,12 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
     <div className="p-2">
       {tabs.length > 0 && (
         <div className="mb-3">
-          <div className="flex items-center truncate px-2.5 pb-1 pt-1 text-[12px] text-subtle">Open Tabs{collapse}</div>
+          <div className="flex items-center truncate px-2.5 pb-1 pt-1 text-[12px] text-subtle">{t('Open Tabs', '已打开标签')}{collapse}</div>
           {tabs.map((tab) => <CardRow key={tab.id} icon={tabIcon(tab, browserStates[tab.id]?.favicon)} label={tab.customTitle ?? (tab.type === 'browser' ? browserStates[tab.id]?.title || tab.title : tab.title)} onClick={() => setPanel(true, tab.id)} />)}
         </div>
       )}
       <div className="flex items-center px-2.5 pb-1 pt-1 text-[12px] text-subtle" title={root ?? undefined}>
-        <span className="min-w-0 truncate">On {project?.name ?? 'No project'}{chat.worktree ? ` · ${chat.worktree.branch}` : ''}</span>{!tabs.length && collapse}
+        <span className="min-w-0 truncate">{t(`On ${project?.name ?? 'No project'}`, `当前工作区 · ${project?.name ?? '未关联工作区'}`)}{chat.worktree ? ` · ${chat.worktree.branch}` : ''}</span>{!tabs.length && collapse}
       </div>
       <div>{tools(false)}</div>
     </div>

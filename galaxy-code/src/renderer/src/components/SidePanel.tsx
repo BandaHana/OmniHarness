@@ -1287,6 +1287,7 @@ let fileClipboard: { projectId: string; path: string; relativePath: string; cut:
 const REVEAL_LABEL = /Mac/i.test(navigator.platform) ? 'Reveal in Finder' : 'Show in Folder'
 
 export function SidePanel({ root, covered }: { root: string | null; covered: boolean }): ReactNode {
+  const t = useT()
   const tab = useStore((s) => s.panelTab)
   const newUi = useStore((s) => s.settings.newUi)
   const tabs = useStore((s) => s.panelTabs)
@@ -1382,7 +1383,26 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
   }, [tabs])
   const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
   const contextTab = tabs.find((entry) => entry.id === context?.id)
-  const titleFor = (entry: PanelTab): string => (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
+  const localizeTabTitle = (title: string): string => {
+    switch (title) {
+      case 'Plan': return t('Plan', '实施计划')
+      case 'Task': return t('Task', '任务清单')
+      case 'Execution': return t('Execution', '智能体监控')
+      case 'Artifacts': return t('Artifacts', '产物')
+      case 'Changes': return t('Changes', '变更差异')
+      case 'Terminal': return t('Terminal', '终端')
+      case 'Files': return t('Files', '文件')
+      case 'Browser': return t('Browser', '浏览器')
+      case 'New tab': return t('New tab', '新标签')
+      case 'Side chat': return t('Side chat', '侧边对话')
+      case 'Desktop Apps': return t('Desktop Apps', '桌面应用')
+      default: return title
+    }
+  }
+  const titleFor = (entry: PanelTab): string => {
+    const raw = (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
+    return entry.customTitle ? raw : localizeTabTitle(raw)
+  }
   /** The file a tab shows: a file tab's own, or the one open in a Files tab. Project actions need it inside a project. */
   type TabFile = { tab: PanelTab; path: string; projectId: string | null; chatId: string | null; relativePath: string | null }
   const tabFile = (entry: PanelTab): TabFile | null => {
@@ -1504,12 +1524,12 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
               onPointerDown={(event) => startTabDrag(event, entry.id)}
               onClickCapture={(event) => { if (dragMoved.current) { event.stopPropagation(); event.preventDefault(); dragMoved.current = false } }}
               onContextMenu={(event) => { event.preventDefault(); setContext({ id: entry.id, x: event.clientX, y: event.clientY }) }}
-              className={cn('tab-enter group/tab flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors', active ? 'relative bg-hover text-fg' : 'text-muted hover:bg-hover/60 hover:text-fg', drag?.id === entry.id && 'relative z-10 bg-elev text-fg shadow-[0_4px_14px_rgb(0_0_0/0.18)]')}
+              className={cn('tab-enter group/tab flex h-8 items-center rounded-lg px-2.5 text-[13px] transition-colors', active ? 'relative bg-active font-medium text-fg' : 'text-muted hover:bg-hover/60 hover:text-fg', drag?.id === entry.id && 'relative z-10 bg-elev text-fg shadow-[0_4px_14px_rgb(0_0_0/0.18)]')}
               data-dragging={drag?.id === entry.id || undefined}
               style={{ flex: '0 1 auto', width: 140, minWidth: 72, ...tabShift(entry.id) }}
             >
               {renaming === entry.id ? <input autoFocus value={renameValue} aria-label="Tab name" onChange={(event) => setRenameValue(event.target.value)} onBlur={commitRename} onKeyDown={(event) => { if (event.key === 'Enter') commitRename(); if (event.key === 'Escape') setRenaming(null) }} className="min-w-0 flex-1 rounded border border-line-strong bg-elev px-1 text-[12px] text-fg" /> : <button type="button" onClick={() => setPanel(true, entry.id)} className="flex h-full min-w-0 flex-1 items-center gap-2" title={title}>
-                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'desktop' && entry.icon ? <img src={entry.icon} alt="" className="h-[14px] w-[14px] shrink-0" /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className="shrink-0" />}
+                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'desktop' && entry.icon ? <img src={entry.icon} alt="" className="h-[14px] w-[14px] shrink-0" /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className={cn('shrink-0', active && 'text-accent')} />}
                 <span className="min-w-0 truncate">{title}</span>
               </button>}
               <button
@@ -1581,7 +1601,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
             {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
           </div>
         })}
-        {!activeTab && <Placeholder icon={<Plus size={22} />} title="Open a tab" detail="Select a tab above, or use + to open a new tab." />}
+        {!activeTab && <Placeholder icon={<Plus size={22} />} title={t('Open a tab', '打开工作区面板')} detail={t('Select a tab above, or use + to open a new tab.', '请选择上方标签，或点击 + 新建面板。')} />}
       </div>
       <CloseSideChatDialog />
     </div>
@@ -1604,12 +1624,25 @@ const URL_LIKE = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+(:\d+)?(\/|$))/i
 
 /** The + button beside the tabs: a search field that opens a URL or a file, then the tools. */
 function NewTabMenu({ root }: { root: string | null }): ReactNode {
+  const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const close = useCallback(() => { setOpen(false); setQuery('') }, [])
+  const labelFor = (item: (typeof NEW_TAB_MENU)[number]): string => {
+    switch (item.type) {
+      case 'file': return t('Files', '文件')
+      case 'review': return t('Changes', '变更差异')
+      case 'terminal': return t('Terminal', '终端')
+      case 'browser': return t('Browser', '内置浏览器')
+      case 'desktop': return t('Desktop Apps', '桌面应用')
+      case 'side': return t('Side chat', '侧边对话')
+      case 'artifacts': return t('Artifacts', '产物')
+      case 'execution': return t('Execution Monitor', '智能体监控')
+    }
+  }
   const text = query.trim()
-  const items = NEW_TAB_MENU.filter((item) => !text || item.label.toLowerCase().includes(text.toLowerCase()))
+  const items = NEW_TAB_MENU.filter((item) => !text || item.label.toLowerCase().includes(text.toLowerCase()) || labelFor(item).toLowerCase().includes(text.toLowerCase()))
   const run = (type: (typeof NEW_TAB_MENU)[number]['type']): void => {
     close()
     const store = useStore.getState()
@@ -1643,16 +1676,16 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
           <input
             autoFocus
             value={query}
-            aria-label="Open file or URL"
-            placeholder="Open file, URL…"
+            aria-label={t('Open file or URL', '打开文件或网址')}
+            placeholder={t('Open file, URL…', '打开文件或网址…')}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submit() } if (event.key === 'Escape') close() }}
             className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle"
           />
         </div>
         <div role="menu" className="p-1">
-          {items.map(({ type, label, Icon }) => <MenuItem key={type} icon={<Icon size={14} />} label={label} disabled={type === 'file' && !root} onClick={() => run(type)} />)}
-          {!items.length && <div className="px-2 py-1.5 text-[12px] text-subtle">Press Enter to open “{text}”</div>}
+          {items.map((item) => <MenuItem key={item.type} icon={<item.Icon size={14} />} label={labelFor(item)} disabled={item.type === 'file' && !root} onClick={() => run(item.type)} />)}
+          {!items.length && <div className="px-2 py-1.5 text-[12px] text-subtle">{t(`Press Enter to open “${text}”`, `按 Enter 打开 “${text}”`)}</div>}
         </div>
       </Popover>
     </>

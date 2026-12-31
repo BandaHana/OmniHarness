@@ -68,7 +68,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
   }
 
   return (
-    <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', sidebarOpen ? 'pl-2' : platform === 'darwin' ? 'pl-[84px]' : 'pl-2')}>
+    <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', chat && 'border-b border-line/60', sidebarOpen ? 'pl-2' : platform === 'darwin' ? 'pl-[84px]' : 'pl-2')}>
       {!sidebarOpen && (
         <>
           <IconButton label={t('Show sidebar', '显示侧边栏')} onClick={() => useStore.setState({ sidebarOpen: true })}>
@@ -156,7 +156,7 @@ function Welcome(): ReactNode {
         {project && (
           <div className="mb-1 text-[12px] text-subtle">{project.name}</div>
         )}
-        <h1 className="m-0 text-[21px] font-semibold tracking-[-0.02em] text-fg">
+        <h1 className="m-0 text-[22px] font-semibold tracking-[-0.025em] text-fg">
           {t('Start a task', '开始一个新任务')}
         </h1>
       </div>
@@ -166,7 +166,7 @@ function Welcome(): ReactNode {
           <button
             type="button"
             onClick={() => useStore.setState({ settingsOpen: 'providers' })}
-            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 text-left text-[12.5px] text-fg transition-colors hover:bg-warn/12"
+            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/20 bg-warn/6 px-3 text-left text-[12.5px] text-fg transition-colors hover:bg-warn/10"
           >
             <CircleAlert size={13.5} className="shrink-0 text-warn" />
             <span className="min-w-0 flex-1 truncate">
