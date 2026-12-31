@@ -220,12 +220,12 @@ const server = createServer(async (req, res) => {
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 // Stub only the three expected native memory dialogs in the disposable Main copy.
-const memoryDialog = 'const confirmMemoryAction = async (message, detail2) => {'
+const memoryDialog = 'const confirmMemoryAction = async (message, detail2, zh) => {'
 replaceOnce(memoryDialog, memoryDialog + `
     const allowed = new Map([
-      ['Confirm project memory change', 'Golden memory 75B'],
-      ['Allow project memory sharing', 'Runtime: galaxy-native'],
-      ['Share project memory with galaxy-native', 'Golden memory 75B']
+      ['确认修改项目记忆', 'Golden memory 75B'],
+      ['允许共享项目记忆', '目标运行环境：galaxy-native'],
+      ['向以下运行环境共享项目记忆：galaxy-native', 'Golden memory 75B']
     ])
     if (allowed.has(message) && detail2.includes(allowed.get(message))) return
     throw new Error('Unexpected memory prompt')

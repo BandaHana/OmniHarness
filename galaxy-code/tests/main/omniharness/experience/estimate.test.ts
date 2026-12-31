@@ -32,6 +32,8 @@ describe('Main historical estimate', () => {
     expect(estimateTask(task, [{ ...event, taskId: 'other' }], history, now).kind).toBe('unknown')
   })
   it('does not estimate cancellation, terminal tasks or elapsed history', () => {
+    expect(estimateTask({ ...task, status: 'completed' }, [], [], now).reason).toBe('任务已完成。')
+    expect(estimateTask({ ...task, status: 'cancelled' }, [], [], now).reason).toBe('任务已取消。')
     for (const status of ['cancelling', 'cancelled', 'completed', 'recovery_required'] as const) {
       expect(estimateTask({ ...task, status }, [event], history, now).remaining).toBeNull()
     }

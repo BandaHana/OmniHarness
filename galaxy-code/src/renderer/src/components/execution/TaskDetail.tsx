@@ -30,6 +30,14 @@ import { ProgressPanel } from './ProgressPanel'
 import { ProposalStatusCard } from './ProposalStatusCard'
 import { formatUtcShort, isAbnormalTone, toneBadgeClass, toneDotClass, toneTextClass } from './statusStyles'
 
+function recoveryReasonZh(reason: string): string {
+  return reason
+    .replace('Host restarted. No execution was resumed.', '应用已重启，任务未自动续跑。')
+    .replace('Stored runtime session has no live host authorization.', '先前会话的宿主授权已失效。')
+    .replace('Previous runtime termination is unconfirmed.', '应用无法确认先前的运行进程是否已退出。')
+    .replace('Chat or runtime session is unavailable.', '对话或运行会话不可用。')
+}
+
 function taskStatusLabelZh(status: string, fallback: string): string {
   switch (status) {
     case 'created': return '已创建'
@@ -245,10 +253,10 @@ export function TaskDetail({
                   <div className="font-medium">
                     {task.needsRecovery ? t('Recovery review required', '需要恢复核查') : t('Task failure reason', '任务失败原因')}
                   </div>
-                  <p className="selectable mt-0.5 whitespace-pre-wrap break-words text-muted">{task.failureReason}</p>
+                  <p className="selectable mt-0.5 whitespace-pre-wrap break-words text-muted">{task.needsRecovery ? t(task.failureReason, recoveryReasonZh(task.failureReason)) : task.failureReason}</p>
                   {task.needsRecovery && (
                     <p className="mt-1 text-[11.5px] text-subtle">
-                      {t('Inspect workspace changes before starting a new Build with fresh approval.', '请先检查工作区变化，再使用全新审批启动新的 Build。')}
+                      {t('Inspect workspace changes before starting a new Build with fresh approval.', '请先检查工作区变化，重新审批后再启动新任务。')}
                     </p>
                   )}
                 </div>
@@ -256,7 +264,7 @@ export function TaskDetail({
             )}
 
             {recoveryPanel}
-            <ProgressPanel progress={progress} estimate={estimate?.taskId === task.taskId && estimate.generation === task.executionGeneration ? estimate : null} fixture={isFixture} />
+            <ProgressPanel completed={task.status === 'completed'} progress={progress} estimate={estimate?.taskId === task.taskId && estimate.generation === task.executionGeneration ? estimate : null} fixture={isFixture} />
             {proposal && (
               <ProposalStatusCard
                 proposal={proposal}

@@ -1298,7 +1298,7 @@ export function PresentTool({ item }: { item: ToolItem }): ReactNode {
     : item.title === 'Updated Plan'
       ? t('Updated Plan', '已更新方案')
       : item.title
-  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name} label={planLabel} />
+  if (item.status === 'done' && files.length === 1 && isPlanPath(files[0].path)) return <PlanCard path={files[0].path} name={files[0].name === 'Plan' ? t('Plan', '实施方案') : files[0].name} label={planLabel} />
   if (item.status !== 'done' || files.length === 0) {
     return <Row icon={item.title === 'Plan' ? <FileText size={13.5} className="text-subtle" /> : <FileIcon size={13.5} className="text-subtle" />} title={item.title} live={isLive(item)} trailing={<StatusMark item={item} />} />
   }

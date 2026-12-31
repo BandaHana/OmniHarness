@@ -30,12 +30,19 @@ function runtimeStatusZh(status: string, fallback: string): string {
     case 'stopped': return '已停止'
     case 'failed': return '失败'
     case 'restricted': return '受限（Restricted）'
-    case 'unverified': return '未验证'
+    case 'unverified': return '能力未验证'
     default: return fallback
   }
 }
 
-export function RuntimeStatusStrip({ runtimes }: { runtimes: readonly RuntimeStatusView[] }): ReactNode {
+function RuntimeLabel({ runtime, completed }: { runtime: RuntimeStatusView; completed?: boolean }): ReactNode {
+  const t = useT()
+  const label = runtime.isUnverified ? t('Unverified capabilities', '能力未验证')
+    : t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))
+  return completed ? t('Completed task · ', '有已完成任务 · ') + label : label
+}
+
+export function RuntimeStatusStrip({ runtimes, completedRuntimes }: { completedRuntimes?: ReadonlySet<string>; runtimes: readonly RuntimeStatusView[] }): ReactNode {
   const t = useT()
   if (runtimes.length === 0) return null
   return (
@@ -52,10 +59,10 @@ export function RuntimeStatusStrip({ runtimes }: { runtimes: readonly RuntimeSta
             <span className="font-medium">{runtime.displayName}</span>
             {abnormal ? (
               <span className={cn('rounded border px-1 py-0 text-[10.5px] font-medium', toneBadgeClass(runtime.statusTone))}>
-                {t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}
+                <RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} />
               </span>
             ) : (
-              <span className="text-subtle">{t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}</span>
+              <span className="text-subtle"><RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} /></span>
             )}
             {runtime.isFixture && <span className="text-subtle">(fixture)</span>}
           </span>
@@ -67,11 +74,13 @@ export function RuntimeStatusStrip({ runtimes }: { runtimes: readonly RuntimeSta
 
 export function RuntimeStatusPanel({
   runtimes,
+  completedRuntimes,
   showAllFixtureStates = false,
   onToggleAllFixtureStates,
   canToggleFixtureStates = false
 }: {
   runtimes: readonly RuntimeStatusView[]
+  completedRuntimes?: ReadonlySet<string>
   showAllFixtureStates?: boolean
   onToggleAllFixtureStates?: () => void
   canToggleFixtureStates?: boolean
@@ -119,11 +128,11 @@ export function RuntimeStatusPanel({
                     <span className="text-[13px] font-medium text-fg">{runtime.displayName}</span>
                     {isAbnormalRuntimeStatus(runtime.status) ? (
                       <span className={cn('rounded border px-1.5 py-0.5 text-[11px] font-medium', toneBadgeClass(runtime.statusTone))}>
-                        {t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}
+                        <RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} />
                       </span>
                     ) : (
                       <span className={cn('text-[11.5px]', toneTextClass(runtime.statusTone))}>
-                        {t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))}
+                        <RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} />
                       </span>
                     )}
                     {runtime.isFixture && (
@@ -135,7 +144,7 @@ export function RuntimeStatusPanel({
                       {runtime.activeTaskCount} {t(runtime.activeTaskCount === 1 ? 'active task' : 'active tasks', '个活跃任务')}
                     </span>
                   </div>
-                  <p className="mt-1 text-[12px] text-muted">{runtime.policySummary}</p>
+                  <p className="mt-1 text-[12px] text-muted">{runtime.isFixture ? runtime.policySummary : t(runtime.policySummary, runtime.isRestricted ? '宿主操作受限于 ACP 策略。' : '尚无完整的能力验证结果。')}</p>
                   <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-subtle">
                     <span>ID: <span className="font-mono text-muted">{runtime.runtimeId}</span></span>
                     <span>{t('Snapshot:', '快照：')} <span className="font-mono text-muted">{runtime.snapshotId ?? t('none', '无')}</span></span>
@@ -165,7 +174,7 @@ export function RuntimeStatusPanel({
 
               {runtime.capabilityNotice ? (
                 <div className="mt-3 rounded-lg bg-bg px-3 py-2 text-[12px] text-muted">
-                  {runtime.capabilityNotice}
+                  {t(runtime.capabilityNotice, '暂无能力快照。任务完成仅代表该次执行结果，不能据此确认全部能力。')}
                 </div>
               ) : (
                 <details className="mt-3 border-t border-line pt-2.5 text-[11.5px]">

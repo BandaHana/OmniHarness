@@ -6,8 +6,15 @@ export function estimateTask(task: ExecutionTask, events: readonly ExecutionEven
   const base: TaskEstimate = { taskId: task.taskId, generation: task.executionGeneration,
     observedAt: new Date(now).toISOString(), expiresAt: new Date(now + 15000).toISOString(),
     kind: 'unknown', confidence: 'unknown', remaining: null, sampleCount: 0, reason: '可信历史数据不足。' }
+  if (task.status !== 'running') {
+    const reasons = {
+      created: '任务尚未开始。', validating: '正在校验任务。', queued: '任务正在排队。', starting: '正在启动任务。',
+      cancelling: '正在取消任务。', cancelled: '任务已取消。', completed: '任务已完成。', failed: '任务已失败。',
+      interrupted: '任务已中断。', recovery_required: '任务需要恢复。'
+    }
+    return { ...base, reason: reasons[task.status] }
+  }
   if (!task.projectId) return { ...base, reason: '项目身份未知。' }
-  if (task.status !== 'running') return { ...base, reason: '任务未运行或已取消。' }
   const start = task.startedAt ? Date.parse(task.startedAt) : NaN
   const host = events.filter((e) => e.taskId === task.taskId && e.runtimeId === task.runtimeId &&
     e.source === 'host' && e.evidence === 'host-recorded' &&

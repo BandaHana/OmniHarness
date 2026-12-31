@@ -46,7 +46,7 @@ export function RecoveryPanel({ task, onInspect, onOpenChat }: {
           ? t('The persisted lifecycle shows execution never started.', '持久化状态显示任务尚未进入实际执行。')
           : t(
               `Runtime termination is ${recovery.termination}. Inspect external processes and workspace before considering another Build.`,
-              `上一运行终止状态为 ${recovery.termination}。请先检查外部进程与工作区变更，再决定是否重新 Build。`
+              '尚无法确认上次运行是否已停止。请先检查外部进程与工作区变更，再决定是否重新执行。'
             )}
       </p>
       <div className="flex flex-wrap gap-2">

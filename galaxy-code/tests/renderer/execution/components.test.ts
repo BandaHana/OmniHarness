@@ -246,6 +246,14 @@ describe('execution UI components', () => {
     expect(html).toContain('No backend capability snapshot available')
   })
 
+  it('distinguishes a completed task from verified runtime capabilities', () => {
+    const runtime = FIXTURE_ALL_RUNTIME_STATES.map(mapRuntimeStatus).find(r => r.isUnverified)!
+    const html = renderToStaticMarkup(createElement(RuntimeStatusPanel, {
+      runtimes: [runtime], completedRuntimes: new Set([runtime.runtimeId])
+    }))
+    expect(html).toContain('Completed task · Unverified capabilities')
+  })
+
   it('renders ProposalStatusCard and ProgressPanel honestly', () => {
     const simpleProposal = mapProposalStatus(FIXTURE_PROPOSALS['prop-fx-docs'])!
     const proposalHtml = renderToStaticMarkup(createElement(ProposalStatusCard, { proposal: simpleProposal }))
@@ -267,6 +275,10 @@ describe('execution UI components', () => {
     const fresh = renderToStaticMarkup(createElement(ProgressPanel, { progress, estimate }))
     expect(fresh).toContain('Main low confidence')
     expect(fresh).not.toContain('Unavailable (unknown)')
+    const completed = renderToStaticMarkup(createElement(ProgressPanel, { progress, completed: true, estimate }))
+    expect(completed).toContain('Completed')
+    expect(completed).not.toContain('Main low confidence')
+    expect(completed).not.toContain('Unavailable (unknown)')
     const expired = renderToStaticMarkup(createElement(ProgressPanel, { progress, estimate: { ...estimate, expiresAt: '2000-01-01T00:00:00Z' } }))
     expect(expired).toContain('Unavailable (unknown)')
     expect(renderToStaticMarkup(createElement(ProgressPanel, { progress }))).toContain('Unavailable (unknown)')

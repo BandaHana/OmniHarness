@@ -586,11 +586,12 @@ function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): Reac
 }
 
 function AddMenu({ onAdd }: { onAdd(): void }): ReactNode {
+  const t = useT()
   return (
     <button
       type="button"
-      title="Add context"
-      aria-label="Add context"
+      title={t('Add context', '添加上下文')}
+      aria-label={t('Add context', '添加上下文')}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onAdd}
       className="composer-bubble flex h-6 w-6 items-center justify-center rounded-full bg-active text-muted transition-colors hover:bg-hover hover:text-fg"
@@ -1548,7 +1549,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             ) : running && !canSend ? (
               <button
                 type="button"
-                title="Stop"
+                title={t('Stop', '停止')}
                 onClick={() => chat && void window.galaxy.chats.stop(chat.id)}
                 className="composer-bubble ml-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-85"
               >
@@ -1557,7 +1558,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             ) : (
               <button
                 type="button"
-                title={running ? 'Queue message' : 'Send'}
+                title={running ? t('Queue message', '排队发送') : t('Send', '发送')}
                 disabled={!canSend}
                 onClick={() => void submit()}
                 className={cn(

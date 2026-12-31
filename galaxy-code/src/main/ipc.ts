@@ -132,12 +132,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
   const tabWindows = new Map<string, number>()
   const unownedOutput = new Map<string, UiEvent[]>()
   const requestWindow = (): BrowserWindow | null => source.getStore() ?? getWindow()
-  const confirmMemoryAction = async (message: string, detail: string): Promise<void> => {
+  const confirmMemoryAction = async (message: string, detail: string, zh: boolean): Promise<void> => {
     const win = requestWindow()
     if (!win || win.isDestroyed()) throw new Error('Confirmation window is unavailable.')
     const decision = await dialog.showMessageBox(win, { type: 'question', message, detail,
-      buttons: ['Cancel', 'Confirm'], defaultId: 0, cancelId: 0, noLink: true })
-    if (decision.response !== 1) throw new Error('Action cancelled.')
+      buttons: zh ? ['取消', '确认'] : ['Cancel', 'Confirm'], defaultId: 0, cancelId: 0, noLink: true })
+    if (decision.response !== 1) throw new Error(zh ? '操作已取消。' : 'Action cancelled.')
   }
   const byId = (id?: number): BrowserWindow | null => getWindows().find((win) => win.id === id && !win.isDestroyed()) ?? null
   const chatWindow = (chatId: string): BrowserWindow | null => byId(chatWindows.get(chatId)) ?? getWindow()
@@ -364,10 +364,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'handoff.targets': (chatId: string) => manager.handoffTargets(chatId),
     'handoff.preview': (chatId: string, request: HandoffRequest) => manager.previewHandoff(chatId, request),
     'handoff.cancel': async (chatId: string, token: string) => manager.cancelHandoff(chatId, token),
-    'handoff.confirm': async (chatId: string, token: string) => {
+    'handoff.confirm': async (chatId: string, token: string, zh = false) => {
       const brief = manager.handoffConfirmation(chatId, token)
       try {
-        await confirmMemoryAction('Confirm cross-runtime handoff', JSON.stringify(brief, null, 2))
+        await confirmMemoryAction(zh ? '确认跨运行环境交接' : 'Confirm cross-runtime handoff', JSON.stringify(brief, null, 2), zh)
         return await manager.confirmHandoff(chatId, token)
       } finally { manager.cancelHandoff(chatId, token) }
     },
@@ -375,24 +375,26 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'verification.inspect': (chatId: string, taskId: string) => scopeVerification.inspect(manager.memoryProject(chatId), taskId),
     'memory.view': (chatId: string) => projectMemory.view(manager.memoryProject(chatId)),
     'memory.prepareEdit': (chatId: string, edit: MemoryEdit) => projectMemory.prepare(manager.memoryProject(chatId), chatId, edit),
-    'memory.confirmEdit': async (chatId: string, token: string) => {
+    'memory.confirmEdit': async (chatId: string, token: string, zh = false) => {
       const projectId = manager.memoryProject(chatId)
       const edit = await projectMemory.confirmation(projectId, chatId, token)
-      await confirmMemoryAction('Confirm project memory change', JSON.stringify(edit, null, 2))
+      await confirmMemoryAction(zh ? '确认修改项目记忆' : 'Confirm project memory change', JSON.stringify(edit, null, 2), zh)
       if (manager.memoryProject(chatId) !== projectId) throw new Error('Project changed.')
       return projectMemory.confirm(projectId, chatId, token)
     },
-    'memory.setSharing': async (chatId: string, runtimeId: MemoryRuntimeId, allowed: boolean) => {
+    'memory.setSharing': async (chatId: string, runtimeId: MemoryRuntimeId, allowed: boolean, zh = false) => {
       const projectId = manager.memoryProject(chatId)
-      if (allowed === true) await confirmMemoryAction('Allow project memory sharing', 'Runtime: ' + runtimeId + '\nEach turn still requires a separate selection.')
+      if (allowed === true) await confirmMemoryAction(zh ? '允许共享项目记忆' : 'Allow project memory sharing',
+        zh ? '目标运行环境：' + runtimeId + '\n每轮仍需单独选择共享内容。' : 'Runtime: ' + runtimeId + '\nEach turn still requires a separate selection.', zh)
       if (manager.memoryProject(chatId) !== projectId) throw new Error('Project changed.')
       return projectMemory.sharing(projectId, runtimeId, allowed)
     },
-    'memory.grant': async (chatId: string, runtimeId: MemoryRuntimeId, refs: MemoryRef[]) => {
+    'memory.grant': async (chatId: string, runtimeId: MemoryRuntimeId, refs: MemoryRef[], zh = false) => {
       const target = await manager.memoryGrantRecipient(chatId)
       if (target.runtimeId !== runtimeId) throw new Error('Select the recipient runtime in this chat first.')
       const entries = await projectMemory.previewGrant(target, refs)
-      await confirmMemoryAction('Share project memory with ' + runtimeId, entries.map((e) => 'r' + e.revision + ': ' + e.content).join('\n\n'))
+      await confirmMemoryAction((zh ? '向以下运行环境共享项目记忆：' : 'Share project memory with ') + runtimeId,
+        entries.map((e) => 'r' + e.revision + ': ' + e.content).join('\n\n'), zh)
       if (JSON.stringify(await manager.memoryGrantRecipient(chatId)) !== JSON.stringify(target)) throw new Error('Memory recipient changed.')
       return projectMemory.grant(target, refs)
     },

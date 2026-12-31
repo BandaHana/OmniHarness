@@ -124,12 +124,12 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
           <SentComments comments={sentComments} />
         </div>
       )}
-      {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? t('Plan mode', 'Plan 模式') : item.mode === 'multitask' ? t('Multitask mode', 'Multitask 模式') : t('Ask mode', 'Ask 模式')}</div>}
+      {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? t('Plan mode', '方案对齐模式') : item.mode === 'multitask' ? t('Multitask mode', '多任务模式') : t('Ask mode', '只读问答模式')}</div>}
       {item.plan ? (
         <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl border border-line bg-elev px-3 py-2.5 text-left transition-colors hover:border-line-strong">
           <div className="flex items-center gap-2">
             <FileText size={14} className="shrink-0 text-muted" />
-            <span className="shrink-0 text-[13px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : t('Build plan', '执行方案')}</span>
+            <span className="shrink-0 text-[13px] font-medium text-fg">{item.proposal ? t('Build', '执行') + ' v' + item.proposal.version : t('Build plan', '执行方案')}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
             {item.revertible && idle && (
               <IconButton label={t('Revert to before this message', '回退到此消息之前')} size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">

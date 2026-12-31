@@ -93,7 +93,10 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
     const current = lifetime.capture()
     setBusy(true); setError('')
     try { await action(); if (current()) await refresh() }
-    catch (e) { if (current()) setError(e instanceof Error ? e.message : String(e)) }
+    catch (e) {
+      const message = (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method 'galaxy:invoke': Error: /, '')
+      if (current() && message !== '操作已取消。' && message !== 'Action cancelled.') setError(message)
+    }
     finally { if (current()) setBusy(false) }
   }
   const prepare = (edit: MemoryEdit) => run(async () => {

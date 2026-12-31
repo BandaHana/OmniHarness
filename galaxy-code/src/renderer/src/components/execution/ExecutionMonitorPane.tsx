@@ -126,6 +126,9 @@ export function ExecutionMonitorView(props: ExecutionMonitorViewProps): ReactNod
     [mappedTasks, props.statusFilter, props.runtimeFilter, props.searchQuery]
   )
 
+  const completedRuntimes = useMemo(() => new Set(props.tasks
+    .filter(task => task.status === 'completed').map(task => task.runtimeId)), [props.tasks])
+
   const runtimeViews = useMemo(() => {
     const source = props.isFixture && props.showAllRuntimeFixtures
       ? FIXTURE_ALL_RUNTIME_STATES
@@ -248,7 +251,7 @@ export function ExecutionMonitorView(props: ExecutionMonitorViewProps): ReactNod
           </div>
         </div>
 
-        <RuntimeStatusStrip runtimes={stripRuntimes} />
+        <RuntimeStatusStrip completedRuntimes={completedRuntimes} runtimes={stripRuntimes} />
 
         {props.isFixture && (
           <div
@@ -278,6 +281,7 @@ export function ExecutionMonitorView(props: ExecutionMonitorViewProps): ReactNod
           <div className="h-full overflow-y-auto">
             {(props.runtimeError || props.error) && <div role="alert" className="p-3 text-danger">{props.runtimeError || props.error}</div>}
             <RuntimeStatusPanel
+              completedRuntimes={completedRuntimes}
               runtimes={runtimeViews}
               showAllFixtureStates={props.showAllRuntimeFixtures}
               canToggleFixtureStates={props.isFixture}

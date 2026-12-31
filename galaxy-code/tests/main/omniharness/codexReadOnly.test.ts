@@ -61,6 +61,11 @@ createInterface({ input: process.stdin }).on('line', line => {
     case 'initialize': return reply(request, {})
     case 'config/read': {
       const mcpServers = existsSync(join(process.cwd(), 'fixture-mcp-config')) ? { fixture: {} } : {}
+      const mode = join(process.cwd(), 'fixture-mcp-override')
+      if (existsSync(mode)) {
+        const disabled = process.argv.includes('mcp_servers.test-server.enabled=false') && readFileSync(mode, 'utf8') === 'honor'
+        return reply(request, { config: { mcp_servers: { 'test-server': { command: 'fixture', enabled: !disabled } } } })
+      }
       return reply(request, { config: { mcp_servers: mcpServers } })
     }
     case 'thread/start':
@@ -79,10 +84,10 @@ createInterface({ input: process.stdin }).on('line', line => {
       reply(request, { turn: active })
       print({ method: 'item/fileChange/requestApproval', id: 900, params: { threadId, itemId: 'write-denied' } })
       if (tool) {
-        const markdown = '---\\nname: Codex fixture\\n---\\n## 任务目标\\n' + (input.includes('纠错类别') ? 'Corrected fixture goal' : input.includes('Check outside scope') ? 'Check outside scope' : 'Add fixture output')
+        const markdown = '---\\nname: Codex fixture\\n---\\n## 任务目标\\n' + (input.includes('纠错类别') ? 'Corrected fixture goal' : input.includes('Check outside scope') ? 'Check outside scope' : 'Add fixture output') + '\\n## 预计文件或模块\\n- codex-output.txt'
         const path = input.includes('Check outside scope') ? 'redirect/outside-edit.txt' : 'codex-output.txt'
         const patch = '*** Begin Patch\\n*** Add File: ' + path + '\\n+approved fixture\\n+\\n*** End Patch'
-        const args = tool === 'omniharness_save_plan' ? { markdown } : { patch }
+        const args = tool === 'omniharness_save_plan' ? { markdown: input.includes('Prose only case') ? 'Only change greeting.txt' : markdown } : { patch }
         print({ id: 901, method: 'item/tool/call', params: { threadId, turnId: 'stale-turn', callId: 'stale', tool, arguments: args } })
         print({ id: 902, method: 'item/tool/call', params: { threadId, turnId, callId: 'active', tool, arguments: args } })
         return
@@ -381,4 +386,27 @@ it('uses an explicitly selected project memory revision in another Codex chat fo
   expect((await projectMemory.view(target.projectId!)).audits).toEqual([expect.objectContaining({
     recipient, state: 'attached', entries: [expect.objectContaining({ id: entry.id, revision: entry.revision })]
   })])
+})
+
+it.each(['honor', 'ignore'])('checks effective MCP settings before any thread (%s overrides)', async (mode) => {
+  const file = join(project, 'fixture-mcp-override')
+  await writeFile(file, mode)
+  try {
+    const chat = newChat()
+    const before = (await requests()).length
+    await manager.send({ chatId: chat.id, text: 'Read greeting.txt', attachments: [] })
+    await vi.waitFor(() => expect(mode === 'honor' ? manager.items(chat.id).some(i => i.kind === 'turn') : chat.status === 'error').toBe(true))
+    const traffic = (await requests()).slice(before)
+    expect(traffic.filter(r => r.method === 'config/read')).toHaveLength(2)
+    expect(traffic.filter(r => r.method === 'thread/start')).toHaveLength(mode === 'honor' ? 1 : 0)
+    expect(traffic.filter(r => r.method === 'turn/start')).toHaveLength(mode === 'honor' ? 1 : 0)
+  } finally { await rm(file) }
+})
+
+it('rejects a prose-only proposal without treating a file mention as approved scope', async () => {
+  const chat = newChat('local')
+  await manager.send({ chatId: chat.id, text: 'Prose only case', attachments: [], mode: 'plan' })
+  await vi.waitFor(() => expect(chat.status).toBe('error'))
+  expect(chat.error).toContain('without submitting a proposal')
+  await expect(readFile(planDraftPath(chat.id))).rejects.toMatchObject({ code: 'ENOENT' })
 })

@@ -11,6 +11,12 @@ const call =
   (...args: unknown[]): Promise<never> =>
     ipcRenderer.invoke(IPC_INVOKE, path, args) as Promise<never>
 
+// Only the locale crosses this boundary. Main constructs every confirmation itself.
+const localizedCall = (path: string) => (...args: unknown[]): Promise<never> => {
+  const { document } = globalThis as { document?: { documentElement?: { lang?: string } } }
+  return call(path)(...args, document?.documentElement?.lang === 'zh-CN')
+}
+
 function subscribe<T>(channel: string, listener: (event: T) => void): () => void {
   const handler = (_: unknown, payload: T): void => listener(payload)
   ipcRenderer.on(channel, handler)
@@ -21,7 +27,7 @@ const api: GalaxyApi = {
   experience: { estimate: call('experience.estimate'), projection: call('experience.projection'), search: call('experience.search') },
   handoff: {
     targets: call('handoff.targets'), preview: call('handoff.preview'),
-    confirm: call('handoff.confirm'), cancel: call('handoff.cancel')
+    confirm: localizedCall('handoff.confirm'), cancel: call('handoff.cancel')
   },
   scopeVerification: {
     history: call('verification.history'),
@@ -30,9 +36,9 @@ const api: GalaxyApi = {
   memory: {
     view: call('memory.view'),
     prepareEdit: call('memory.prepareEdit'),
-    confirmEdit: call('memory.confirmEdit'),
-    setSharing: call('memory.setSharing'),
-    grant: call('memory.grant'),
+    confirmEdit: localizedCall('memory.confirmEdit'),
+    setSharing: localizedCall('memory.setSharing'),
+    grant: localizedCall('memory.grant'),
     revoke: call('memory.revoke')
   },
   execution: {

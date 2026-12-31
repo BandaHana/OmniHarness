@@ -93,11 +93,11 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
   return (
     <>
       <div className={cn('plan-build flex shrink-0 items-stretch overflow-hidden', square ? 'rounded-md' : 'rounded-full', height, busy && 'opacity-70')}>
-        <button type="button" disabled={busy} onClick={() => setOpen(!open)} title={t('Review and build an approved proposal version', '审阅并基于已批准的方案版本执行 Build')} className={cn('flex items-center font-medium transition-colors hover:bg-black/10', size === 'sm' ? 'px-2.5' : 'px-3')}>
-          {review ? (review.canBuild ? t(`Review v${review.document.proposal.latestVersion} · Approved`, `审阅 v${review.document.proposal.latestVersion} · 已批准`) : t(`Review v${review.document.proposal.latestVersion}`, `审阅 v${review.document.proposal.latestVersion}`)) : t('Review & Build', '审阅并 Build')}
+        <button type="button" disabled={busy} onClick={() => setOpen(!open)} title={t('Review and build an approved proposal version', '审阅并基于已批准的方案版本执行')} className={cn('flex items-center font-medium transition-colors hover:bg-black/10', size === 'sm' ? 'px-2.5' : 'px-3')}>
+          {review ? (review.canBuild ? t(`Review v${review.document.proposal.latestVersion} · Approved`, `审阅 v${review.document.proposal.latestVersion} · 已批准`) : t(`Review v${review.document.proposal.latestVersion}`, `审阅 v${review.document.proposal.latestVersion}`)) : t('Review & Build', '审阅并执行')}
         </button>
         <span className="w-px bg-black/15" />
-        <button ref={anchor} type="button" aria-label={t('More build options', '更多 Build 选项')} onClick={() => setOpen(!open)} className={cn('flex items-center px-1.5 transition-colors hover:bg-black/10', open && 'bg-black/10')}>
+        <button ref={anchor} type="button" aria-label={t('More build options', '更多执行选项')} onClick={() => setOpen(!open)} className={cn('flex items-center px-1.5 transition-colors hover:bg-black/10', open && 'bg-black/10')}>
           <ChevronDown size={12} />
         </button>
       </div>
@@ -112,21 +112,21 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
             <select aria-label={t('Proposal version', '选择方案版本')} value={selected ?? ''} onChange={(event) => { setSelected(Number(event.target.value)); setShowDiff(false) }} className="min-w-0 flex-1 rounded-md border border-line bg-elev px-2 py-1 text-[13px] text-fg">
               {review.document.versions.map((entry) => <option key={entry.version} value={entry.version}>v{entry.version}{entry.version === review.document.proposal.latestVersion ? t(' · Current', ' · 当前') : t(' · Superseded', ' · 历史')}{review.document.approvals.some((approval) => approval.proposalVersion === entry.version && approval.status === 'approved') ? t(' · Reviewed', ' · 曾审阅') : ''}</option>)}
             </select>
-            <span className="text-[12px] text-muted">{status.replace('-', ' ')}</span>
+            <span className="text-[12px] text-muted">{t(status.replace('-', ' '), { 'awaiting-approval': '待批准', approved: '已批准', rejected: '已拒绝', revoked: '已撤销', superseded: '已被替代' }[status])}</span>
           </div>
           <div className="mt-1 break-all font-mono text-[10px] text-subtle" title={version.contentHash}>SHA-256 {version.contentHash}</div>
           {record?.status === 'approved' && <div className="mt-1 text-[12px] text-muted">{t(`Approved v${record.version}`, `已批准 v${record.version}`)} · {record.approvalScope.runtimeId} · {record.approvalScope.workspace}</div>}
           {latest && !review.draftMatches && <div className="mt-2 text-[12px] text-danger">{review.draftError ?? t('Saved draft changed or is missing. Refresh to review the current content.', '草稿已变更或丢失，请刷新核对当前内容。')}</div>}
-          {latest && record?.status === 'approved' && !review.canBuild && review.draftMatches && <div className="mt-2 text-[12px] text-muted">{t('Runtime or workspace changed. Review and approve for the selected runtime.', 'Runtime 或工作区已变化，请针对当前环境重新审阅并批准。')}</div>}
+          {latest && record?.status === 'approved' && !review.canBuild && review.draftMatches && <div className="mt-2 text-[12px] text-muted">{t('This approval was used or the runtime or workspace changed. Review and approve again.', '该审批已使用，或运行环境、工作区已变化。请重新审阅并批准。')}</div>}
           {version.parentVersion && <button className="mt-2 text-[12px] text-subtle hover:text-fg" type="button" onClick={() => setShowDiff(!showDiff)}>{showDiff ? t('Show full proposal', '查看完整方案') : t(`Compare v${version.parentVersion} → v${version.version}`, `比较 v${version.parentVersion} → v${version.version}`)}</button>}
           <pre className="mt-2 max-h-[38vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-line bg-elev p-2 text-[12px] leading-relaxed text-fg">{showDiff ? diff.map((part, i) => <span key={i} className={part.type === 'added' ? 'omni-diff-add' : part.type === 'removed' ? 'omni-diff-del line-through' : undefined}>{part.text}</span>) : version.content}</pre>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
             {latest && record?.status === 'approved' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('revoke')}>{t('Revoke approval', '撤销审批')}</button>}
             {latest && !running && review.scope && review.draftMatches && status !== 'rejected' && !review.canBuild && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('approve')}>{t(`Approve v${version.version}`, `批准 v${version.version}`)}</button>}
             {latest && !running && review.scope && review.draftMatches && status !== 'rejected' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('reject')}>{t(`Reject v${version.version}`, `拒绝 v${version.version}`)}</button>}
-            {latest && <button type="button" disabled={busy || !review.canBuild || !chatId} className="plan-build ml-auto rounded-md px-3 py-1 font-medium disabled:opacity-40" onClick={() => action(async () => { const current = lifetime.capture(); await buildPlan(chatId!, path, review); if (current()) setOpen(false) })}>{running ? t('Queue', '排队') : 'Build'} v{version.version}</button>}
+            {latest && <button type="button" disabled={busy || !review.canBuild || !chatId} className="plan-build ml-auto rounded-md px-3 py-1 font-medium disabled:opacity-40" onClick={() => action(async () => { const current = lifetime.capture(); await buildPlan(chatId!, path, review); if (current()) setOpen(false) })}>{running ? t('Queue', '排队') : t('Build', '执行')} v{version.version}</button>}
           </div>
-          {latest && status === 'rejected' && <div className="mt-1 text-[12px] text-muted">{t('Revise in Plan mode to create a new version.', '请在 Plan 模式下修订以生成新版本。')}</div>}
+          {latest && status === 'rejected' && <div className="mt-1 text-[12px] text-muted">{t('Revise in Plan mode to create a new version.', '请在方案对齐模式下修订以生成新版本。')}</div>}
           <ChatMenuRow label={t(`Copy v${version.version}`, `复制 v${version.version}`)} onClick={() => { void navigator.clipboard.writeText(version.content).then(() => notify(t('Copied the proposal.', '已复制方案内容。'))) }} />
         </>}
         {openable && <ChatMenuRow label={t('Open Plan Draft', '打开方案草稿')} onClick={() => { setOpen(false); useStore.getState().openFile(path) }} />}
@@ -169,7 +169,7 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
       <div className="plan-review pop-in mb-2 flex items-center gap-3 rounded-2xl border border-line bg-elev py-2 pl-5 pr-2.5 text-[15px]">
         <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="min-w-0 flex-1 truncate text-left">
           <span className="text-muted">{t('Review Plan', '审阅方案')}</span>
-          <span className="ml-2 text-fg">{summary.name}</span>
+          <span className="ml-2 text-fg">{summary.name === 'Plan' ? t('Plan', '实施方案') : summary.name}</span>
         </button>
         <BuildButton path={latest.path} root={root} size="sm" />
         <button type="button" aria-label={t('Expand plan', '展开方案')} title={t('Expand', '展开')} onClick={() => setCollapsed(false)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
@@ -184,7 +184,7 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-fg" aria-hidden="true" />
         <span className="shrink-0 text-[11.5px] font-medium text-muted">{t('Review Plan', '审阅方案')}</span>
         <span className="text-subtle">·</span>
-        <span className="min-w-0 flex-1 truncate font-medium text-fg">{summary.name}</span>
+        <span className="min-w-0 flex-1 truncate font-medium text-fg">{summary.name === 'Plan' ? t('Plan', '实施方案') : summary.name}</span>
         <button type="button" aria-label={t('Minimize plan', '收起方案')} title={t('Minimize', '收起')} onClick={() => setCollapsed(true)} className="ml-auto flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
           <Minus size={14} />
         </button>

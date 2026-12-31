@@ -85,12 +85,54 @@ export async function startCodexProcess(extraArgs: string[] = [], cwd?: string, 
   }
 }
 
+// CLI overrides merge tables. Disable only known server keys for this process,
+// then inspect the effective project configuration again before starting a thread.
+async function activeServers(rpc: RpcProcess, cwd: string): Promise<string[]> {
+  const { config } = await rpc.request<{ config: Json }>('config/read', { cwd }, 10000)
+  const servers = config?.mcp_servers
+  const blocked = new Error('Codex has MCP servers configured. 无法确认所有 MCP 服务均已禁用，已停止只读会话。')
+  if (!servers || typeof servers !== 'object' || Array.isArray(servers)) throw blocked
+  const active: string[] = []
+  for (const [name, value] of Object.entries(servers)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw blocked
+    if (value.enabled === false) continue
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(name) ||
+        (typeof value.command !== 'string' && typeof value.url !== 'string')) throw blocked
+    active.push(name)
+  }
+  return active
+}
+
+async function readOnlyProcess(cwd: string, signal: AbortSignal): Promise<RpcProcess> {
+  let rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal)
+  const stop = (): void => rpc.kill()
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    signal.throwIfAborted()
+    const names = await activeServers(rpc, cwd)
+    if (names.length) {
+      rpc.kill()
+      if (!await rpc.waitForClose(2500)) throw new Error('无法确认 Codex 配置检查进程已退出。')
+      const overrides = names.flatMap((name) => ['-c', 'mcp_servers.' + name + '.enabled=false'])
+      rpc = await startCodexProcess([...READ_ONLY_ARGS, ...overrides], cwd, signal)
+      if ((await activeServers(rpc, cwd)).length) throw new Error('Codex MCP 服务仍在启用，已停止只读会话。')
+    }
+    signal.throwIfAborted()
+    return rpc
+  } catch (error) {
+    rpc.kill()
+    throw error
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
 async function connect(chatId: string, cwd: string, signal: AbortSignal): Promise<Connection> {
   const existing = connections.get(chatId)
   if (existing?.rpc.alive && existing.cwd === cwd) return existing
   if (existing) disposeCodex(chatId)
 
-  const rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal)
+  const rpc = await readOnlyProcess(cwd, signal)
   const connection: Connection = { rpc, cwd, threadId: null, idleTimer: null }
   connections.set(chatId, connection)
   rpc.onExit(() => {
@@ -218,11 +260,6 @@ interface ReadOnlyThread {
 
 async function openThread(connection: Connection, session: Session, turn: Turn, ephemeral: boolean, tool?: typeof SAVE_PLAN | typeof EDIT): Promise<string> {
   const { rpc, cwd } = connection
-  // Verify the effective configuration before creating or resuming a thread.
-  const { config } = await rpc.request<{ config: { mcp_servers?: Record<string, unknown> } }>('config/read', { cwd }, 10000)
-  if (!config || Object.keys(config.mcp_servers ?? {}).length > 0) {
-    throw new Error('Codex has MCP servers configured. Read-only chat requires them to be disabled.')
-  }
   const params = {
     cwd,
     model: turn.model.id,
@@ -232,7 +269,7 @@ async function openThread(connection: Connection, session: Session, turn: Turn, 
     developerInstructions: !tool
       ? 'Answer the user in read-only mode. Inspect files when needed and explain proposed changes in the chat.'
       : tool === SAVE_PLAN
-        ? 'Inspect the project in read-only mode. Use omniharness_save_plan to submit the full proposal in Markdown, with goal, expected result, steps, affected files, assumptions and uncertainties. Do not edit project files.'
+        ? 'Inspect the project in read-only mode. Use omniharness_save_plan to submit the full proposal in Markdown, using these exact second-level headings in order: ## 任务目标, ## 预期结果, ## 主要步骤, ## 预计文件或模块, ## 技术假设, ## 不确定性. Under ## 预计文件或模块 put each confirmed workspace-relative file path alone on a separate bullet without descriptions. Use 未知 when uncertain. Add a separate bullet 范围完整：是 only if the list is exhaustive. Do not edit project files.'
         : 'Follow the frozen approved proposal. Use omniharness_edit for every project edit and wait for the user decision. Your built-in shell and tools are read-only. Never work around a denied edit.',
     ...(ephemeral ? { ephemeral: true } : {}),
     ...(tool ? { dynamicTools: [tool] } : {})
@@ -464,6 +501,9 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
         if (tool === SAVE_PLAN) {
           if (typeof args?.markdown !== 'string' || !args.markdown.trim() || Buffer.byteLength(args.markdown) > 256 * 1024) {
             return toolResponse('Submit complete nonempty Markdown up to 256 KiB.', false)
+          }
+          if (!/^## 预计文件或模块[ \t]*\r?\n(?:[ \t]*\r?\n)*[ \t]*(?!#)\S/m.test(args.markdown)) {
+            return toolResponse('Resubmit the full proposal with a ## 预计文件或模块 section. List one relative path per line or 未知.', false)
           }
           planMarkdown = args.markdown
           return toolResponse('Proposal received for the user to review when this turn completes.', true)
