@@ -9,13 +9,12 @@ import type { AskQuestion, PresentedFile, TaskEntry } from '@shared/types'
 import { browser, saveBrowserScreenshot, type BrowserAction } from '../services/browser'
 import type { PromptRequest } from '../services/browserLogin'
 import { chromeBrowser } from '../services/chromeBrowser'
-import { memoryPath, updateMemory, type MemoryAction } from '../services/memory'
+import { projectMemory } from '../omniharness/memory'
 import { generateImage } from '../services/openrouter'
 import { webFetch, webSearch } from '../services/web'
 import { store } from '../store'
 import { displayPath, errorMessage, exists, isAbortError, isImagePath, mimeOf, newId, oneLine, resolvePath, slugify, truncateEnd } from '../util'
-import { makeDiff } from './diff'
-import { num, plural, str, ToolInputError, type ToolDef, type ToolImage } from './types'
+import { num, plural, str, ToolInputError, type ToolContext, type ToolDef, type ToolImage } from './types'
 
 export const webSearchTool: ToolDef = {
   name: 'WebSearch',
@@ -344,7 +343,7 @@ Examples: {"title":"Open example.com and read the page","steps":[{"action":"navi
 
 async function runBrowserSteps(
   input: Record<string, unknown>,
-  ctx: Parameters<ToolDef['execute']>[1],
+  ctx: ToolContext,
   target: 'embedded' | 'chrome'
 ) {
   const steps = browserSteps(input)
@@ -665,36 +664,20 @@ export const openTool: ToolDef = {
 export const memoryTool: ToolDef = {
   name: 'Memory',
   kind: 'memory',
-  description:
-    'Update the persistent memory file (~/.galaxy/MEMORY.md), which is loaded into every future chat, across all projects. Save actively, without being asked, whenever something could help a later chat: how the user wants you to work, corrections they gave, preferences, project conventions and decisions that are not obvious from the code. Do not save what the code or git history already records, or details that only matter to this chat. The file is a list of topics, each a `# Topic` heading followed by Markdown. Actions: "add" appends `content` under `topic`, creating the topic if needed, "replace" swaps `old_text` for `content`, "remove" deletes `old_text`, "rewrite" replaces the whole file with `content`.',
+  description: 'Suggest a project memory for explicit user review. This tool cannot save, update, or delete memory.',
   parameters: {
     type: 'object',
-    properties: {
-      action: { type: 'string', enum: ['add', 'replace', 'remove', 'rewrite'] },
-      topic: { type: 'string', description: 'add only: the topic heading to file this under, without the #. Reuse an existing topic when one fits.' },
-      content: { type: 'string', description: 'The memory to store as Markdown, written so it makes sense on its own later.' },
-      old_text: { type: 'string', description: 'Existing text to replace or remove.' }
-    },
-    required: ['action']
+    properties: { content: { type: 'string', description: 'A concise, self-contained note for user review.' } },
+    required: ['content']
   },
   present(input) {
-    const action = String(input.action ?? 'add')
-    return { title: action === 'remove' ? 'Removed memory' : 'Saved memory', detail: oneLine(String(input.content ?? input.old_text ?? ''), 160) }
+    return { title: 'Suggested project memory', detail: oneLine(String(input.content ?? ''), 160) }
   },
   async execute(input, ctx) {
-    const action = str(input, 'action', true)
-    let change: MemoryAction
-    if (action === 'add') change = { action, content: str(input, 'content', true), topic: typeof input.topic === 'string' ? input.topic : undefined }
-    else if (action === 'replace') change = { action, old_text: str(input, 'old_text', true), content: str(input, 'content', true) }
-    else if (action === 'remove') change = { action, old_text: str(input, 'old_text', true) }
-    else if (action === 'rewrite') change = { action, content: str(input, 'content', true) }
-    else throw new ToolInputError(`Unknown action: ${action}`)
-
-    const result = await updateMemory(ctx.session.projectPath, change)
-    return {
-      text: `Memory updated at ${result.path}.`,
-      meta: { diffs: [makeDiff(memoryPath(ctx.session.projectPath), result.before || null, result.after)] }
-    }
+    const projectId = ctx.session.chat.projectId
+    if (!projectId) throw new ToolInputError('Project memory requires a project.')
+    const suggestion = await projectMemory.suggest(projectId, str(input, 'content', true), ctx.execution?.taskId, ctx.session.id)
+    return { text: 'Suggestion ' + suggestion.id + ' is available for user review. No memory was saved.' }
   }
 }
 

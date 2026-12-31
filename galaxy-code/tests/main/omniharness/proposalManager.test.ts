@@ -67,6 +67,47 @@ describe('Proposal lifecycle and storage', () => {
     expect(first?.canBuild).toBe(false)
   })
 
+  it('reads and compares persisted history without capturing a changed draft or changing approval', async () => {
+    const v1 = await manager.capturePlan(context, origin)
+    const approved = await manager.decide(context, decision(v1))
+    draft = '# Changed outcome\n'
+    const v2 = await manager.capturePlan(context, origin)
+    const file = repo.file(context.chatId)
+    const saved = await readFile(file, 'utf8')
+
+    draft = '# Unsaved third draft\n'
+    const readDraft = vi.fn(async () => draft)
+    const reader = new ProposalManager(repo, undefined, readDraft)
+    const historical = await reader.getVersion(context.chatId, 1)
+    expect(historical).toEqual(v1)
+    expect(historical?.contentHash).toBe(proposalContentHash(v1.content))
+    expect(Object.isFrozen(historical)).toBe(true)
+    expect(await reader.compare(context.chatId, 1, 2)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'added', text: v2.content })
+    ]))
+    await expect(reader.compare(context.chatId, 1, 3)).rejects.toThrow('Proposal version not found')
+    await expect(reader.compare('another-chat', 1, 2)).rejects.toThrow('Proposal version not found')
+    expect(readDraft).not.toHaveBeenCalled()
+    expect(await readFile(file, 'utf8')).toBe(saved)
+    expect((await repo.get(context.chatId))?.approvals.map(({ status }) => status)).toEqual(['approved', 'superseded'])
+
+    await expect(reader.withApproved(context, { ...v2, approvalId: approved.approvalId }, (value) => value)).rejects.toThrow('active approval')
+  })
+
+  it('projects a frozen preview and compares exact references without reading or writing the draft', async () => {
+    draft = '## 任务目标\n修正目标\n\n## 预期结果\n完整结果\n\n## 主要步骤\n- 一步\n\n## 预计文件或模块\n- 未知：尚未分析\n\n## 技术假设\n- 假设一\n\n## 不确定性\n- 不确定一\n'
+    const v1 = await manager.capturePlan(context, origin)
+    const preview = await manager.getPreview(context, v1)
+    expect(preview?.summary).toMatchObject({ goal: '修正目标', expectedOutcome: '完整结果', steps: ['一步'], assumptions: ['假设一'] })
+    expect(preview?.version).toEqual(v1)
+    const before = await readFile(repo.file('chat'), 'utf8')
+    draft = 'unsaved changed draft'
+    const from = { proposalId: v1.proposalId, version: 1, contentHash: v1.contentHash }
+    await expect(manager.compareRefs({ chatId: 'chat', from, to: { ...from, contentHash: 'bad' } })).rejects.toThrow(/hash/i)
+    await expect(manager.getPreview({ ...context, chatId: 'other' }, v1)).resolves.toBeNull()
+    expect(await readFile(repo.file('chat'), 'utf8')).toBe(before)
+  })
+
   it('requires an approval and returns precisely the frozen complete content', async () => {
     const v1 = await manager.capturePlan(context, origin)
     await expect(manager.withApproved(context, { ...v1, approvalId: 'missing' }, (build) => build)).rejects.toThrow('active approval')

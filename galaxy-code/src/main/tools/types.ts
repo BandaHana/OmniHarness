@@ -1,5 +1,7 @@
 import type { PermissionMode, SkillInfo, ToolKind, ToolMeta } from '@shared/types'
 import type { GateRequest } from '../agent/approval'
+import type { TaskExecution } from '../omniharness/governance/executionGovernance'
+import type { RuntimeId } from '@shared/omniharness'
 import type { Session } from '../agent/session'
 
 export interface ToolImage {
@@ -30,6 +32,10 @@ export interface ToolContext {
   cwd: string
   signal: AbortSignal
   proposalSignal?: AbortSignal
+  execution?: TaskExecution
+  runtimeId?: RuntimeId
+  noteDelegatedEffect?: () => void
+  noteRuntimeExit?: (closed: boolean) => void
   permissionMode: PermissionMode
   /** Timeline item of this call. */
   itemId: string
@@ -48,7 +54,7 @@ export interface ToolPresentation {
   meta?: ToolMeta
 }
 
-export interface ToolDef {
+interface ToolSpec {
   name: string
   kind: ToolKind
   description: string
@@ -56,12 +62,27 @@ export interface ToolDef {
   /** Safe to run alongside other calls from the same model turn. */
   parallel?: boolean
   present(input: Record<string, unknown>, ctx: Pick<ToolContext, 'cwd' | 'skills'>): ToolPresentation
-  /** Returns what needs approval, or null when the call is always allowed. */
-  approval?(input: Record<string, unknown>, ctx: Pick<ToolContext, 'cwd'>): Omit<GateRequest, 'itemId' | 'kind'> | null
-  /** Runs before the approval check when one is needed, and may apply what needs no approval and return the input left to approve. */
-  beforeApproval?(input: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>>
+}
+
+type ToolApproval = Omit<GateRequest, 'itemId' | 'kind'>
+
+export interface DirectToolDef extends ToolSpec {
+  prepare?: undefined
+  approval?(input: Record<string, unknown>, ctx: Pick<ToolContext, 'cwd'>): ToolApproval | null
   execute(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult>
 }
+
+export interface PreparedToolDef extends ToolSpec {
+  approval?: undefined
+  execute?: undefined
+  /** Builds a read-only plan. Only runTool invokes the returned operation after the gate. */
+  prepare(input: Record<string, unknown>, ctx: ToolContext): Promise<{
+    approval: ToolApproval | null
+    execute(): Promise<ToolResult>
+  }>
+}
+
+export type ToolDef = DirectToolDef | PreparedToolDef
 
 export class ToolInputError extends Error {}
 

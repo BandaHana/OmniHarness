@@ -8,6 +8,7 @@ import { freezeSnapshot } from '../runtime/capabilityModel'
 import { latestApproval, latestVersion, normalizeProposalContent, proposalContentHash, sameRef, sameScope } from './proposalModel'
 import { ProposalRepository } from './proposalRepository'
 import { readPlanDraft } from './planDraft'
+import type { ProposalComparisonRequest, IntentPreview } from '@shared/b7C01'
 
 export interface ProposalContext {
   readonly chatId: string
@@ -78,7 +79,7 @@ function appendVersion(current: ProposalDocument | null, context: ProposalContex
 export class ProposalManager {
   constructor(
     private readonly repository: ProposalRepository,
-    private readonly invalidated: (chatId: string) => void = () => {},
+    private readonly invalidated: (chatId: string) => void | Promise<void> = () => {},
     private readonly readDraft: (chatId: string) => Promise<string | null> = readPlanDraft
   ) {}
 
@@ -99,7 +100,7 @@ export class ProposalManager {
         document = await save(appendVersion(existing, context, draft, {
           createdByRuntime: existing ? 'user' : 'legacy', taskContext: { sourceUserItemId: null, userGoal: '' }
         }))
-        if (existing) this.invalidated(context.chatId)
+        if (existing) await this.invalidated(context.chatId)
       }
       if (!document) return null
       const record = latestApproval(document)
@@ -127,7 +128,7 @@ export class ProposalManager {
       }
       if (next && next !== existing) {
         next = await save(next)
-        this.invalidated(context.chatId)
+        await this.invalidated(context.chatId)
       }
       return next
     })
@@ -139,8 +140,26 @@ export class ProposalManager {
       const draft = await this.readDraft(context.chatId)
       if (draft === null) throw new Error('Plan draft is missing.')
       const next = await save(appendVersion(current, context, draft, origin))
-      if (current) this.invalidated(context.chatId)
+      if (current) await this.invalidated(context.chatId)
       return latestVersion(next)
+    })
+  }
+
+  /** A handoff creates a new unapproved proposal in an empty target chat. */
+  async createHandoff(context: ProposalContext, content: string, userGoal: string,
+    writeDraft: () => Promise<() => Promise<void>>): Promise<ProposalRef> {
+    return this.repository.transaction(context.chatId, async (current, save) => {
+      if (current || context.knownProposalId || !context.scope || await this.readDraft(context.chatId) !== null) {
+        throw new Error('交接目标已有方案或草稿。')
+      }
+      const next = appendVersion(null, context, normalizeProposalContent(content), {
+        createdByRuntime: 'user', taskContext: { sourceUserItemId: null, userGoal }
+      })
+      const cleanup = await writeDraft()
+      try {
+        const version = latestVersion(await save(next))
+        return { proposalId: version.proposalId, version: version.version, contentHash: version.contentHash }
+      } catch (error) { await cleanup(); throw error }
     })
   }
 
@@ -162,7 +181,7 @@ export class ProposalManager {
       }
       const entry = approval(latestVersion(current), input.decision, input.scope, prior, 'local-user')
       await save({ ...current, proposal: { ...current.proposal, status: entry.status }, approvals: [...current.approvals, entry] })
-      if (prior?.status === 'approved') this.invalidated(context.chatId)
+      if (prior?.status === 'approved') await this.invalidated(context.chatId)
       return freezeSnapshot(entry)
     })
   }
@@ -179,6 +198,72 @@ export class ProposalManager {
     return this.repository.transaction(chatId, (current) => current?.versions.find((entry) => entry.version === version))
   }
 
+  getDocument(chatId: string): Promise<ProposalDocument | null> {
+    return this.repository.get(chatId)
+  }
+
+  draftMatches(chatId: string, ref: ProposalRef): Promise<boolean> {
+    return this.repository.transaction(chatId, async (current) => {
+      if (!current) return false
+      const version = current.versions.find((entry) => sameRef(entry, ref))
+      if (!version || version.version !== current.proposal.latestVersion) return false
+      const draft = await this.readDraft(chatId)
+      return draft !== null && proposalContentHash(draft) === version.contentHash
+    })
+  }
+
+  async getPreview(context: ProposalContext, ref: ProposalRef): Promise<IntentPreview | null> {
+    return this.repository.transaction(context.chatId, (current) => {
+      if (!current) return null
+      assertOwner(current, context)
+      if (ref.proposalId !== current.proposal.proposalId) throw new Error('Proposal belongs to a different chat or project.')
+      const version = current.versions.find((entry) => entry.version === ref.version)
+      if (!version) return null
+      if (!sameRef(version, ref)) throw new Error('Proposal version hash is stale.')
+      const headings = ['任务目标', '预期结果', '主要步骤', '预计文件或模块', '技术假设', '不确定性', '前次理解错误', '纠错类别']
+      const sections = new Map<string, string[]>()
+      let active: string | null = null
+      for (const line of version.content.split(/\r?\n/)) {
+        const heading = /^##\s+(.+?)\s*$/.exec(line)?.[1]
+        if (heading) { active = headings.includes(heading) ? heading : null; if (active && !sections.has(active)) sections.set(active, []); continue }
+        if (active) sections.get(active)!.push(line)
+      }
+      const value = (name: string): string | null => {
+        const lines = sections.get(name)
+        if (!lines) return null
+        const text = lines.join('\n').trim()
+        return text || null
+      }
+      const list = (name: string): readonly string[] | null => {
+        const text = value(name)
+        return text ? text.split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/, '').trim()).filter(Boolean) : null
+      }
+      const categoryText = value(headings[7])?.trim()
+      const correctionCategory = ['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(categoryText ?? '')
+        ? categoryText as 'misunderstanding' | 'goal-mismatch' | 'missing-requirement' | 'outcome-change' : null
+      return freezeSnapshot({ version, previewMarkdown: version.content, summary: {
+        goal: value(headings[0]), expectedOutcome: value(headings[1]), steps: list(headings[2]),
+        expectedFiles: list(headings[3])?.map((label) => /^\.\.?\/(?:[^/]+\/)*[^/]+\.[A-Za-z0-9]+$|^(?:src|tests|resources)\/(?:[^/]+\/)*[^/]+\.[A-Za-z0-9]+$/.test(label) && !label.includes('..')
+          ? { kind: 'path' as const, relativePath: label } : { kind: 'module' as const, label }) ?? null,
+        assumptions: list(headings[4]), uncertainties: list(headings[5]),
+        previousMisunderstanding: value(headings[6]), correctionCategory
+      } })
+    })
+  }
+
+  async compareRefs(input: ProposalComparisonRequest): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]> {
+    if (input.from.proposalId !== input.to.proposalId) throw new Error('Proposal references conflict.')
+    return this.repository.transaction(input.chatId, (current) => {
+      if (!current) throw new Error('Proposal version not found.')
+      if (current.proposal.proposalId !== input.from.proposalId || current.proposal.chatId !== input.chatId) throw new Error('Proposal references conflict.')
+      const from = current.versions.find((v) => v.version === input.from.version)
+      const to = current.versions.find((v) => v.version === input.to.version)
+      if (!from || !to) throw new Error('Proposal version not found.')
+      if (!sameRef(from, input.from) || !sameRef(to, input.to)) throw new Error('Proposal version hash is stale.')
+      return diffLines(from.content, to.content).map((part) => ({ type: part.added ? 'added' : part.removed ? 'removed' : 'unchanged', text: part.value }))
+    })
+  }
+
   async compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]> {
     return this.repository.transaction(chatId, (current) => {
       const first = current?.versions.find((entry) => entry.version === from)
@@ -190,8 +275,8 @@ export class ProposalManager {
     })
   }
 
-  /** Invoke admission synchronously while the per-chat transaction is held. Return an object
-   * containing any started engine promise, so the lock is released before the engine completes. */
+  /** Validate and reserve admission while the per-chat transaction is held. Return an object
+   * containing a started engine promise so the lock is released before the engine completes. */
   async withApproved<T>(context: ProposalContext, request: ProposalBuildRequest, admit: (build: ApprovedBuild) => T): Promise<T> {
     return this.repository.transaction(context.chatId, async (current) => {
       if (!current) throw new Error('Build requires a saved proposal and approval.')

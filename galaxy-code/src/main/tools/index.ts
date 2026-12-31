@@ -1,6 +1,8 @@
+import { isHostEditRuntime } from '@shared/omniharness'
+import { hostExecutionEvent } from '../omniharness/governance/events'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { AgentMode, ToolItem, ToolKind } from '@shared/types'
 import { gate } from '../agent/approval'
 import { mcp, type McpTool } from '../services/mcp'
@@ -11,7 +13,7 @@ import { errorMessage, isAbortError, oneLine } from '../util'
 const MAX_RESULT = 30_000
 const RESULT_PREVIEW = 2_000
 import { computerTool } from './computer'
-import { deleteTool, editTool, globTool, grepTool, listTool, notebookTool, readTool } from './fs'
+import { deleteTool, editTool, artifactEditTool, globTool, grepTool, listTool, notebookTool, readTool } from './fs'
 import {
   askTool,
   browserTool,
@@ -27,18 +29,17 @@ import {
   searchChatsTool,
   renameChatTool
 } from './galaxy'
-import { parseEditPatch, patchFiles } from './patch'
 import { eventTool, waitTool } from './events'
 import { lintTool } from './lint'
 import { awaitShellTool, bashTool, createRepoTool } from './shell'
-import { str, ToolInputError, type ToolContext, type ToolDef, type ToolResult } from './types'
+import { str, ToolInputError, type ToolContext, type ToolDef, type DirectToolDef, type ToolResult } from './types'
 
 export const SUBAGENT_TYPES = {
   general: 'Full tool access. For self-contained pieces of work: implementing a module, fixing an isolated bug, running and repairing tests.',
   explore: 'Read-only: it can read, search and list files, search and fetch the web, and message other agents, and nothing else. For finding things out, such as where something is defined, how a feature works or what a library does; it reports what it found. It cannot run commands or change anything. Available in every mode, including Ask and Plan.'
 } as const
 
-export const agentTool: ToolDef = {
+export const agentTool: DirectToolDef = {
   name: 'Agent',
   kind: 'agent',
   parallel: true,
@@ -130,51 +131,17 @@ export const ALL_TOOLS: ToolDef[] = [
 ]
 
 /** Tools Galaxy Code lends to account CLIs. */
-export const BRIDGE_TOOLS: ToolDef[] = [agentTool, messageTool, editTool, lintTool, waitTool, eventTool, browserTool, computerTool, listTabsTool, userControlTool, askTool, todoTool, presentTool, openTool, memoryTool, imageGenerationTool, searchChatsTool, renameChatTool]
-
-/** Where a chat keeps its artifacts: in the user's home, never inside the project. */
-export const artifactsDir = (chatId: string): string => join(homedir(), '.galaxy', chatId, 'artifacts')
-
-/** The one file Plan mode writes. A new plan rewrites it instead of adding another file. */
-export const PLAN_FILE = 'plan.md'
-
-function planPaths(input: Record<string, unknown>, cwd: string): string[] {
-  return patchFiles(parseEditPatch(str(input, 'patch', true), cwd), cwd)
-}
-
-/** Edit limited to Markdown files directly in the chat's artifacts folder (plan.md and documents). Those writes need no approval. */
-function artifactOnly(tool: ToolDef, mode: string): ToolDef {
-  return {
-    ...tool,
-    description: `${tool.description}\n\n${mode} mode: paths resolve inside the chat's artifacts folder, and only Markdown files directly in it can be written, such as ${PLAN_FILE} or a document like how-to.md. Use *** Add File to create one and *** Update File to revise it.`,
-    approval: undefined,
-    async execute(input, ctx) {
-      // The plan lives outside the project, so relative paths resolve against the chat's artifacts folder.
-      const dir = artifactsDir(ctx.session.id)
-      const paths = planPaths(input, dir)
-      const outside = paths.filter((path) => dirname(path) !== dir || !/\.md$/i.test(path))
-      if (outside.length) throw new Error(`${mode} mode can only write Markdown files in ${dir}/. Not allowed: ${outside.join(', ')}`)
-      await mkdir(dir, { recursive: true })
-      const result = await tool.execute(input, { ...ctx, cwd: dir })
-      // Every artifact the patch wrote opens, the plan last so it is the tab in front.
-      if (ctx.session.agentId === 'main') {
-        const opened = [...new Set(paths)].sort((a, b) => Number(a === join(dir, PLAN_FILE)) - Number(b === join(dir, PLAN_FILE)))
-        for (const path of opened) ctx.session.emitUi({ type: 'open-file', chatId: ctx.session.id, path })
-      }
-      return result
-    }
-  }
-}
+export const BRIDGE_TOOLS: ToolDef[] = [agentTool, messageTool, editTool, lintTool, waitTool, eventTool, browserTool, computerTool, listTabsTool, userControlTool, askTool, todoTool, presentTool, openTool, imageGenerationTool, searchChatsTool, renameChatTool]
 
 /** Ask answers from what it can read. Ask and Plan write only artifacts. Multitask only coordinates: it starts and hears from subagents, and asks the user. */
 export function toolsForMode(mode: AgentMode): ToolDef[] {
   if (mode === 'multitask') return [implementOnly(agentTool), messageTool, eventTool, askTool]
-  if (mode === 'ask') return [...EXPLORE_TOOLS, artifactOnly(editTool, 'Ask'), askTool, exploreOnly(agentTool), messageTool]
-  return [...EXPLORE_TOOLS, artifactOnly(editTool, 'Plan'), todoTool, askTool, exploreOnly(agentTool), messageTool]
+  if (mode === 'ask') return [...EXPLORE_TOOLS, artifactEditTool('Ask'), askTool, exploreOnly(agentTool), messageTool]
+  return [...EXPLORE_TOOLS, artifactEditTool('Plan'), todoTool, askTool, exploreOnly(agentTool), messageTool]
 }
 
 /** The Agent tool as Multitask offers it: every subagent is a full one that does the work. There is no Explore type to start. */
-function implementOnly(tool: ToolDef): ToolDef {
+function implementOnly(tool: DirectToolDef): DirectToolDef {
   return {
     ...tool,
     description: `Start a subagent that does a piece of work on its own and reports back. It has every tool, looks into the project itself, makes the change, checks it and reports. It begins with no knowledge of this conversation, so the prompt must stand alone: say what to build or fix, what is already known, which files it owns, and what to report. Its report comes back to you, not to the user. Call several in one turn to run them in parallel on independent work.`,
@@ -192,7 +159,7 @@ function implementOnly(tool: ToolDef): ToolDef {
 }
 
 /** The Agent tool as Ask and Plan offer it: it only starts Explore subagents, which cannot change anything. */
-function exploreOnly(tool: ToolDef): ToolDef {
+function exploreOnly(tool: DirectToolDef): DirectToolDef {
   return {
     ...tool,
     description: `Start a read-only Explore subagent that searches and reads on its own and reports back. It begins with no knowledge of this conversation, so the prompt must stand alone: say what to find, what is already known, and what to return. Start several in one turn to look at different things in parallel, then collect their reports with Message action=wait before you answer.`,
@@ -342,8 +309,31 @@ export async function runTool(
     return { itemId: item.id, result: { text: message, isError: true }, finish }
   }
 
+  const execution = env.execution
+  const operation = tool.kind === 'mcp' ? 'tool.mcp' : `tool.${tool.name}`
+  const metadata = { itemId: item.id, agentId: session.agentId }
+  let invoked = false
+  const authorize = async (): Promise<boolean> => {
+    try {
+      if (env.proposalSignal?.aborted) throw new Error('Proposal authorization ended.')
+      if (execution) {
+        if (!env.runtimeId) throw new Error('Missing operation runtime.')
+        await execution.validate(session, env.cwd, env.runtimeId)
+        execution.assertActive()
+        if (env.signal.aborted) throw new Error('Operation stopped.')
+      }
+      return true
+    } catch {
+      await execution?.record(hostExecutionEvent(operation, 'denied', { ...metadata, reason: 'task-authorization' }), true).catch(() => {})
+      return false
+    }
+  }
   try {
-    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
+    if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
+    if (execution && (env.runtimeId === 'galaxy-native' || isHostEditRuntime(env.runtimeId))) {
+      await execution.record({ eventType: 'AgentActivity', source: env.runtimeId === 'galaxy-native' ? 'native-agent' : env.runtimeId === 'codex-app-server' ? 'codex-runtime' : 'claude-runtime', evidence: 'reported',
+        operation, status: 'requested', result: null, filePath: null, metadata })
+    }
     if (session.agentId !== 'main' && tool.kind === 'ask') return fail('Subagents cannot ask the user. Use Message to contact the parent agent.')
     const context = {
       ...env,
@@ -351,21 +341,26 @@ export async function runTool(
       itemId: item.id,
       onOutput: (delta: string) => session.append(item.id, 'output', delta)
     }
-    let runInput = input
-    let approval = tool.approval?.(input, env)
-    if (approval && tool.beforeApproval) {
-      runInput = await tool.beforeApproval(input, context)
-      if (runInput !== input) approval = tool.approval?.(runInput, env)
-    }
+    const prepared = tool.prepare
+      ? await tool.prepare(input, context)
+      : { approval: tool.approval?.(input, env), execute: () => tool.execute(input, context) }
+    const { approval } = prepared
     if (approval) {
+      if (execution && !await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
       const verdict = await gate(session, env.permissionMode, { ...approval, itemId: item.id, kind: tool.kind })
+      await execution?.record(hostExecutionEvent(operation, verdict.allowed ? 'allowed' : 'denied', { ...metadata, gate: true }), true)
       if (!verdict.allowed) return fail(verdict.message, 'denied')
       if (env.signal.aborted) return fail('Stopped')
       session.update<ToolItem>(item.id, { status: 'running' })
     }
 
-    if (env.proposalSignal?.aborted) return fail('Proposal authorization ended.', 'denied')
-    const result = await tool.execute(runInput, context)
+    if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
+    execution?.assertActive()
+    if (['Bash', 'Lint', 'CreateRepo', 'Computer', 'Browser', 'AwaitShell'].includes(tool.name) || tool.kind === 'mcp') env.noteDelegatedEffect?.()
+    invoked = true
+    const result = await prepared.execute()
+    invoked = false
+    await execution?.record(hostExecutionEvent(operation, result.pending ? 'pending' : result.isError ? 'failed' : 'completed', metadata), true)
 
     const current = session.item<ToolItem>(item.id)
     if (result.pending) return { itemId: item.id, result }
@@ -386,6 +381,7 @@ export async function runTool(
     })
     return { itemId: item.id, result, finish }
   } catch (err) {
+    if (invoked) await execution?.record(hostExecutionEvent(operation, 'failed', metadata), true).catch(() => {})
     if (isAbortError(err) || env.signal.aborted) return fail('Stopped')
     const message = err instanceof ToolInputError ? `Invalid input: ${err.message}` : errorMessage(err)
     return fail(message)

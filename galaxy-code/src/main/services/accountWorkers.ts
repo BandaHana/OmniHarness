@@ -4,6 +4,7 @@ import { codexBinary, startCodexProcess } from '../engines/codex'
 import type { RpcProcess } from '../engines/jsonrpc'
 import { store } from '../store'
 import { which } from '../util'
+import { claudeSdkEnv } from './claudeAuth'
 
 /**
  * Warm Claude and Codex processes for utility text (tab completion, Ctrl+I, commit
@@ -39,7 +40,7 @@ class ClaudeWorker {
   private onMessage: ((message: Json) => void) | null = null
   private idleTimer: ReturnType<typeof setTimeout> | null = null
 
-  constructor(model: string, executable: string | null, private onClose: () => void) {
+  constructor(model: string, executable: string | null, private readonly env: Record<string, string>, private onClose: () => void) {
     const controller = new AbortController()
     const self = this
     async function* input(): AsyncGenerator<SDKUserMessage> {
@@ -61,7 +62,7 @@ class ClaudeWorker {
         persistSession: false,
         thinking: { type: 'disabled' },
         systemPrompt: 'You are a text tool inside a code editor. Each message carries its own instructions; follow them exactly and reply with only the requested text. Earlier messages, if any, are unrelated.',
-        env: { ...(process.env as Record<string, string>), CLAUDE_AGENT_SDK_CLIENT_APP: 'galaxy-code/2.0.0' },
+        env,
         ...(executable ? { pathToClaudeCodeExecutable: executable } : {})
       }
     })
@@ -113,6 +114,10 @@ class ClaudeWorker {
     })
   }
 
+  hasCredential(env: Record<string, string>): boolean {
+    return this.env.ANTHROPIC_API_KEY === env.ANTHROPIC_API_KEY
+  }
+
   run(request: WorkerRequest): Promise<string> {
     if (this.idleTimer) clearTimeout(this.idleTimer)
     const job = this.chain.then(async () => {
@@ -146,11 +151,16 @@ class ClaudeWorker {
 const claudeWorkers = new Map<string, ClaudeWorker>()
 
 export async function claudeUtility(model: string, request: WorkerRequest): Promise<string> {
+  const env = claudeSdkEnv()
   let worker = claudeWorkers.get(model)
+  if (worker && !worker.hasCredential(env)) {
+    worker.close()
+    worker = undefined
+  }
   if (!worker) {
     const account = store.settings.accounts.claude
     const executable = account.binaryPath.trim() ? await which(account.binaryPath.trim()) : await which('claude')
-    const created: ClaudeWorker = new ClaudeWorker(model, executable, () => {
+    const created: ClaudeWorker = new ClaudeWorker(model, executable, env, () => {
       if (claudeWorkers.get(model) === created) claudeWorkers.delete(model)
     })
     worker = created

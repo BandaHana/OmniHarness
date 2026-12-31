@@ -2,9 +2,11 @@ import { CircleAlert, Ellipsis, GitBranch, Laptop, PanelLeft, PanelRight, Square
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { hasModelKey } from '@shared/catalog'
 import type { Chat, ToolItem } from '@shared/types'
+import { useT } from './lib/i18n'
 import { cn } from './lib/utils'
 import { useActiveChat, useStore } from './store'
 import { PythonCoreNotice } from './components/PythonCoreNotice'
+import { ProjectMemoryDialog } from './components/ProjectMemoryDialog'
 import { Composer } from './components/Composer'
 import { ACCENTS, SettingsPage } from './components/Settings'
 import { AttachmentPreview } from './components/AttachmentPreview'
@@ -15,7 +17,7 @@ import { ChatMenu } from './components/ChatMenu'
 import { Sidebar } from './components/Sidebar'
 import { SidePanel } from './components/SidePanel'
 import { AgentTimeline, ErrorDialog, Timeline } from './components/timeline/Timeline'
-import { IconButton, Spinner } from './components/ui'
+import { IconButton, Skeleton } from './components/ui'
 
 function useTheme(): void {
   const theme = useStore((s) => s.settings.theme)
@@ -54,6 +56,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
   const newChat = useStore((s) => s.newChat)
   const project = useStore((s) => s.projects.find((p) => p.id === (chat ? chat.projectId : s.draft.projectId)))
   const newUi = useStore((s) => s.settings.newUi)
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const moreAnchor = useRef<HTMLButtonElement>(null)
@@ -68,10 +71,10 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
     <div className={cn('relative flex h-[46px] shrink-0 items-center gap-1 pr-2', sidebarOpen ? 'pl-2' : platform === 'darwin' ? 'pl-[84px]' : 'pl-2')}>
       {!sidebarOpen && (
         <>
-          <IconButton label="Show sidebar" onClick={() => useStore.setState({ sidebarOpen: true })}>
+          <IconButton label={t('Show sidebar', '显示侧边栏')} onClick={() => useStore.setState({ sidebarOpen: true })}>
             <PanelLeft size={15} />
           </IconButton>
-          <IconButton label="New chat" onClick={() => newChat()}>
+          <IconButton label={t('New chat', '新建协作对话')} onClick={() => newChat()}>
             <SquarePen size={14.5} />
           </IconButton>
         </>
@@ -95,7 +98,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
               type="button"
               onClick={() => useStore.setState({ mainAgent: null })}
               className={cn('no-drag flex h-8 min-w-[72px] max-w-[260px] items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors', mainAgent ? 'text-muted hover:bg-hover/60 hover:text-fg' : 'bg-hover text-fg', inTab && 'hidden')}
-              title={`${project ? `${project.name}${chat.worktree ? ` · ${chat.worktree.branch}` : ''}\n` : ''}Double-click to rename`}
+              title={`${project ? `${project.name}${chat.worktree ? ` · ${chat.worktree.branch}` : ''}\n` : ''}${t('Double-click to rename', '双击重命名')}`}
               onDoubleClick={() => {
                 setTitle(chat.title)
                 setEditing(true)
@@ -122,7 +125,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
       </div>
       {chat && (
         <>
-          <IconButton ref={moreAnchor} label="More" active={moreOpen} className="no-drag shrink-0" onClick={() => setMoreOpen(!moreOpen)}>
+          <IconButton ref={moreAnchor} label={t('More', '更多')} active={moreOpen} className="no-drag shrink-0" onClick={() => setMoreOpen(!moreOpen)}>
             <Ellipsis size={15} />
           </IconButton>
           <ChatMenu chat={chat} anchor={moreAnchor} open={moreOpen} onClose={() => setMoreOpen(false)} onRename={() => { setTitle(chat.title); setEditing(true) }} />
@@ -130,7 +133,7 @@ function ChatHeader({ chat, sidebarOpen }: { chat: Chat | null; sidebarOpen: boo
       )}
       {/* New UI: while the panel is open, its own tab strip holds this button at the same spot on the right edge. */}
       {!(newUi && panelOpen) && (
-        <IconButton label={panelOpen ? 'Hide side panel' : 'Show side panel'} active={panelOpen} onClick={() => setPanel(!panelOpen)}>
+        <IconButton label={panelOpen ? t('Hide side panel', '收起右侧面板') : t('Show side panel', '展开右侧面板')} active={panelOpen} onClick={() => setPanel(!panelOpen)}>
           <PanelRight size={15} />
         </IconButton>
       )}
@@ -143,21 +146,36 @@ function Welcome(): ReactNode {
   const settings = useStore((s) => s.settings)
   const draft = useStore((s) => s.draft)
   const models = useStore((s) => s.models)
+  const project = useStore((s) => s.projects.find((p) => p.id === s.draft.projectId))
+  const t = useT()
   const model = models.find((m) => m.key === draft.modelKey)
   const needsKey = model?.subscription === 'Default' && !hasModelKey(secrets, settings, model.id)
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center pb-[8vh]">
+      <div className="mx-auto mb-5 w-full max-w-[780px] px-6">
+        {project && (
+          <div className="mb-1 text-[12px] text-subtle">{project.name}</div>
+        )}
+        <h1 className="m-0 text-[21px] font-semibold tracking-[-0.02em] text-fg">
+          {t('Start a task', '开始一个新任务')}
+        </h1>
+      </div>
       <Composer centered />
       <div className="mx-auto mt-3 h-8 w-full max-w-[780px] px-6">
         {needsKey && (
           <button
             type="button"
             onClick={() => useStore.setState({ settingsOpen: 'providers' })}
-            className="flex h-8 w-full items-center gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 text-left text-[12.5px] text-fg hover:bg-warn/12"
+            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-warn/30 bg-warn/8 px-3 text-left text-[12.5px] text-fg transition-colors hover:bg-warn/12"
           >
             <CircleAlert size={13.5} className="shrink-0 text-warn" />
-            <span className="min-w-0 flex-1 truncate">{model?.name} runs on OpenRouter. Add an API key, or pick a model from a connected AI account.</span>
-            <span className="shrink-0 text-[12px] text-muted">Open settings</span>
+            <span className="min-w-0 flex-1 truncate">
+              {t(
+                `${model?.name} runs on OpenRouter. Add an API key, or pick a model from a connected AI account.`,
+                `${model?.name} 通过 OpenRouter 运行。请添加 API Key，或选择已连接账号的模型。`
+              )}
+            </span>
+            <span className="shrink-0 text-[12px] text-muted">{t('Open settings', '打开设置')}</span>
           </button>
         )}
       </div>
@@ -191,10 +209,14 @@ export function App(): ReactNode {
   const savedSidebar = useStore((s) => s.settings.sidebarWidth)
   const savedPanel = useStore((s) => s.settings.panelWidth)
   const chat = useActiveChat()
+  const memoryChatId = useStore((s) => s.memoryChatId)
+  const setMemoryChatId = useStore((s) => s.setMemoryChatId)
   const overviewOpen = useStore((s) => s.overviewOpen) && !!chat
   const items = useStore((s) => (s.activeChatId ? s.items[s.activeChatId] : undefined))
   const mainAgent = useStore((s) => s.mainAgent)
   const project = useStore((s) => s.projects.find((p) => p.id === (chat ? chat.projectId : s.draft.projectId)))
+  const t = useT()
+  const memoryProject = chat?.projectId && memoryChatId === chat.id ? project ?? null : null
   const [sidebarWidth, setSidebarWidth] = useState(272)
   const [panelWidth, setPanelWidth] = useState(560)
   const [resizing, setResizing] = useState<'sidebar' | 'panel' | null>(null)
@@ -251,10 +273,47 @@ export function App(): ReactNode {
   }, [chat?.id, roomForOverview])
   const chatShift = overviewDocked ? Math.max(0, OVERVIEW_WIDTH - besideColumn / 2) : 0
 
+  useEffect(() => {
+    if (memoryChatId && (!chat?.projectId || memoryChatId !== chat.id || settingsOpen)) {
+      setMemoryChatId(null)
+    }
+  }, [memoryChatId, chat?.id, chat?.projectId, settingsOpen, setMemoryChatId])
+
   if (!ready) {
     return (
-      <div className="drag flex h-full items-center justify-center bg-bg">
-        <Spinner size={18} className="text-subtle" />
+      <div className="drag flex h-full bg-bg" aria-busy="true">
+        <div className="hidden w-[272px] shrink-0 flex-col border-r border-line bg-sidebar p-3 sm:flex">
+          <div className="mb-4 flex h-[30px] items-center justify-between gap-2 pl-[68px]">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-5 w-5 rounded-md" />
+          </div>
+          <div className="space-y-1.5 pb-4">
+            <Skeleton className="h-7 w-full rounded-lg" />
+            <Skeleton className="h-7 w-full rounded-lg" />
+            <Skeleton className="h-7 w-full rounded-lg" />
+            <Skeleton className="h-7 w-full rounded-lg" />
+          </div>
+          <Skeleton className="mb-2 h-3.5 w-14" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-full rounded-lg" />
+            <Skeleton className="h-7 w-[88%] rounded-lg" />
+            <Skeleton className="h-7 w-[92%] rounded-lg" />
+            <Skeleton className="h-7 w-[76%] rounded-lg" />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col bg-bg">
+          <div className="flex h-[46px] shrink-0 items-center justify-between px-4">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-6 w-6 rounded-md" />
+          </div>
+          <div className="flex flex-1 flex-col justify-center pb-[8vh]">
+            <div className="mx-auto w-full max-w-[780px] px-6">
+              <Skeleton className="mb-5 h-7 w-44" />
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <div className="mt-3 h-8" />
+            </div>
+          </div>
+        </div>
       </div>
     )
   }
@@ -292,8 +351,16 @@ export function App(): ReactNode {
         </aside>
       </div>
       <SettingsPage />
-      {gitError && <ErrorDialog title="Instant commit failed" message={gitError} onClose={() => useStore.setState({ gitError: null })} onFix={() => fixWithAgent(gitError, () => useStore.setState({ gitError: null }))} />}
-      {appError && <ErrorDialog title="Error" message={appError} onClose={() => useStore.setState({ appError: null })} onFix={() => fixWithAgent(appError, () => useStore.setState({ appError: null }))} />}
+      {memoryChatId && !settingsOpen && chat?.projectId && memoryChatId === chat.id && (
+        <ProjectMemoryDialog
+          key={`${chat.projectId}:${memoryChatId}`}
+          chatId={memoryChatId}
+          projectName={memoryProject?.name ?? null}
+          close={() => setMemoryChatId(null)}
+        />
+      )}
+      {gitError && <ErrorDialog title={t('Instant commit failed', '即时提交失败')} message={gitError} onClose={() => useStore.setState({ gitError: null })} onFix={() => fixWithAgent(gitError, () => useStore.setState({ gitError: null }))} />}
+      {appError && <ErrorDialog title={t('Error', '错误')} message={appError} onClose={() => useStore.setState({ appError: null })} onFix={() => fixWithAgent(appError, () => useStore.setState({ appError: null }))} />}
       {attachmentPreview && <AttachmentPreview key={attachmentPreview.id} file={attachmentPreview} />}
       {chat && overviewOpen && !settingsOpen && <OverviewCard chat={chat} right={panelSpace + 14} docked={overviewDocked} />}
       {chat && !settingsOpen && <ComputerPip right={panelSpace + 14} overview={overviewOpen} />}

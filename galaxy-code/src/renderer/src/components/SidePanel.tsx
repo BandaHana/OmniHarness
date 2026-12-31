@@ -8,14 +8,19 @@ import { VisualViewBody } from './VisualView'
 import hljs from 'highlight.js/lib/common'
 import { unavailableAccounts } from '@shared/catalog'
 import { ChatMenuDivider, ChatMenuRow } from './ChatMenu'
+import { useT } from '../lib/i18n'
 import { PLAN_FILE, planInfo } from '../lib/plan'
 import { BuildButton } from './PlanReview'
+import { IntentPreviewPanel } from './IntentPreviewPanel'
+import { ProjectMemoryDialog } from './ProjectMemoryDialog'
+export { ProjectMemoryDialog }
 import { ModelPicker } from './ModelPicker'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   ChevronDown,
@@ -74,6 +79,8 @@ import { FileIcon as ProjectFileIcon, ProjectFilesPane } from './ProjectFiles'
 import { CodeEditor, InlineEditBox } from './CodeEditor'
 import { InlineModel, usableUtilityModels } from '@shared/models'
 import { CloseSideChatDialog, SideChatPane } from './SideChat'
+import { ExecutionMonitorPane } from './execution/ExecutionMonitorPane'
+import { useExecutionStore } from '../execution/executionStore'
 import { cleanError } from './Settings'
 import { addComment, requestSend } from '../lib/comments'
 import { MARKUP_TOOLS, PageMarkup, type MarkupTool } from './PageMarkup'
@@ -93,6 +100,15 @@ export function openArtifactsTab(): void {
   const existing = store.panelTabs.find((tab) => tab.type === 'artifacts' && tab.chatId === chatId)
   if (existing) store.setPanel(true, existing.id)
   else store.addPanelTab({ id: `artifacts:${crypto.randomUUID()}`, type: 'artifacts', title: 'Artifacts', chatId })
+}
+
+/** Opens the unified Execution Monitor in the side panel, reusing an existing tab. */
+export function openExecutionMonitorTab(taskId?: string): void {
+  const store = useStore.getState()
+  const existing = store.panelTabs.find((tab) => tab.type === 'execution')
+  if (existing) store.setPanel(true, existing.id)
+  else store.addPanelTab({ id: 'execution-monitor', type: 'execution', title: 'Execution' })
+  if (taskId) void useExecutionStore.getState().selectTask(taskId)
 }
 
 /** Set just before Browser is picked from a menu, so the next blank tab opens on its search screen and not the tool grid. */
@@ -599,6 +615,9 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
   const visualName = visual ? visualViewName(view?.content ?? '') : null
   /** Continuous Comment on a Visual View: picking goes on, one comment after another, until it is turned off. */
   const [picking, setPicking] = useState(false)
+  const [planView, setPlanView] = useState<'intent' | 'draft'>('intent')
+  const t = useT()
+  const activeChatId = useStore((s) => s.activeChatId)
   const hasPreview = (isMarkdown || isSvg || visual) && !tasksFile && !locked
   // The document's or Visual View's name is its tab title.
   useEffect(() => {
@@ -672,8 +691,19 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
         )}
         {sending && <CommentBox send x={sending.x} y={sending.y} title="Message" onClose={() => setSending(null)} onSubmit={(note) => { const state = useStore.getState(); const key = state.activeChatId ?? 'new'; const current = state.composerText[key] ?? ''; state.setComposerText(key, current ? `${current.replace(/\s+$/, '')}\n${note.trim()}` : note.trim()) }} />}
         {commenting && <CommentBox x={commenting.x} y={commenting.y} title={`Comment on ${front?.meta.name || visualName || artifactTitle(file.path)}`} onClose={() => setCommenting(null)} onSubmit={(note) => addComment({ source: front?.meta.name || visualName || artifactTitle(file.path) || basename(file.path), note })} />}
-        {planFile && <span className="plan-model flex min-w-0 items-center"><ModelPicker /></span>}
-        {planFile && <span className={cn('ml-1', dirty && 'pointer-events-none opacity-50')} title={dirty ? 'Save the plan before building' : undefined}><BuildButton path={file.path} root={root} size="sm" openable={false} square /></span>}
+        {planFile && (
+          <Segmented<'intent' | 'draft'>
+            size="sm"
+            value={planView}
+            onChange={setPlanView}
+            options={[
+              { value: 'intent', label: t('Frozen Proposal', '冻结方案'), title: t('Frozen proposal review, correction, and comparison', '正式方案预览、纠错与历史对比') },
+              { value: 'draft', label: t('Draft', '草稿'), title: t('Edit plan.md draft file', '编辑 plan.md 草稿文件') }
+            ]}
+          />
+        )}
+        {planFile && planView === 'draft' && <span className="plan-model flex min-w-0 items-center"><ModelPicker /></span>}
+        {planFile && planView === 'draft' && <span className={cn('ml-1', dirty && 'pointer-events-none opacity-50')} title={dirty ? 'Save the plan before building' : undefined}><BuildButton path={file.path} root={root} size="sm" openable={false} square /></span>}
       </div>
       <div className="min-h-0 flex-1">
         {!view ? (
@@ -682,6 +712,8 @@ function FilePane({ file, visible, root }: { file: OpenFile; visible: boolean; r
           <Placeholder icon={<FileQuestion size={22} />} title="File not found" detail="It may have been moved or deleted." />
         ) : view.kind === 'binary' ? (
           <Placeholder icon={<FileText size={22} />} title="No preview for this file" detail="Open it with its default app instead." />
+        ) : planFile && planView === 'intent' ? (
+          <IntentPreviewPanel chatId={activeChatId} path={file.path} root={root} onSwitchToDraft={() => setPlanView('draft')} />
         ) : view.kind === 'image' && !(isSvg && mode === 'source') ? (
           <div className="flex h-full items-center justify-center overflow-auto p-6" style={{ background: 'repeating-conic-gradient(var(--bg-hover) 0% 25%, transparent 0% 50%) 50% / 18px 18px' }}>
             <CommentableImage src={view.dataUrl ?? ''} source={artifactTitle(file.path) ?? view.name} alt={view.name} className="rounded shadow-pop" />
@@ -1348,7 +1380,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
     const titles = Object.fromEntries(browserTabs.filter((entry) => entry.customTitle).map((entry) => [entry.id, entry.customTitle!]))
     void window.galaxy.browser.setTabOrder(browserTabs.map((entry) => entry.id), titles).catch(() => {})
   }, [tabs])
-  const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers }
+  const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
   const contextTab = tabs.find((entry) => entry.id === context?.id)
   const titleFor = (entry: PanelTab): string => (entry.type === 'file' && (['Plan', 'Task'].includes(artifactTitle(entry.path) ?? '') || isScreenshotArtifact(entry.path)) ? artifactTitle(entry.path) : null) ?? entry.customTitle ?? (entry.type === 'browser' ? browserStates[entry.id]?.title || (browserStates[entry.id]?.url ? browserStates[entry.id].url : 'New tab') : entry.type === 'side' && chats[entry.chatId] && chats[entry.chatId].title !== 'New chat' ? chats[entry.chatId].title : entry.type === 'files' && entry.path ? entry.path.split('/').pop() ?? entry.title : entry.title)
   /** The file a tab shows: a file tab's own, or the one open in a Files tab. Project actions need it inside a project. */
@@ -1546,7 +1578,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
           if (entry.type === 'files') return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}><ProjectFilesPane tab={entry} available={!!root} renderFile={(file) => <FilePane file={file} visible={activeTab === entry.id} root={entry.root} />} /></div>
           if (entry.type === 'file') { const file = openFiles.find((file) => file.path === entry.path); return file ? <FilePane key={entry.id} file={file} visible={activeTab === entry.id} root={root} /> : null }
           return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}>
-            {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
+            {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
           </div>
         })}
         {!activeTab && <Placeholder icon={<Plus size={22} />} title="Open a tab" detail="Select a tab above, or use + to open a new tab." />}
@@ -1564,7 +1596,8 @@ const NEW_TAB_MENU = [
   { type: 'browser', label: 'Browser', Icon: Globe },
   { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
-  { type: 'artifacts', label: 'Artifacts', Icon: Layers }
+  { type: 'artifacts', label: 'Artifacts', Icon: Layers },
+  { type: 'execution', label: 'Execution Monitor', Icon: Activity }
 ] as const
 
 const URL_LIKE = /^(https?:\/\/|localhost\b|[\w-]+(\.[\w-]+)+(:\d+)?(\/|$))/i
@@ -1581,6 +1614,7 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
     close()
     const store = useStore.getState()
     if (type === 'artifacts') openArtifactsTab()
+    else if (type === 'execution') openExecutionMonitorTab()
     else if (type === 'side') void store.openSideChat()
     else if (type === 'desktop') store.addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })
     else { if (type === 'browser') openBrowserNext(); void store.createPanelTab(type, root) }
@@ -1662,7 +1696,8 @@ const NEW_TAB_TOOLS = [
   { type: 'browser', label: 'Browser', Icon: Globe },
   { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
-  { type: 'artifacts', label: 'Artifacts', Icon: Layers }
+  { type: 'artifacts', label: 'Artifacts', Icon: Layers },
+  { type: 'execution', label: 'Execution Monitor', Icon: Activity }
 ] as const
 
 function openNewTabTool(type: NewTabTool, tabId: string, root: string | null): void {
@@ -1682,7 +1717,7 @@ function NewTabTools({ tabId, root, onBrowse }: { tabId: string; root: string | 
           type="button"
           disabled={type === 'file' && !root}
           title={type === 'file' && !root ? 'Select a project to browse files' : label}
-          onClick={() => (type === 'browser' ? onBrowse() : type === 'artifacts' ? (useStore.getState().closePanelTab(tabId), openArtifactsTab()) : openNewTabTool(type, tabId, root))}
+          onClick={() => (type === 'browser' ? onBrowse() : type === 'artifacts' ? (useStore.getState().closePanelTab(tabId), openArtifactsTab()) : type === 'execution' ? (useStore.getState().closePanelTab(tabId), openExecutionMonitorTab()) : openNewTabTool(type, tabId, root))}
           className="flex h-[95px] min-w-0 flex-col items-center justify-center gap-2.5 rounded-xl border border-line text-[13px] text-fg transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <Icon size={16} className="text-muted" />

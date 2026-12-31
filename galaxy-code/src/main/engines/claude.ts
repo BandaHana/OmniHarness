@@ -8,6 +8,8 @@ import { TurnWriter, type Session, type Turn } from '../agent/session'
 import { bridge, BRIDGE_SERVER_NAME } from '../services/bridge'
 import { skillNameForPath } from '../services/skills'
 import { store } from '../store'
+import { claudeSdkEnv } from '../services/claudeAuth'
+import { formatAuthorizedMemory } from '@shared/projectMemory'
 import { BRIDGE_TOOLS, messageTool, toolsForMode, type ToolEnv } from '../tools'
 import { bashTool } from '../tools/shell'
 import { makeDiff } from '../tools/diff'
@@ -262,6 +264,7 @@ export async function compactClaude(session: Session, model: Turn['model'], sign
       ...(session.doc.engine.forkClaude ? { forkSession: true } : {}),
       tools: [],
       strictMcpConfig: true,
+      env: claudeSdkEnv(),
       settingSources: ['user', 'project', 'local'],
       ...(executable ? { pathToClaudeCodeExecutable: executable } : {})
     }
@@ -283,8 +286,16 @@ export async function compactClaude(session: Session, model: Turn['model'], sign
   session.notice('info', compacted ? 'Earlier conversation was summarized to free up context.' : 'There is nothing to compact yet.')
 }
 
-/** Runs a turn through the user's Claude Code login using the Claude Agent SDK. */
+/** Runs a turn using the Claude Agent SDK and the user's Anthropic API key. */
 export async function runClaude(session: Session, turn: Turn): Promise<void> {
+  const sdkEnv = claudeSdkEnv()
+  const ephemeral = !!turn.ephemeralMemory
+  if (ephemeral) {
+    delete session.doc.engine.claudeSessionId
+    delete session.doc.engine.forkClaude
+    session.doc.engine.replay = true
+    store.touchDoc(session.id)
+  }
   const ctx = await gatherContext(session, { permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode, mode: turn.mode })
   const cwd = ctx.cwd
 
@@ -404,6 +415,7 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
   turn.signal.addEventListener('abort', onAbort, { once: true })
 
   const stderr: string[] = []
+  const systemInstructions = buildBridgeInstructions(ctx, bridged.map((t) => t.name), turn.mentions, 'CLAUDE.md')
   const options: Options = {
     cwd,
     model: turn.model.id,
@@ -414,10 +426,9 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
     disallowedTools: ['Agent', 'Task', 'Edit', 'MultiEdit', 'Bash', 'BashOutput', 'KillShell', 'KillBash', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', ...(explore ? ['Write', 'NotebookEdit', 'Skill'] : []), ...(session.agentId !== 'main' ? ['AskUserQuestion'] : [])],
     canUseTool,
     settingSources: ['user', 'project', 'local'],
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: buildBridgeInstructions(ctx, bridged.map((t) => t.name), turn.mentions, 'CLAUDE.md') },
     mcpServers: { ...(restricted ? {} : userMcpServers()), [BRIDGE_SERVER_NAME]: { type: 'http', url: handle.url, timeout: 60 * 60 * 1000 } },
     ...(restricted ? { tools: builtins, strictMcpConfig: true } : {}),
-    env: { ...(process.env as Record<string, string>), CLAUDE_AGENT_SDK_CLIENT_APP: 'galaxy-code/2.0.0' },
+    env: sdkEnv,
     stderr: (data) => {
       stderr.push(data)
       if (stderr.length > 40) stderr.shift()
@@ -425,7 +436,9 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
     ...(effort ? { effort } : {}),
     ...(turn.fast && turn.model.fastMode ? { settings: { fastMode: true } } : {}),
     ...(executable ? { pathToClaudeCodeExecutable: executable } : {}),
-    ...(session.doc.engine.claudeSessionId ? { resume: session.doc.engine.claudeSessionId, ...(session.doc.engine.forkClaude ? { forkSession: true } : {}) } : {})
+    ...(ephemeral ? { persistSession: false } : session.doc.engine.claudeSessionId
+      ? { resume: session.doc.engine.claudeSessionId, ...(session.doc.engine.forkClaude ? { forkSession: true } : {}) }
+      : {})
   }
 
   let finished: () => void = () => {}
@@ -445,7 +458,7 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
   const handleMessage = (message: SDKMessage): void => {
     switch (message.type) {
       case 'system': {
-        if (message.subtype === 'init' && message.session_id) {
+        if (!ephemeral && message.subtype === 'init' && message.session_id) {
           session.doc.engine.claudeSessionId = message.session_id
           delete session.doc.engine.forkClaude
           store.touchDoc(session.id)
@@ -604,10 +617,17 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
   }
 
   try {
-    for await (const message of query({ prompt: prompt(), options })) {
-      handleMessage(message)
-      if (message.type === 'result') break
+    const send = async (memory: string): Promise<void> => {
+      const append = [systemInstructions, formatAuthorizedMemory(memory)].filter(Boolean).join('\n\n')
+      for await (const message of query({ prompt: prompt(), options: { ...options,
+        systemPrompt: { type: 'preset', preset: 'claude_code', append }
+      } })) {
+        handleMessage(message)
+        if (message.type === 'result') break
+      }
+      if (failure && !turn.signal.aborted) throw new Error(failure)
     }
+    await (ephemeral && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
   } catch (err) {
     if (!turn.signal.aborted) {
       const detail = stderr.join('').trim().split('\n').slice(-4).join('\n')
@@ -619,5 +639,4 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
     for (const writer of writers.values()) writer.end()
     handle.dispose()
   }
-  if (failure && !turn.signal.aborted) throw new Error(failure)
 }

@@ -102,6 +102,7 @@ export type PanelTab = (
   | { id: string; type: 'agent'; title: string; agentId: string; chatId: string; root: string | null }
   | { id: string; type: 'side'; title: string; chatId: string; root: string | null }
   | { id: string; type: 'artifacts'; title: string; chatId: string }
+  | { id: string; type: 'execution'; title: string }
   | { id: string; type: 'files'; title: string; projectId: string; chatId: string | null; root: string; /** The file the tab shows, which names the tab. */ path?: string }
 ) & { pinned?: boolean; customTitle?: string; nonce?: number }
 
@@ -261,6 +262,8 @@ interface State {
   /** Panel tabs of the chats that are not open, by chat id ('new' for the draft). The open chat's are the fields above. */
   chatPanels: Record<string, ChatPanel>
   settingsOpen: SettingsSection | null
+  memoryChatId: string | null
+  setMemoryChatId(chatId: string | null): void
   toast: { id: number; text: string; tone: 'info' | 'error' } | null
   /** An Instant commit failure, shown in a dialog. */
   gitError: string | null
@@ -409,7 +412,7 @@ export const useStore = create<State>((set, get) => {
             const draftKey = panelKey(null, s.draft.projectId)
             const next = chatPanels[draftKey] ?? EMPTY_PANEL
             delete chatPanels[draftKey]
-            return { chats, items, activityCollapsed, chatPanels, ...next, activeChatId: null }
+            return { chats, items, activityCollapsed, chatPanels, ...next, activeChatId: null, memoryChatId: null }
           }
           // A side chat's own tab may sit in the open chat or in one put away.
           const withoutSide = (panel: ChatPanel): ChatPanel => {
@@ -419,7 +422,7 @@ export const useStore = create<State>((set, get) => {
             return { ...panel, panelTabs, panelTab, panelOpen: panel.panelOpen && panelTabs.length > 0 }
           }
           for (const key of Object.keys(chatPanels)) chatPanels[key] = withoutSide(chatPanels[key])
-          return { chats, items, activityCollapsed, chatPanels, ...withoutSide({ panelTabs: s.panelTabs, panelTab: s.panelTab, panelOpen: s.panelOpen, openFiles: s.openFiles }) }
+          return { chats, items, activityCollapsed, chatPanels, memoryChatId: s.memoryChatId === event.chatId ? null : s.memoryChatId, ...withoutSide({ panelTabs: s.panelTabs, panelTab: s.panelTab, panelOpen: s.panelOpen, openFiles: s.openFiles }) }
         })
         break
       case 'item':
@@ -526,7 +529,7 @@ export const useStore = create<State>((set, get) => {
         break
       case 'menu':
         if (event.action === 'new-chat') get().newChat()
-        else if (event.action === 'settings') set({ settingsOpen: 'general' })
+        else if (event.action === 'settings') set({ settingsOpen: 'general', memoryChatId: null })
         else if (event.action === 'toggle-sidebar') set((s) => ({ sidebarOpen: !s.sidebarOpen }))
         else if (event.action === 'toggle-panel') get().setPanel(!get().panelOpen)
         else if (event.action === 'open-files' || event.action === 'open-browser' || event.action === 'open-terminal') {
@@ -596,6 +599,19 @@ export const useStore = create<State>((set, get) => {
     openFiles: [],
     chatPanels: {},
     settingsOpen: null,
+    memoryChatId: null,
+    setMemoryChatId: (memoryChatId) => {
+      if (!memoryChatId) {
+        set({ memoryChatId: null })
+        return
+      }
+      const s = get()
+      if (memoryChatId === s.activeChatId && Boolean(s.chats[memoryChatId]?.projectId)) {
+        set({ memoryChatId })
+      } else {
+        set({ memoryChatId: null })
+      }
+    },
     toast: null,
     gitError: null,
     appError: null,
@@ -645,7 +661,7 @@ export const useStore = create<State>((set, get) => {
 
     selectChat(chatId) {
       if (chatId) keptUnread.delete(chatId)
-      set({ ...swapPanels(chatId), activeChatId: chatId, mainAgent: null })
+      set({ ...swapPanels(chatId), activeChatId: chatId, mainAgent: null, memoryChatId: null })
       if (!chatId) return
       if (!get().items[chatId] && !itemLoads.has(chatId)) {
         const pending: ChatEvent[] = []
@@ -668,7 +684,7 @@ export const useStore = create<State>((set, get) => {
       const s = get()
       const target = projectId !== undefined ? projectId : s.draft.projectId
       const subscriptions = availableSubscriptions(s.settings, s.accountStatuses)
-      set({ ...swapPanels(null, target), activeChatId: null, settingsOpen: null, draft: { ...draftFor(s.models.filter((model) => subscriptions.includes(model.subscription)), s.settings, target), permissionMode: s.draft.permissionMode } })
+      set({ ...swapPanels(null, target), activeChatId: null, settingsOpen: null, memoryChatId: null, draft: { ...draftFor(s.models.filter((model) => subscriptions.includes(model.subscription)), s.settings, target), permissionMode: s.draft.permissionMode } })
     },
 
     setDraft(patch) {

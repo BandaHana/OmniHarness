@@ -26,6 +26,10 @@ export function Spinner({ size = 14, className }: { size?: number; className?: s
   return <Loader2 size={size} className={cn('spin shrink-0', className)} />
 }
 
+export function Skeleton({ className }: { className?: string }): ReactNode {
+  return <div aria-hidden="true" className={cn('skeleton', className)} />
+}
+
 /**
  * A hover tip that shows the same way everywhere: after a short pause, just below and to the right of the pointer
  * (flipped to the other side near a window edge), gone when the pointer leaves, the element is pressed or loses focus. Spread `bind` on the element and
@@ -126,12 +130,12 @@ export function Button({ variant = 'secondary', size = 'md', className, children
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md font-medium transition-[background-color,border-color,color,opacity,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45',
         size === 'sm' ? 'h-6.5 px-2 text-[12px]' : 'h-7.5 px-3 text-[12.5px]',
         variant === 'primary' && 'bg-accent text-on-accent hover:opacity-90',
         variant === 'secondary' && 'border border-line-strong bg-elev text-fg hover:bg-hover',
         variant === 'ghost' && 'text-muted hover:bg-hover hover:text-fg',
-        variant === 'danger' && 'border border-danger/40 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_8%,white)]',
+        variant === 'danger' && 'border border-danger/40 bg-elev text-danger hover:bg-[color-mix(in_srgb,var(--red)_10%,var(--bg-elev))]',
         className
       )}
       {...rest}
@@ -157,8 +161,8 @@ export function Switch({ checked, onChange, disabled, label, glow = false }: { c
     >
       <span
         className={cn(
-          'absolute top-[2px] h-[14px] w-[14px] rounded-full transition-all',
-          checked ? 'left-[14px] bg-on-accent' : 'left-[2px] bg-elev'
+          'absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full transition-transform duration-150',
+          checked ? 'translate-x-[12px] bg-on-accent' : 'translate-x-0 bg-elev'
         )}
       />
     </button>

@@ -1,13 +1,14 @@
 import { applyDiff, parsePatch, type ParsedPatch } from '@galaxysj/v4a'
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+import { relative, sep } from 'node:path'
 import type { FileDiff } from '@shared/types'
 import { resolvePath } from '../util'
 import { makeDiff } from './diff'
+import { commitEditChanges, inspectEditTarget, pathWithin, readEditTarget, type EditTarget } from './editPaths'
 import { ToolInputError } from './types'
 
 /** Patch paths may point anywhere; files outside the working directory are gated by approval instead. */
-function patchPath(cwd: string, path: string): string {
+export function patchPath(cwd: string, path: string): string {
   if (!path.trim()) throw new ToolInputError('Patch path is empty')
   return resolvePath(cwd, path)
 }
@@ -29,16 +30,12 @@ export function patchFiles(parsed: ParsedPatch, cwd: string): string[] {
 }
 
 /** Use the package's diff engine to compute every file's final content without writing. */
-async function planEditPatch(patch: string, cwd: string): Promise<{ before: Map<string, string | null>; contents: Map<string, string | null> }> {
-  const parsed = parseEditPatch(patch, cwd)
+async function planEditPatch(parsed: ParsedPatch, cwd: string, read: (path: string) => Promise<string | null>) {
   const before = new Map<string, string | null>()
   const contents = new Map<string, string | null>()
   const load = async (path: string): Promise<string | null> => {
     if (!contents.has(path)) {
-      const content = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return null
-        throw error
-      })
+      const content = await read(path)
       before.set(path, content)
       contents.set(path, content)
     }
@@ -62,37 +59,42 @@ async function planEditPatch(patch: string, cwd: string): Promise<{ before: Map<
       if (destination !== path) contents.set(path, null)
     }
   }
-  return { before, contents }
-}
-
-/** Every file's content after the patch, without writing: null for a deleted file. */
-export async function plannedContents(patch: string, cwd: string): Promise<Map<string, string | null>> {
-  return (await planEditPatch(patch, cwd)).contents
-}
-
-export async function previewEditPatch(patch: string, cwd: string): Promise<FileDiff[]> {
-  const { before, contents } = await planEditPatch(patch, cwd)
-  return [...before].flatMap(([path, original]) => {
+  const diffs = [...before].flatMap(([path, original]) => {
     const updated = contents.get(path)!
     return original === updated ? [] : [makeDiff(path, original, updated)]
   })
+  return { contents, diffs }
 }
 
-export async function applyEditPatch(patch: string, cwd: string, signal: AbortSignal): Promise<FileDiff[]> {
-  // Preflight all hunks first so an invalid later operation cannot leave earlier edits behind.
-  const { before, contents } = await planEditPatch(patch, cwd)
-  signal.throwIfAborted()
-  // Written here rather than with the package's applyPatch, which refuses paths outside cwd.
-  const changed = [...before].filter(([path, original]) => contents.get(path) !== original)
-  // Write before deleting, so a failed move never loses its source.
-  for (const [path] of changed) {
-    const updated = contents.get(path)
-    if (updated == null) continue
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, updated, 'utf8')
+export async function previewEditPatch(patch: string, cwd: string): Promise<FileDiff[]> {
+  const { diffs } = await planEditPatch(parseEditPatch(patch, cwd), cwd, (path) => readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }))
+  return diffs
+}
+
+/** A single bound plan supplies both the approval preview and the actual writes. */
+export async function prepareEditPatch(parsed: ParsedPatch, cwd: string, artifactRoot: (path: string) => string | undefined, workspaceOnly = false) {
+  const targets = new Map<string, EditTarget>()
+  const physicalPaths = new Set<string>()
+  const workspace = workspaceOnly ? await realpath(cwd) : null
+  const allowed = (root: string, path: string): boolean => {
+    const child = relative(root, path)
+    return !!child && pathWithin(root, path) && !child.toLowerCase().split(sep).includes('.git')
   }
-  for (const [path] of changed) {
-    if (contents.get(path) === null) await unlink(path)
+  for (const path of patchFiles(parsed, cwd)) {
+    if (workspace && !allowed(cwd, path)) throw new ToolInputError('Edit requires files inside the approved workspace, outside Git metadata.')
+    const target = await inspectEditTarget(path, artifactRoot(path))
+    if (workspace && !allowed(workspace, target.actualPath)) throw new ToolInputError('Edit target resolves outside the approved file scope.')
+    if (physicalPaths.has(target.actualPath)) throw new ToolInputError('Multiple patch paths identify the same Edit target.')
+    physicalPaths.add(target.actualPath)
+    targets.set(path, target)
   }
-  return changed.map(([path, original]) => makeDiff(path, original, contents.get(path)!))
+  const { contents, diffs } = await planEditPatch(parsed, cwd, (path) => readEditTarget(targets.get(path)!))
+  const changes = diffs.map(({ path }) => ({ target: targets.get(path)!, content: contents.get(path)! }))
+  return {
+    targets, contents, diffs,
+    apply: (guard: () => void) => commitEditChanges(changes, guard)
+  }
 }

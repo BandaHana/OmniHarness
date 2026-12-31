@@ -25,6 +25,7 @@ import { store, type ChatDoc } from '../store'
 import { newId } from '../util'
 import type { PendingEvent } from '../tools/events'
 import type { AgentTeam } from './team'
+import type { TaskExecution } from '../omniharness/governance/executionGovernance'
 import type { ProposalBuildBinding } from '@shared/proposals'
 
 export interface Turn {
@@ -45,6 +46,13 @@ export interface Turn {
   proposalBinding?: ProposalBuildBinding
   /** Root task revocation signal, including for any delegated worker. */
   proposalSignal?: AbortSignal
+  execution?: TaskExecution
+  executionSessionId?: string
+  /** External runtimes keep a shared memory turn out of their persistent conversations. */
+  ephemeralMemory?: boolean
+  dispatchMemory?: <T>(send: (text: string) => Promise<T>) => Promise<T>
+  noteRuntimeExit?: (closed: boolean) => void
+  noteDelegatedEffect?: () => void
 }
 
 export type ApprovalDecision = { allowed: true; forSession: boolean } | { allowed: false; note?: string }

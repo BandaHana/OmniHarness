@@ -1,6 +1,13 @@
+import type { CustomModelDiscovery } from './customApi'
+import type { ExecutionApi } from './execution'
+import type { ExecutionExperienceApi } from './executionExperience'
+import type { RuntimeHandoffApi } from './runtimeHandoff'
+import type { ScopeVerificationApi } from './scopeVerification'
+import type { ProjectMemoryApi } from './projectMemory'
 import type { ProviderId } from './catalog'
 import type { CorePing, CoreStatus } from './pythonCore'
 import type { ProposalDecisionInput, ProposalReview, ApprovalRecord } from './proposals'
+import type { C01Result, CorrectionRequest, IntentPreview, ProposalComparisonRequest, ProposalReviewState } from './b7C01'
 import type {
   AgentRunPatch, PagePromptInput, PagePromptAnswer,
   AccountId,
@@ -64,6 +71,11 @@ export interface Rect {
 
 /** Everything the renderer can ask the main process to do. */
 export interface GalaxyApi {
+  experience: ExecutionExperienceApi
+  handoff: RuntimeHandoffApi
+  scopeVerification: ScopeVerificationApi
+  memory: ProjectMemoryApi
+  execution: ExecutionApi
   pythonCore: { status(): Promise<CoreStatus>; ping(): Promise<CorePing> }
   bootstrap(): Promise<Bootstrap>
 
@@ -77,6 +89,7 @@ export interface GalaxyApi {
     setOpenRouterKey(key: string | null): Promise<void>
     testOpenRouterKey(): Promise<{ ok: boolean; message: string }>
     setProviderKey(id: ProviderId, key: string | null): Promise<void>
+    discoverCustomModels(baseUrl: string, key: string | null): Promise<CustomModelDiscovery>
     testProviderKey(id: ProviderId): Promise<{ ok: boolean; message: string }>
     /** Whether OpenRouter has nothing left to spend, so only Auto and models paid elsewhere can run. */
     creditsLocked(): Promise<boolean>
@@ -158,6 +171,10 @@ export interface GalaxyApi {
     review(chatId: string, path: string): Promise<ProposalReview | null>
     decide(chatId: string, input: ProposalDecisionInput): Promise<ApprovalRecord>
     compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>
+    getPreview(chatId: string, proposal: import('./proposals').ProposalRef): Promise<C01Result<IntentPreview>>
+    getReviewState(chatId: string): Promise<C01Result<ProposalReviewState>>
+    revise(input: CorrectionRequest): Promise<C01Result<{ accepted: true }>>
+    compareRefs(input: ProposalComparisonRequest): Promise<C01Result<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>>
   }
 
   files: {

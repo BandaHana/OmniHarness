@@ -16,6 +16,14 @@ export async function buildPlan(chatId: string, path: string, review: ProposalRe
   const record = review.latestApproval
   if (!review.canBuild || !record) throw new Error('Approve the current proposal before building.')
   const { proposalId, version, contentHash, approvalId } = record
+  // Revalidate the exact approval, never silently adopt a newer one.
+  const fresh = await window.galaxy.proposals.review(chatId, path)
+  const current = fresh?.latestApproval
+  if (!fresh?.canBuild || !current ||
+      current.approvalId !== approvalId || current.proposalId !== proposalId ||
+      current.version !== version || current.contentHash !== contentHash) {
+    throw new Error('Build approval is no longer eligible. Review the current proposal and approve again if needed.')
+  }
   await window.galaxy.chats.send({
     chatId, text: '', attachments: [], plan: path, proposal: { proposalId, version, contentHash, approvalId }
   })

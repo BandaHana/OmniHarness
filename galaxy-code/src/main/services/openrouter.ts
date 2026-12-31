@@ -1,4 +1,6 @@
 import { shell } from 'electron'
+import { normalizeCustomApiUrl } from '@shared/customApi'
+import { discoverCustomModels } from './customApi'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -45,6 +47,7 @@ interface Route {
   provider: Pick<ByokProvider, 'id' | 'efforts'> | null
   /** The format the endpoint speaks. */
   api: 'chat' | 'responses'
+  custom?: boolean
   /** Set for the ChatGPT subscription backend. Called after a 401 to get fresh headers. */
   renewHeaders?: () => Promise<Record<string, string>>
 }
@@ -54,7 +57,9 @@ function customProvider(id: string): CustomProvider | undefined {
 }
 
 function customBase(provider: CustomProvider): string {
-  return provider.baseUrl.replace(/\/+$/, '')
+  const base = normalizeCustomApiUrl(provider.baseUrl)
+  if (!base) throw new Error('The custom provider URL is invalid. Update it in Settings.')
+  return base
 }
 
 /** Where a model's request goes: its own provider when a key is saved for it, else OpenRouter. */
@@ -66,7 +71,7 @@ function routeFor(requested: string): Route {
   if (custom) {
     const provider = customProvider(custom.providerId)
     if (!provider || provider.api === 'decisions' || provider.api === 'images') throw new Error(`The custom provider for ${custom.model} is no longer available for chats. Pick another model.`)
-    return { base: customBase(provider), headers: directHeaders(provider, store.providerKey(provider.id)), model: custom.model, provider: { id: provider.id }, api: provider.api ?? 'chat' }
+    return { base: customBase(provider), headers: directHeaders(provider, store.providerKey(provider.id)), model: custom.model, provider: { id: provider.id }, api: provider.api ?? 'chat', custom: true }
   }
   const provider = byokProvider(model)
   const key = provider && !store.settings.disabledProviders.includes(provider.id) && store.providerKey(provider.id)
@@ -99,6 +104,12 @@ async function readError(res: Response): Promise<string> {
     // not JSON
   }
   return text ? oneLine(text, 300) : `HTTP ${res.status}`
+}
+
+async function routeError(route: Route, response: Response): Promise<string> {
+  if (!route.custom) return readError(response)
+  await response.body?.cancel().catch(() => {})
+  return `Custom provider request failed (HTTP ${response.status})`
 }
 
 // Chat completions
@@ -347,7 +358,7 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
   let res: Response | null = null
   let renewed = false
   for (let attempt = 0; attempt < 4; attempt++) {
-    res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify(body), signal: req.signal })
+    res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify(body), signal: req.signal, ...(route.custom ? { redirect: 'error' as const } : {}) })
     if (res.ok) break
     if (res.status === 401 && route.renewHeaders && !renewed) {
       renewed = true
@@ -356,7 +367,7 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
       continue
     }
     const retryable = res.status === 429 || res.status === 408 || res.status >= 500
-    if (!retryable || attempt === 3) throw new Error(`${await readError(res)} [${res.status}]`)
+    if (!retryable || attempt === 3) throw new Error(`${await routeError(route, res)} [${res.status}]`)
     await new Promise((r) => setTimeout(r, 800 * 2 ** attempt))
   }
   if (!res?.ok || !res.body) throw new Error('No response from the model provider')
@@ -408,9 +419,9 @@ async function streamResponses(route: Route, req: StreamRequest): Promise<Stream
         break
       }
       case 'response.failed':
-        throw new Error(event.response?.error?.message || 'The provider returned an error mid-stream')
+        throw new Error((!route.custom && event.response?.error?.message) || 'The provider returned an error mid-stream')
       case 'error':
-        throw new Error(event.message || 'The provider returned an error mid-stream')
+        throw new Error((!route.custom && event.message) || 'The provider returned an error mid-stream')
     }
   })
   result.toolCalls = [...calls.entries()].sort((a, b) => a[0] - b[0]).map(([, call]) => call)
@@ -455,10 +466,11 @@ export async function streamChat(req: StreamRequest): Promise<StreamResult> {
       method: 'POST',
       headers: route.headers,
       body: JSON.stringify(body),
-      signal: req.signal
+      signal: req.signal,
+      ...(route.custom ? { redirect: 'error' as const } : {})
     })
     if (res.ok) break
-    lastError = await readError(res)
+    lastError = await routeError(route, res)
     // A rejected fast tier should not sink the request; step down to Fast, then normal speed.
     if (res.status === 400 && req.fast && body.service_tier) {
       if (body.service_tier === 'ultrafast') body.service_tier = 'priority'
@@ -485,7 +497,7 @@ export async function streamChat(req: StreamRequest): Promise<StreamResult> {
       return
     }
     const error = json.error as { message?: string } | undefined
-    if (error) throw new Error(error.message || 'The provider returned an error mid-stream')
+    if (error) throw new Error((!route.custom && error.message) || 'The provider returned an error mid-stream')
 
     const usage = json.usage as Record<string, number> | undefined
     if (usage) {
@@ -577,8 +589,8 @@ export async function complete(model: string, messages: ChatMessage[], signal?: 
     return result.content
   }
   if (route.api === 'responses') {
-    const res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify({ model: route.model, ...responsesInput(messages), store: false }), signal })
-    if (!res.ok) throw new Error(await readError(res))
+    const res = await fetch(`${route.base}/responses`, { method: 'POST', headers: route.headers, body: JSON.stringify({ model: route.model, ...responsesInput(messages), store: false }), signal, ...(route.custom ? { redirect: 'error' as const } : {}) })
+    if (!res.ok) throw new Error(await routeError(route, res))
     const json = (await res.json()) as { output?: { content?: { type?: string; text?: string }[] }[] }
     return (json.output ?? []).flatMap((item) => item.content ?? []).filter((part) => part.type === 'output_text').map((part) => part.text ?? '').join('')
   }
@@ -586,9 +598,10 @@ export async function complete(model: string, messages: ChatMessage[], signal?: 
     method: 'POST',
     headers: route.headers,
     body: JSON.stringify({ model: route.model, messages: route.provider ? directMessages(route.provider, messages) : messages, stream: false, ...(route.provider ? {} : extra) }),
-    signal
+    signal,
+    ...(route.custom ? { redirect: 'error' as const } : {})
   })
-  if (!res.ok) throw new Error(`${await readError(res)} [${res.status}]`)
+  if (!res.ok) throw new Error(`${await routeError(route, res)} [${res.status}]`)
   const json = (await res.json()) as { choices?: { message?: { content?: string } }[] }
   return json.choices?.[0]?.message?.content ?? ''
 }
@@ -779,6 +792,11 @@ export async function testProviderKey(id: ProviderId): Promise<{ ok: boolean; me
   const provider = BYOK_PROVIDERS.find((entry) => entry.id === id) ?? customProvider(id)
   const key = store.providerKey(id)
   if (!provider || (!key && !customProvider(id))) return { ok: false, message: 'No key saved' }
+  const custom = customProvider(id)
+  if (custom) {
+    const result = await discoverCustomModels(custom.baseUrl, key)
+    return result.ok ? { ok: true, message: 'Provider is reachable' } : result
+  }
   try {
     const res = await fetch(`${provider.baseUrl.replace(/\/+$/, '')}/models`, { headers: directHeaders(provider, key), signal: AbortSignal.timeout(15000) })
     return res.ok ? { ok: true, message: 'Key is valid' } : { ok: false, message: await readError(res) }

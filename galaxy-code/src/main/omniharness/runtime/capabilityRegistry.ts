@@ -1,12 +1,15 @@
+import { join } from 'node:path'
+import { store } from '../../store'
+import { CapabilityRepository } from './capabilityRepository'
 import { randomUUID } from 'node:crypto'
 import type {
   CapabilityEvidence, CapabilityRoute, CapabilityRoutes, CapabilitySnapshot, HostConfiguration,
   ProtocolReport, RuntimeId
 } from '@shared/omniharness'
 import { fingerprint, freezeSnapshot, verificationFor } from './capabilityModel'
-import { NativeRuntimeAdapter, OpenCodeAcpAdapter, type RuntimeAdapter, type RuntimeObservation } from './runtimeAdapter'
+import { ClaudeRuntimeAdapter, CodexRuntimeAdapter, NativeRuntimeAdapter, OpenCodeAcpAdapter, type RuntimeAdapter, type RuntimeObservation } from './runtimeAdapter'
 
-const IMPLEMENTATION_VERSION = 'galaxy-code@47344ad9096980f50543dabc753f827c2ba9a0d3+omniharness-b2'
+const IMPLEMENTATION_VERSION = 'galaxy-code@47344ad9096980f50543dabc753f827c2ba9a0d3+omniharness-b4'
 const BASELINE_POLICY = 'galaxy-upstream-baseline-v1'
 const ROUTE_GROUPS: readonly (keyof CapabilityRoutes)[] = [
   'fileReadCapability', 'fileWriteCapability', 'hostApprovalCapability', 'externalToolControl',
@@ -33,12 +36,26 @@ interface SnapshotConfiguration {
 export class CapabilityRegistry {
   private readonly adapters: ReadonlyMap<RuntimeId, RuntimeAdapter> = new Map<RuntimeId, RuntimeAdapter>([
     ['galaxy-native', new NativeRuntimeAdapter()],
-    ['opencode-acp', new OpenCodeAcpAdapter()]
+    ['opencode-acp', new OpenCodeAcpAdapter()],
+    ['codex-app-server', new CodexRuntimeAdapter()],
+    ['claude-agent-sdk', new ClaudeRuntimeAdapter()]
   ])
   private readonly snapshots = new Map<string, CapabilitySnapshot>()
   private readonly current = new Map<RuntimeId, CapabilitySnapshot>()
   private readonly tests = new Map<string, CapabilityEvidence[]>()
   private readonly signatures = new Map<RuntimeId, string>()
+
+  constructor(private readonly archive?: CapabilityRepository) {}
+
+  async persist(snapshot: CapabilitySnapshot): Promise<void> {
+    if (!this.archive) throw new Error('Capability archive unavailable.')
+    await this.archive.save(snapshot)
+  }
+
+  async historical(id: string): Promise<CapabilitySnapshot> {
+    if (!this.archive) throw new Error('Capability archive unavailable.')
+    return this.archive.get(id)
+  }
 
   observe(runtimeId: RuntimeId, observation?: RuntimeObservation, policyVersion = observation?.acp?.restrictedPolicy ? 'restricted-acp-v1' : BASELINE_POLICY): CapabilitySnapshot {
     const adapter = this.adapter(runtimeId)
@@ -140,6 +157,7 @@ export class CapabilityRegistry {
       implementationVersion: IMPLEMENTATION_VERSION, configurationFingerprint, observedAt,
       ...config, ...groups, evidence
     })
+    if (this.archive) void this.archive.save(snapshot).catch((err) => console.error('Capability archive write failed', err))
     this.snapshots.set(snapshot.capabilitySnapshotId, snapshot)
     this.current.set(runtimeId, snapshot)
     this.signatures.set(runtimeId, signature)
@@ -147,7 +165,7 @@ export class CapabilityRegistry {
   }
 }
 
-export const runtimeCapabilityRegistry = new CapabilityRegistry()
+export const runtimeCapabilityRegistry = new CapabilityRegistry(new CapabilityRepository(() => join(store.dataDir, 'omniharness', 'capabilities')))
 
 /** Passive observation must not interrupt the existing engine if capture fails. */
 export function observeRuntimeCapabilities(runtimeId: RuntimeId, observation: RuntimeObservation): void {

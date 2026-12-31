@@ -1,7 +1,9 @@
+import { isHostEditRuntime } from '@shared/omniharness'
 import { spawn } from 'node:child_process'
-import { mkdir, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { basename, dirname, join, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { rgPath as bundledRgPath } from '@vscode/ripgrep'
 import { PLAN_ARTIFACT, artifactName, frontMatterProblem, isDocumentArtifact, isVisualArtifact, visualViewName, isTasksArtifact, parseFrontMatter, parseTaskMarkdown } from '@shared/artifacts'
 import type { FileDiff, ToolItem } from '@shared/types'
@@ -9,8 +11,9 @@ import { outsideReadApproval } from '../agent/approval'
 import { skillNameForPath } from '../services/skills'
 import { displayPath, exists, isImagePath, looksBinary, mimeOf, resolvePath, truncateEnd } from '../util'
 import { makeDiff } from './diff'
-import { applyEditPatch, parseEditPatch, patchFiles, plannedContents, previewEditPatch } from './patch'
-import { bool, num, plural, str, ToolInputError, type ToolDef, type ToolResult } from './types'
+import { pathWithin } from './editPaths'
+import { parseEditPatch, patchFiles, patchPath, prepareEditPatch } from './patch'
+import { bool, num, plural, str, ToolInputError, type PreparedToolDef, type ToolContext, type ToolDef } from './types'
 
 const rgPath = bundledRgPath.replace(/app\.asar([/\\])/, 'app.asar.unpacked$1')
 
@@ -267,40 +270,7 @@ export const listTool: ToolDef = {
   }
 }
 
-/** Markdown and HTML directly in a chat's artifacts folder, which the agent writes without approval. */
-function isFreeArtifact(path: string): boolean {
-  return /\.(md|html?)$/i.test(artifactName(path) ?? '') && path.startsWith(join(homedir(), '.galaxy') + sep)
-}
-
-const earlyArtifacts = new WeakMap<Record<string, unknown>, ToolResult>()
-
-/** Splits a patch into its artifact files and the rest, or null unless it has both. A move counts as an artifact only when both ends are. */
-function splitArtifactPatch(patch: string, cwd: string): { artifacts: string; rest: string } | null {
-  const lines = patch.replace(/\r\n/g, '\n').split('\n')
-  const begin = lines.findIndex((line) => line.trim() === '*** Begin Patch')
-  const end = lines.findIndex((line, index) => index > begin && line.trim() === '*** End Patch')
-  if (begin < 0 || end < 0) return null
-  const header = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/
-  const sections: { artifact: boolean; lines: string[] }[] = []
-  for (const line of lines.slice(begin + 1, end)) {
-    const match = header.exec(line.trim())
-    if (match) sections.push({ artifact: isFreeArtifact(resolvePath(cwd, match[1].trim())), lines: [line] })
-    else if (sections.length) {
-      const section = sections[sections.length - 1]
-      const move = /^\*\*\* Move to: (.+)$/.exec(line.trim())
-      if (move && !isFreeArtifact(resolvePath(cwd, move[1].trim()))) section.artifact = false
-      section.lines.push(line)
-    } else return null
-  }
-  const pick = (artifact: boolean): string[] => sections.filter((section) => section.artifact === artifact).flatMap((section) => section.lines)
-  const artifacts = pick(true)
-  const rest = pick(false)
-  if (!artifacts.length || !rest.length) return null
-  const wrap = (body: string[]): string => ['*** Begin Patch', ...body, '*** End Patch'].join('\n')
-  return { artifacts: wrap(artifacts), rest: wrap(rest) }
-}
-
-export const editTool: ToolDef = {
+export const editTool: PreparedToolDef = {
   name: 'Edit',
   kind: 'edit',
   description:
@@ -331,78 +301,101 @@ Update File hunks use a space for unchanged context, - for removed lines and + f
     // An artifact is shown by its name, never by where it is stored.
     return { title: `Edit ${paths.length === 1 ? basename(paths[0]) : plural(paths.length, 'file')}`, detail: paths.every((path) => artifactName(path)) ? undefined : paths.map((path) => displayPath(ctx.cwd, path)).join(', ') }
   },
-  approval(input, ctx) {
-    const patch = str(input, 'patch', true)
-    const operations = parseEditPatch(patch, ctx.cwd).operations
-    // Markdown in the chat's artifacts folder (the task list, documents) is the agent's own work product, so writing it needs no approval.
-    const files = patchFiles({ operations }, ctx.cwd)
-    if (files.length > 0 && files.every(isFreeArtifact)) return null
-    const outside = patchFiles({ operations }, ctx.cwd).some((path) => path !== ctx.cwd && !path.startsWith(ctx.cwd + sep))
-    return {
-      action: {
-        tool: 'Edit',
-        engine: '@galaxysj/v4a',
-        working_directory: ctx.cwd,
-        inside_workspace: !outside,
-        files: operations.map((operation) => ({ type: operation.type, path: resolvePath(ctx.cwd, operation.path), ...(operation.type === 'update' && operation.moveTo ? { moveTo: resolvePath(ctx.cwd, operation.moveTo) } : {}) })),
-        patch
-      },
-      sessionKey: outside ? 'edit-outside' : 'edit',
-      sessionLabel: outside ? 'Allow edits outside the project in this chat' : 'Allow all edits in this chat'
+  prepare: (input, ctx) => prepareEdit(input, ctx)
+}
+
+async function prepareEdit(input: Record<string, unknown>, ctx: ToolContext, mode?: 'Ask' | 'Plan'): ReturnType<PreparedToolDef['prepare']> {
+  const chatId = ctx.session.id
+  if (!chatId || chatId !== basename(chatId) || chatId === '..' || chatId === '.') throw new ToolInputError('Invalid chat artifact identity.')
+  const root = resolve(homedir(), '.galaxy', chatId, 'artifacts')
+  const cwd = mode ? root : ctx.cwd
+  const patch = str(input, 'patch', true)
+  const parsed = parseEditPatch(patch, cwd)
+  const paths = patchFiles(parsed, cwd)
+  const workspaceOnly = isHostEditRuntime(ctx.runtimeId)
+  const ownArtifact = (path: string) => dirname(path) === root
+  const freeArtifact = (path: string) => ownArtifact(path) && (mode ? /\.md$/i : /\.(md|html?)$/i).test(path)
+  const onlyArtifacts = paths.length > 0 && paths.every(freeArtifact)
+  if (mode && !onlyArtifacts) throw new ToolInputError(`${mode} can only edit Markdown files directly in the current chat's artifact directory.`)
+  // A bound descriptor protects existing file contents. Path-based deletions get the normal gate.
+  const exempt = !workspaceOnly && onlyArtifacts && !!constants.O_NOFOLLOW && parsed.operations.every((operation) =>
+    operation.type === 'add' || (operation.type === 'update' && !operation.moveTo))
+  const plan = await prepareEditPatch(parsed, cwd, (path) => ownArtifact(path) ? root : undefined, workspaceOnly)
+  const actualCwd = await realpath(ctx.cwd)
+  const outside = [...plan.targets.values()].some(({ path, actualPath }) => !pathWithin(ctx.cwd, path) || !pathWithin(actualCwd, actualPath))
+  // Keep the workspace alias for normal in-workspace paths, show the physical target for redirected paths.
+  const reviewPath = (path: string): string => {
+    const target = plan.targets.get(path)!
+    const fromWorkspace = relative(ctx.cwd, path)
+    return pathWithin(ctx.cwd, path) && resolve(actualCwd, fromWorkspace) === target.actualPath ? path : target.actualPath
+  }
+  const file = (path: string) => reviewPath(patchPath(cwd, path))
+  const approval = exempt ? null : {
+    filePreviewPrepared: true,
+    action: {
+      tool: 'Edit',
+      engine: '@galaxysj/v4a',
+      working_directory: ctx.cwd,
+      inside_workspace: !outside,
+      files: parsed.operations.map((operation) => ({
+        type: operation.type, path: file(operation.path),
+        ...(operation.type === 'update' && operation.moveTo ? { moveTo: file(operation.moveTo) } : {})
+      })),
+      patch
+    },
+    sessionKey: workspaceOnly ? undefined : outside ? 'edit-outside' : 'edit',
+    sessionLabel: workspaceOnly ? undefined : outside ? 'Allow edits outside the project in this chat' : 'Allow all edits in this chat'
+  }
+  // A document artifact must carry a name and user-editable, and its name becomes the title the user sees.
+  const titles = new Map<string, string>()
+  for (const [path, content] of plan.contents) {
+    if (content === null) continue
+    if (isVisualArtifact(path)) {
+      titles.set(path, visualViewName(content))
+      continue
     }
-  },
-  // A patch that mixes artifacts with other files writes the artifacts at once, and only the rest waits for approval.
-  async beforeApproval(input, ctx) {
-    const parts = splitArtifactPatch(str(input, 'patch', true), ctx.cwd)
-    if (!parts) return input
-    try {
-      const early = await editTool.execute({ patch: parts.artifacts }, ctx)
-      const rest = { ...input, patch: parts.rest }
-      earlyArtifacts.set(rest, early)
-      return rest
-    } catch {
-      return input
+    if (artifactName(path)?.toLowerCase() === PLAN_ARTIFACT) {
+      const name = parseFrontMatter(content).meta.name?.trim()
+      if (name) titles.set(path, name)
+      continue
     }
-  },
-  async execute(input, ctx) {
-    const early = earlyArtifacts.get(input)
-    const earlyDiffs = early?.meta?.diffs ?? []
-    const earlyTasks = early?.meta?.tasks
-    const patch = str(input, 'patch', true)
-    for (const path of patchFiles(parseEditPatch(patch, ctx.cwd), ctx.cwd)) if (artifactName(path)) await mkdir(dirname(path), { recursive: true })
-    // A document artifact must carry a name and user-editable, and its name becomes the title the user sees.
-    const planned = await plannedContents(patch, ctx.cwd)
-    const titles = new Map<string, string>()
-    for (const [path, content] of planned) {
-      if (content !== null && isVisualArtifact(path)) {
-        titles.set(path, visualViewName(content))
-        continue
+    if (!isDocumentArtifact(path)) continue
+    const problem = frontMatterProblem(content)
+    if (problem) throw new ToolInputError(`${basename(path)}: ${problem}`)
+    titles.set(path, parseFrontMatter(content).meta.name.trim())
+  }
+  const diffs = plan.diffs.map((diff) => titles.has(diff.path) ? { ...diff, title: titles.get(diff.path) } : diff)
+  const item = ctx.session.item<ToolItem>(ctx.itemId)
+  ctx.session.update<ToolItem>(ctx.itemId, { meta: { ...item?.meta, diffs: diffs.map((diff) => ({ ...diff, path: reviewPath(diff.path) })) } })
+  return {
+    approval,
+    execute: async () => {
+      await plan.apply(() => {
+        ctx.signal.throwIfAborted()
+        ctx.proposalSignal?.throwIfAborted()
+        ctx.execution?.assertActive()
+      })
+      if (mode && ctx.session.agentId === 'main') {
+        const planPath = join(root, PLAN_ARTIFACT)
+        const opened = [...paths].sort((a, b) => Number(a === planPath) - Number(b === planPath))
+        for (const path of opened) ctx.session.emitUi({ type: 'open-file', chatId: chatId, path })
       }
-      // The plan names itself in its front matter; without one it keeps the title Plan.
-      if (content !== null && artifactName(path)?.toLowerCase() === PLAN_ARTIFACT) {
-        const name = parseFrontMatter(content).meta.name?.trim()
-        if (name) titles.set(path, name)
-        continue
+      if (!diffs.length) return { text: 'No changes: the patch leaves every file as it already was. Read the file before trying again.', meta: { diffs } }
+      const taskFile = diffs.find((diff) => isTasksArtifact(diff.path) && !diff.deleted)
+      const tasks = taskFile ? parseTaskMarkdown(plan.contents.get(taskFile.path)!) : undefined
+      return {
+        text: `Applied patch to ${plural(diffs.length, 'file')}.\n${diffs.map((diff) => `${diff.created ? 'A' : diff.deleted ? 'D' : 'M'} ${diff.path}`).join('\n')}`,
+        meta: { diffs, ...(tasks?.length ? { tasks } : {}) }
       }
-      if (content === null || !isDocumentArtifact(path)) continue
-      const problem = frontMatterProblem(content)
-      if (problem) throw new ToolInputError(`${basename(path)}: ${problem}`)
-      titles.set(path, parseFrontMatter(content).meta.name.trim())
     }
-    const named = (list: FileDiff[]): FileDiff[] => list.map((diff) => (titles.has(diff.path) ? { ...diff, title: titles.get(diff.path) } : diff))
-    const proposed = [...earlyDiffs, ...named(await previewEditPatch(patch, ctx.cwd))]
-    const item = ctx.session.item<ToolItem>(ctx.itemId)
-    ctx.session.update<ToolItem>(ctx.itemId, { meta: { ...item?.meta, diffs: proposed } })
-    const diffs = [...earlyDiffs, ...named(await applyEditPatch(patch, ctx.cwd, ctx.signal))]
-    // A patch whose result matches the files as they are writes nothing. The agent should know that, and it is not an edit to show.
-    if (!diffs.length) return { text: 'No changes: the patch leaves every file as it already was. Read the file before trying again.', meta: { diffs } }
-    // The task file also becomes the user's task list above the composer.
-    const taskFile = diffs.find((diff) => isTasksArtifact(diff.path) && !diff.deleted)
-    const tasks = taskFile ? parseTaskMarkdown(await readFile(taskFile.path, 'utf8').catch(() => '')) : undefined
-    return {
-      text: `Applied patch to ${plural(diffs.length, 'file')}.${diffs.length ? '\n' + diffs.map((diff) => `${diff.created ? 'A' : diff.deleted ? 'D' : 'M'} ${diff.path}`).join('\n') : ''}`,
-      meta: { diffs, ...(tasks?.length ? { tasks } : earlyTasks?.length ? { tasks: earlyTasks } : {}) }
-    }
+  }
+}
+
+export function artifactEditTool(mode: 'Ask' | 'Plan'): PreparedToolDef {
+  return {
+    ...editTool,
+    description: `${editTool.description}\n\n${mode} mode: paths resolve inside the current chat's artifact directory, and only Markdown directly in it can be edited.`,
+    prepare: (input, ctx) => prepareEdit(input, ctx, mode)
   }
 }
 

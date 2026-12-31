@@ -15,7 +15,7 @@ import { isImagePath, resolvePath, truncateEnd, truncateMiddle } from '../util'
 import { basename } from 'node:path'
 import { completeStringFields, streamedEditInput } from './claude'
 import { makeDiff } from '../tools/diff'
-import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
+import { observeRuntimeCapabilities, runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 
 const MAX_STEPS = 250
 /** Context window for models whose size models.ts does not give. */
@@ -233,9 +233,9 @@ async function loop(options: LoopOptions): Promise<string> {
     // What runs in the chat is read again on every step, so a subagent or terminal that started or ended a moment ago is known to the next request.
     const live = session.agentId === 'main' ? runningNowBlock(session) : ''
     const previews = toolPreviews(session, env, tools)
-    const result = await streamChat({
+    const request = (memory: string) => streamChat({
       model: turn.model.id,
-      messages: [{ role: 'system', content: live ? `${options.system}\n\n${live}` : options.system }, ...options.messages],
+      messages: [{ role: 'system', content: [options.system, live, memory && 'Authorized project memory for this turn:\n' + memory].filter(Boolean).join('\n\n') }, ...options.messages],
       tools: specs,
       effort: options.effort,
       fast: turn.fast && turn.model.fastMode,
@@ -246,6 +246,7 @@ async function loop(options: LoopOptions): Promise<string> {
       // Thinking and text are over once the model starts writing a tool call.
       onToolCall: (call) => { writer.end(); previews.update(call) }
     })
+    const result = await (session.agentId === 'main' && turn.dispatchMemory ? turn.dispatchMemory(request) : request(''))
     writer.end()
     // The last chunks may have fallen inside the throttle; show each call as it was finally written.
     if (!signal.aborted) for (const call of result.toolCalls) previews.update(call, true)
@@ -355,6 +356,7 @@ export async function runNative(session: Session, turn: Turn): Promise<void> {
     cwd: ctx.cwd,
     signal: turn.signal,
     proposalSignal: turn.proposalSignal,
+    execution: turn.execution, runtimeId: 'galaxy-native', noteDelegatedEffect: turn.noteDelegatedEffect,
     // Read on every use: a subagent's permission mode can be changed while it runs.
     get permissionMode() { return turn.permissionMode },
     skills: ctx.skills
@@ -372,6 +374,11 @@ export async function runNative(session: Session, turn: Turn): Promise<void> {
     const size = (list: ToolDef[]): number => tokens(list.reduce((sum, tool) => sum + tool.name.length + tool.description.length + JSON.stringify(tool.parameters).length, 0))
     const breakdown = { system: tokens(system.length - sizes.rules - sizes.skills - sizes.training), training: tokens(sizes.training), rules: tokens(sizes.rules), skills: tokens(sizes.skills), mcp: size(tools.filter((tool) => mcp.has(tool.name))), subagents: size(tools.filter((tool) => tool.name === 'Agent')), tools: size(tools.filter((tool) => !mcp.has(tool.name) && tool.name !== 'Agent')) }
     session.patchChat({ usage: { ...session.chat.usage, contextBreakdown: breakdown } })
+  }
+  if (turn.execution) {
+    if (session.agentId === 'main') await turn.execution.start(runtimeCapabilityRegistry.observe('galaxy-native', { session, turn, cwd: ctx.cwd, tools }), `${session.id}:${turn.executionSessionId}`, ctx.cwd)
+    else await turn.execution.validate(session, ctx.cwd, 'galaxy-native')
+    turn.execution.assertActive()
   }
   const writer = new TurnWriter(session)
   try {

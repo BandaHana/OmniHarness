@@ -8,3 +8,11 @@ export function isReviewBinaryPath(path: string): boolean {
 export function isReviewTextDiff(diff: FileDiff): boolean {
   return !isReviewBinaryPath(diff.path) && !diff.patch.includes('\0') && !/^(?:Binary files .* differ|GIT binary patch)/m.test(diff.patch)
 }
+
+/** Task review coverage is independent of the number of text patches returned. */
+export interface TaskReviewEvidence {
+  status: 'complete' | 'incomplete' | 'not-git' | 'unavailable'
+  comparison: 'task-base' | 'current-head' | 'empty-tree' | 'unknown'
+  /** Git-discovered paths with no safe text preview, relative to the bound workspace. */
+  unpreviewedPaths: string[]
+}

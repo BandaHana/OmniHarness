@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { RUNTIME_IDS } from '@shared/omniharness'
 import type { ApprovalRecord, ApprovalScope, ProposalDocument, ProposalRef, ProposalVersion } from '@shared/proposals'
 
 /** Normalize line endings only. Preserve all other Markdown characters, including whitespace. */
@@ -14,12 +15,12 @@ export function proposalContentHash(content: string): string {
 const id = z.string().min(1)
 const version = z.number().int().positive()
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
-const runtime = z.enum(['galaxy-native', 'opencode-acp'])
+const runtime = z.enum(RUNTIME_IDS)
 const time = z.iso.datetime()
 const status = z.enum(['approved', 'rejected', 'revoked', 'superseded'])
 const ref = { proposalId: id, version, contentHash: hash }
 const scopeSchema = z.strictObject({
-  projectId: id.nullable(), chatId: id, runtimeId: runtime, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable()
+  projectId: id.nullable(), chatId: id, runtimeId: runtime, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable(), configurationFingerprint: hash.optional()
 })
 const documentSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -29,7 +30,7 @@ const documentSchema = z.strictObject({
   }),
   versions: z.array(z.strictObject({
     ...ref, content: z.string().min(1), parentVersion: version.nullable(), createdAt: time,
-    createdByRuntime: z.enum(['galaxy-native', 'opencode-acp', 'user', 'legacy']),
+    createdByRuntime: z.enum([...RUNTIME_IDS, 'user', 'legacy']),
     taskContext: z.strictObject({ sourceUserItemId: id.nullable(), userGoal: z.string() })
   })).min(1),
   approvals: z.array(z.strictObject({
@@ -46,7 +47,7 @@ export function sameRef(a: ProposalRef, b: ProposalRef): boolean {
 
 export function sameScope(a: ApprovalScope, b: ApprovalScope): boolean {
   return a.projectId === b?.projectId && a.chatId === b.chatId && a.runtimeId === b.runtimeId &&
-    a.workspace === b.workspace && a.worktreeId === b.worktreeId
+    a.workspace === b.workspace && a.worktreeId === b.worktreeId && a.configurationFingerprint === b.configurationFingerprint
 }
 
 export function latestVersion(document: ProposalDocument): ProposalVersion {

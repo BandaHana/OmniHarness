@@ -22,6 +22,7 @@ import {
   Search,
   Sparkles
 } from 'lucide-react'
+import { normalizeCustomApiUrl } from '@shared/customApi'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ACCOUNT_LABELS,
@@ -62,12 +63,13 @@ import { AcpAgents, AcpLibrary } from '@shared/acp-registry'
 import { AutoApprovalModel, AutoTiers, CommitMessageModel, CompletionModel, InlineModel, resolveAutoApprovalModel, usableUtilityModels, utilityModelLabel } from '@shared/models'
 import { cn, tildify } from '../lib/utils'
 import { useStore, type SettingsSection } from '../store'
+import { setLocale, useLocale, useT, type Locale } from '../lib/i18n'
 import { LiveMarkdown } from './LiveMarkdown'
 import { Markdown } from './Markdown'
 import { SUBSCRIPTION_LABELS } from './ModelPicker'
 import { Resizer, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './Resizer'
 import { AccountIcon, RegistryIcon } from './SubscriptionIcon'
-import { Button, Dropdown, IconButton, MenuItem, MenuSeparator, Modal, Segmented, Spinner, Switch, TextInput, type DropdownOption } from './ui'
+import { Button, Dropdown, IconButton, MenuItem, MenuSeparator, Segmented, Skeleton, Spinner, Switch, TextInput, type DropdownOption } from './ui'
 
 const SECTIONS: { id: SettingsSection; label: string; icon: typeof Cpu; dividerBefore?: boolean; beta?: boolean }[] = [
   { id: 'general', label: 'General', icon: SlidersHorizontal },
@@ -129,7 +131,7 @@ function cleanError(err: unknown): string {
 // General
 
 export const ACCENTS: { id: string; label: string; swatch: string; light?: string; dark?: string }[] = [
-  { id: 'default', label: 'Default', swatch: 'var(--fg)' },
+  { id: 'default', label: 'Default (Mineral Teal)', swatch: 'var(--accent-default)' },
   { id: 'blue', label: 'Blue', swatch: '#2f7cf6', light: '#2f6fe0', dark: '#5b9bff' },
   { id: 'purple', label: 'Purple', swatch: '#8b5cf6', light: '#7c4ddb', dark: '#a78bfa' },
   { id: 'pink', label: 'Pink', swatch: '#e8489a', light: '#d43a87', dark: '#f472b6' },
@@ -145,124 +147,136 @@ function GeneralSection(): ReactNode {
   const settings = useStore((s) => s.settings)
   const update = useStore((s) => s.updateSettings)
   const version = useStore((s) => s.version)
+  const locale = useLocale()
+  const t = useT()
   const commitModels = usableUtilityModels(CommitMessageModel, settings.accounts, unavailableAccounts(settings))
   const decisionModels = settings.customProviders
     .filter((provider) => provider.enabled && provider.api === 'decisions')
     .flatMap((provider) => provider.models.map((model) => ({ value: customModelId(provider.id, model), label: `${provider.name} · ${model}` })))
   return (
     <>
-      <Section title="Appearance">
+      <Section title={t('Appearance', '外观与语言')}>
         <Card>
-          <RowItem label="Accent color">
+          <RowItem label={t('Language', '界面语言')} hint={t('Display language for OmniHarness UI.', '切换工作台界面语言（简体中文 / English）。')}>
+            <Segmented<Locale>
+              value={locale}
+              onChange={(next) => setLocale(next)}
+              options={[
+                { value: 'zh-CN', label: '简体中文' },
+                { value: 'en', label: 'English' }
+              ]}
+            />
+          </RowItem>
+          <RowItem label={t('Accent color', '强调色')}>
             <div className="flex items-center gap-1.5">
               {ACCENTS.map((accent) => (
-                <button key={accent.id} type="button" title={accent.label} aria-label={accent.label} aria-pressed={(settings.accentColor ?? 'default') === accent.id} onClick={() => void update({ accentColor: accent.id })} className={cn('h-5 w-5 rounded-full ring-offset-2 ring-offset-[var(--bg)] transition-shadow', (settings.accentColor ?? 'default') === accent.id ? 'ring-2 ring-fg/40' : 'hover:ring-2 hover:ring-fg/15')} style={{ background: accent.swatch }} />
+                <button key={accent.id} type="button" title={accent.id === 'default' ? t('Default (Mineral Teal)', '默认（矿物青）') : accent.label} aria-label={accent.id === 'default' ? t('Default (Mineral Teal)', '默认（矿物青）') : accent.label} aria-pressed={(settings.accentColor ?? 'default') === accent.id} onClick={() => void update({ accentColor: accent.id })} className={cn('h-5 w-5 rounded-full ring-offset-2 ring-offset-[var(--bg)] transition-shadow', (settings.accentColor ?? 'default') === accent.id ? 'ring-2 ring-fg/40' : 'hover:ring-2 hover:ring-fg/15')} style={{ background: accent.swatch }} />
               ))}
             </div>
           </RowItem>
-          <RowItem label="Theme">
+          <RowItem label={t('Theme', '主题')}>
             <Segmented<ThemeMode>
               value={settings.theme}
               onChange={(theme) => void update({ theme })}
               options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' }
+                { value: 'system', label: t('System', '跟随系统') },
+                { value: 'light', label: t('Light', '浅色') },
+                { value: 'dark', label: t('Dark', '深色') }
               ]}
             />
           </RowItem>
-          <RowItem label="Tool density" hint="How much of each tool call to show.">
+          <RowItem label={t('Tool density', '工具调用密度')} hint={t('How much of each tool call to show.', '控制每条工具调用卡片的默认展开密度。')}>
             <Segmented<ToolDensity>
               value={settings.toolDensity}
               onChange={(toolDensity) => void update({ toolDensity })}
               options={[
-                { value: 'default', label: 'Default' },
-                { value: 'medium', label: 'Medium' },
-                { value: 'compact', label: 'Compact' }
+                { value: 'default', label: t('Default', '默认') },
+                { value: 'medium', label: t('Medium', '适中') },
+                { value: 'compact', label: t('Compact', '紧凑') }
               ]}
             />
           </RowItem>
           {/* Medium and Compact show commands and edits as lines that stay closed, so this only applies to Default. */}
           {settings.toolDensity === 'default' && (
-            <RowItem label="Expand tool outputs" hint="Command output and edit previews.">
+            <RowItem label={t('Expand tool outputs', '展开工具输出')} hint={t('Command output and edit previews.', '命令输出与编辑预览的默认显示策略。')}>
               <Segmented<TerminalOutputMode>
                 value={settings.terminalOutput}
                 onChange={(value) => void update({ terminalOutput: value })}
                 options={[
-                  { value: 'preview', label: 'Always' },
-                  { value: 'foreground', label: 'While running' },
-                  { value: 'collapsed', label: 'Never' }
+                  { value: 'preview', label: t('Always', '始终') },
+                  { value: 'foreground', label: t('While running', '运行中') },
+                  { value: 'collapsed', label: t('Never', '折叠') }
                 ]}
               />
             </RowItem>
           )}
-          <RowItem label="Expand tool calls" hint="Open tool groups while they run.">
-            <Switch checked={settings.expandToolCalls !== false} onChange={(expandToolCalls) => void update({ expandToolCalls })} label="Expand tool calls" />
+          <RowItem label={t('Expand tool calls', '运行中展开工具组')} hint={t('Open tool groups while they run.', '在执行过程中自动展开工具调用分组。')}>
+            <Switch checked={settings.expandToolCalls !== false} onChange={(expandToolCalls) => void update({ expandToolCalls })} label={t('Expand tool calls', '运行中展开工具组')} />
           </RowItem>
-          <RowItem label="Status Bar Type" hint="The word shown while the agent works. With Expand tool calls on, it is the only one.">
+          <RowItem label={t('Status Bar Type', '状态栏提示词')} hint={t('The word shown while the agent works. With Expand tool calls on, it is the only one.', 'Agent 工作期间显示的动态状态文案。')}>
             <Segmented<StatusBarType>
               value={settings.statusBarType ?? 'planning'}
               onChange={(statusBarType) => void update({ statusBarType })}
               options={[
-                { value: 'planning', label: 'Planning Next Moves' },
-                { value: 'working', label: 'Working' },
-                { value: 'thinking', label: 'Thinking' }
+                { value: 'planning', label: t('Planning Next Moves', '规划下一步') },
+                { value: 'working', label: t('Working', '执行中') },
+                { value: 'thinking', label: t('Thinking', '思考中') }
               ]}
             />
           </RowItem>
-          <RowItem label="Fold finished work" hint="Collapse a finished turn's steps.">
-            <Switch checked={settings.foldWork} onChange={(foldWork) => void update({ foldWork })} label="Fold finished work" />
+          <RowItem label={t('Fold finished work', '折叠已完成步骤')} hint={t("Collapse a finished turn's steps.", '回合结束后自动折叠中间步骤。')}>
+            <Switch checked={settings.foldWork} onChange={(foldWork) => void update({ foldWork })} label={t('Fold finished work', '折叠已完成步骤')} />
           </RowItem>
         </Card>
       </Section>
-      <Section title="Composer">
+      <Section title={t('Composer', '对话输入')}>
         <Card>
-          <RowItem label="Ultra Mode" hint="Show the Ultra Mode switch when Auto is off, across subscriptions and ACP agents.">
-            <Switch checked={settings.ultraMode !== false} onChange={(ultraMode) => void update({ ultraMode })} label="Ultra Mode" />
+          <RowItem label={t('Ultra Mode', 'Ultra 模式')} hint={t('Show the Ultra Mode switch when Auto is off, across subscriptions and ACP agents.', '关闭 Auto 时，在各账号与 ACP Runtime 中显示 Ultra 模式开关。')}>
+            <Switch checked={settings.ultraMode !== false} onChange={(ultraMode) => void update({ ultraMode })} label={t('Ultra Mode', 'Ultra 模式')} />
           </RowItem>
         </Card>
       </Section>
       <Section title="Git">
         <Card>
-          <RowItem label="Instant commit" hint="Commit right away with a generated message.">
-            <Switch checked={settings.instantCommit} onChange={(instantCommit) => void update({ instantCommit })} label="Instant commit" />
+          <RowItem label={t('Instant commit', '即时提交')} hint={t('Commit right away with a generated message.', '使用自动生成的提交信息立即提交更改。')}>
+            <Switch checked={settings.instantCommit} onChange={(instantCommit) => void update({ instantCommit })} label={t('Instant commit', '即时提交')} />
           </RowItem>
           {settings.instantCommit && (
-            <RowItem label="Commit message model" hint="Writes the commit message.">
+            <RowItem label={t('Commit message model', '提交信息模型')} hint={t('Writes the commit message.', '用于生成 Git 提交信息。')}>
               <Select
-                label="Commit message model"
+                label={t('Commit message model', '提交信息模型')}
                 value={commitModels.some((m) => m.ID === settings.commitMessageModelId) ? (settings.commitMessageModelId as string) : commitModels[0].ID}
                 onChange={(value) => void update({ commitMessageModelId: value })}
                 options={commitModels.map((model) => ({ value: model.ID, label: utilityModelLabel(model) }))}
               />
             </RowItem>
           )}
-          <RowItem label="Instant push" hint="Push right away without asking the agent.">
-            <Switch checked={settings.instantPush} onChange={(instantPush) => void update({ instantPush })} label="Instant push" />
+          <RowItem label={t('Instant push', '即时推送')} hint={t('Push right away without asking the agent.', '直接推送至远端，无需再次询问 Agent。')}>
+            <Switch checked={settings.instantPush} onChange={(instantPush) => void update({ instantPush })} label={t('Instant push', '即时推送')} />
           </RowItem>
         </Card>
       </Section>
-      <Section title="Permissions" description="How new chats start.">
+      <Section title={t('Permissions', '权限策略')} description={t('How new chats start.', '新会话默认权限策略。')}>
         <Card>
-          <RowItem label="Default permission mode">
+          <RowItem label={t('Default permission mode', '默认权限模式')}>
             <Select<PermissionMode>
-              label="Default permission mode"
+              label={t('Default permission mode', '默认权限模式')}
               value={settings.defaultPermissionMode}
               onChange={(value) => void update({ defaultPermissionMode: value })}
               options={[
-                { value: 'auto', label: 'Auto' },
-                { value: 'ask', label: 'Ask for Approval' },
-                { value: 'accept-edits', label: 'Accept Edits' },
-                { value: 'full', label: 'Full Access' }
+                { value: 'auto', label: t('Auto', '自动（Auto）') },
+                { value: 'ask', label: t('Ask for Approval', '询问审批（Ask）') },
+                { value: 'accept-edits', label: t('Accept Edits', '接受编辑（Accept Edits）') },
+                { value: 'full', label: t('Full Access', '完全访问（Full Access）') }
               ]}
             />
           </RowItem>
           <RowItem
-            label="Auto approval model"
-            hint="Reviews each action in Auto mode."
+            label={t('Auto approval model', '自动审批辅助模型')}
+            hint={t('Reviews each action in Auto mode.', '在 Auto 模式下评估单步操作风险。')}
           >
             <Select
-              label="Auto approval model"
+              label={t('Auto approval model', '自动审批辅助模型')}
               value={decisionModels.some((model) => model.value === settings.autoApprovalModelId) ? settings.autoApprovalModelId! : resolveAutoApprovalModel(settings.autoApprovalModelId).ID}
               onChange={(value) => void update({ autoApprovalModelId: value })}
               options={[...AutoApprovalModel.map((model) => ({ value: model.ID, label: model.DisplayName })), ...decisionModels]}
@@ -270,9 +284,9 @@ function GeneralSection(): ReactNode {
           </RowItem>
         </Card>
       </Section>
-      <Section title="About">
+      <Section title={t('About', '关于')}>
         <Card>
-          <RowItem label="Galaxy Code" hint="A desktop agent manager for coding agents.">
+          <RowItem label="OmniHarness" hint={t('Multi-runtime AI Coding Workspace built on Galaxy Code.', '基于 Galaxy Code 的多 Runtime 协作式 AI 编程工作台。')}>
             <span className="shrink-0 font-mono text-[11.5px] text-muted">v{version}</span>
           </RowItem>
         </Card>
@@ -291,6 +305,7 @@ function ModelsSection(): ReactNode {
   const models = useStore((s) => s.models)
   const update = useStore((s) => s.updateSettings)
   const notify = useStore((s) => s.notify)
+  const t = useT()
   // Rebuilt from settings so a custom Images provider's models show up as soon as it is added.
   const imageModels = resolveImageModels(settings)
   const [name, setName] = useState('')
@@ -357,25 +372,25 @@ function ModelsSection(): ReactNode {
 
   return (
     <>
-      <Section title="Auto router" description="Auto sends each request to a model from one of its tiers. Choose which tiers the picker shows and which models each tier may use.">
+      <Section title={t('Auto router', '自动路由')} description={t('Auto sends each request to a model from one of its tiers. Choose which tiers the picker shows and which models each tier may use.', 'Auto 会根据档位将请求路由至对应模型。可配置选择器显示的档位及可用模型。')}>
         <Card>
-          <RowItem label="Stops and routable models" hint={autoRouterOf(settings).tiers.map((id) => (id === AUTO_FREE_STOP ? 'Free' : AutoTiers.find((tier) => tier.ID === id)?.DisplayName)).join(', ')}>
-            <Button size="sm" onClick={() => setRouting(true)}>Configure</Button>
+          <RowItem label={t('Stops and routable models', '档位与可路由模型')} hint={autoRouterOf(settings).tiers.map((id) => (id === AUTO_FREE_STOP ? 'Free' : AutoTiers.find((tier) => tier.ID === id)?.DisplayName)).join(', ')}>
+            <Button size="sm" onClick={() => setRouting(true)}>{t('Configure', '配置')}</Button>
           </RowItem>
         </Card>
       </Section>
 
-      <Section title="Image generation" description="The model the ImageGeneration tool uses.">
+      <Section title={t('Image generation', '图像生成')} description={t('The model the ImageGeneration tool uses.', 'ImageGeneration 工具默认使用的模型。')}>
         <Card>
-          <RowItem label="Image Generation Model">
-            <Select label="Image model" value={imageKey} onChange={(value) => void update({ imageModelKey: value })} options={imageModels.map((model) => ({ value: model.key, label: model.name }))} />
+          <RowItem label={t('Image Generation Model', '图像生成模型')}>
+            <Select label={t('Image model', '图像模型')} value={imageKey} onChange={(value) => void update({ imageModelKey: value })} options={imageModels.map((model) => ({ value: model.key, label: model.name }))} />
           </RowItem>
         </Card>
       </Section>
 
       <Section
-        title="Agent models"
-        description="Turn a model off to hide it from the model picker."
+        title={t('Agent models', 'Agent 模型')}
+        description={t('Turn a model off to hide it from the model picker.', '关闭后将从模型选择器中隐藏该模型。')}
         action={
           <IconButton label="Add a custom model" active={adding} onClick={() => setAdding(!adding)}>
             <Plus size={15} />
@@ -824,6 +839,7 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
   const hint = useStore((s) => s.secrets.providerKeys[provider.id])
   const disabled = useStore((s) => s.settings.disabledProviders)
   const update = useStore((s) => s.updateSettings)
+  const refreshAccounts = useStore((s) => s.refreshAccounts)
   const [key, setKey] = useState('')
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null)
   const [testing, setTesting] = useState(false)
@@ -836,8 +852,9 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
   const save = async (): Promise<void> => {
     if (!key.trim()) return
     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
+    if (provider.id === 'anthropic') void refreshAccounts()
     setKey('')
-    await test()
+    setStatus({ ok: true, message: 'Key saved' })
   }
 
   return (
@@ -853,6 +870,7 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
               variant="danger"
               onClick={async () => {
                 await window.galaxy.settings.setProviderKey(provider.id, null)
+                if (provider.id === 'anthropic') void refreshAccounts()
                 setStatus(null)
               }}
             >
@@ -922,7 +940,7 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
     if (!key.trim()) return
     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
     setKey('')
-    await test()
+    setStatus({ ok: true, message: 'Key saved' })
   }
 
   return (
@@ -937,15 +955,16 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
         </div>
       </RowItem>
       <div className="space-y-2 px-3.5 pb-3">
-        {(provider.api === 'decisions' || provider.api === 'images') && (
+        <div className="flex items-center gap-2">
           <TextInput
+            aria-label={`${provider.name} model IDs`}
             value={models}
             onChange={(event) => setModels(event.target.value)}
-            onBlur={() => onChange({ models: parseModels(models) })}
-            placeholder="Model ids, separated by commas"
-            className="font-mono text-[12px]"
+            placeholder="Model IDs, separated by commas"
+            className="min-w-0 flex-1 font-mono text-[12px]"
           />
-        )}
+          <Button size="sm" disabled={parseModels(models).join(',') === provider.models.join(',')} onClick={() => onChange({ models: parseModels(models) })}>Save models</Button>
+        </div>
         <div className="flex gap-2">
           <TextInput
             type="password"
@@ -981,78 +1000,140 @@ function CustomProviders(): ReactNode {
   const [api, setApi] = useState<CustomProviderApi>('chat')
   const [models, setModels] = useState('')
   const [key, setKey] = useState('')
-  const validUrl = /^https?:\/\/\S+$/i.test(baseUrl.trim())
+  const [found, setFound] = useState<string[]>([])
+  const [message, setMessage] = useState('')
+  const [finding, setFinding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const request = useRef(0)
+  const saveLock = useRef(false)
+  const modelInput = useRef('')
+  const discoveredSelection = useRef('')
+  const validUrl = normalizeCustomApiUrl(baseUrl)
+  useEffect(() => () => { request.current++ }, [])
 
-  const add = async (): Promise<void> => {
-    if (!name.trim() || !validUrl) return
-    const id = crypto.randomUUID().slice(0, 8)
-    if (key.trim()) await window.galaxy.settings.setProviderKey(id, key.trim())
-    await update({ customProviders: [...providers, { id, name: name.trim(), api, baseUrl: baseUrl.trim(), models: api === 'decisions' || api === 'images' ? parseModels(models) : [], enabled: true }] })
+  const setModelInput = (value: string, fromDiscovery = false): void => {
+    modelInput.current = value
+    discoveredSelection.current = fromDiscovery ? value : ''
+    setModels(value)
+  }
+  const resetDiscovery = (): void => {
+    request.current++
+    if (discoveredSelection.current && modelInput.current === discoveredSelection.current) setModelInput('')
+    setFinding(false)
+    setFound([])
+    setMessage('')
+  }
+  const reset = (): void => {
+    resetDiscovery()
     setName('')
     setBaseUrl('')
     setApi('chat')
-    setModels('')
+    setModelInput('')
     setKey('')
     setAdding(false)
   }
+  const findModels = async (): Promise<void> => {
+    if (!validUrl) return
+    const generation = ++request.current
+    setFinding(true)
+    setFound([])
+    setMessage('')
+    try {
+      const result = await window.galaxy.settings.discoverCustomModels(validUrl, key.trim() || null)
+      if (generation !== request.current) return
+      if (!result.ok) setMessage(result.message)
+      else if (!result.models.length) setMessage('No models were returned. Enter a model ID manually.')
+      else {
+        setFound(result.models)
+        if (result.models.length === 1 && !modelInput.current.trim()) setModelInput(result.models[0], true)
+        setMessage('Choose a model below or enter its ID manually.')
+      }
+    } catch {
+      if (generation === request.current) setMessage('Could not load models. Enter a model ID manually.')
+    } finally {
+      if (generation === request.current) setFinding(false)
+    }
+  }
+  const add = async (): Promise<void> => {
+    if (saveLock.current || !name.trim() || !validUrl || !parseModels(models).length) return
+    saveLock.current = true
+    setSaving(true)
+    resetDiscovery()
+    const id = crypto.randomUUID()
+    let keySaved = false
+    try {
+      if (key.trim()) {
+        await window.galaxy.settings.setProviderKey(id, key.trim())
+        keySaved = true
+      }
+      const current = useStore.getState().settings.customProviders
+      await update({ customProviders: [...current, { id, name: name.trim(), api, baseUrl: validUrl, models: parseModels(models), enabled: true }] })
+      reset()
+    } catch {
+      if (keySaved) await window.galaxy.settings.setProviderKey(id, null).catch(() => {})
+      setMessage('Could not save the provider. Please try again.')
+    } finally {
+      saveLock.current = false
+      setSaving(false)
+    }
+  }
   const change = (id: string, patch: Partial<CustomProvider>): void => {
-    void update({ customProviders: providers.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) })
+    const current = useStore.getState().settings.customProviders
+    void update({ customProviders: current.map((provider) => provider.id === id ? { ...provider, ...patch } : provider) })
   }
   const remove = (id: string): void => {
     void window.galaxy.settings.setProviderKey(id, null)
-    void update({ customProviders: providers.filter((provider) => provider.id !== id) })
+    const current = useStore.getState().settings.customProviders
+    void update({ customProviders: current.filter((provider) => provider.id !== id) })
   }
 
   return (
     <Section
-      title="Custom"
-      description="Any OpenAI-format API. Add its models under Settings > Models."
-      action={
-        <IconButton label="Add a custom provider" active={adding} onClick={() => setAdding(!adding)}>
-          <Plus size={15} />
-        </IconButton>
-      }
+      title="Custom APIs"
+      description="Connect an OpenAI-compatible API directly. After saving, select its model in the chat model picker."
+      action={!adding && <Button size="sm" onClick={() => setAdding(true)}><Plus size={13} /> Add custom API</Button>}
     >
       {adding && (
         <div className="activity-reveal mb-4 rounded-xl border border-line bg-elev p-4">
-          <div className="mb-3">
-            <div className="text-[12.5px] font-medium text-fg">Add a custom provider</div>
-            <div className="mt-0.5 text-[11.5px] text-muted">Any server that follows the OpenAI format.</div>
-          </div>
-          <div className="space-y-2.5">
+          <div className="mb-3 text-[12.5px] font-medium text-fg">Add a custom API</div>
+          <fieldset disabled={saving} className="space-y-2.5">
             <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-[12px] text-muted">Name</span>
               <TextInput autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Display name" className="flex-1" />
             </label>
-            <div className="flex items-center gap-3">
+            <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-[12px] text-muted">Base URL</span>
-              <TextInput aria-label="Base URL" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://api.example.com/v1" className="min-w-0 flex-1 font-mono text-[12px]" />
-              <Select<CustomProviderApi> label="API format" value={api} onChange={setApi} options={CUSTOM_APIS} className="w-[150px] shrink-0" />
+              <TextInput value={baseUrl} onChange={(event) => { setBaseUrl(event.target.value); resetDiscovery() }} placeholder="https://api.example.com/v1" className="min-w-0 flex-1 font-mono text-[12px]" />
+            </label>
+            <div className="flex items-center gap-3">
+              <span className="w-24 shrink-0 text-[12px] text-muted">API format</span>
+              <Select<CustomProviderApi> label="API format" value={api} onChange={(value) => { setApi(value); resetDiscovery() }} options={CUSTOM_APIS} className="w-[150px]" />
             </div>
-            {(api === 'decisions' || api === 'images') && <label className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[12px] text-muted">Model IDs</span>
-              <TextInput value={models} onChange={(event) => setModels(event.target.value)} placeholder="Separated by commas" className="flex-1 font-mono text-[12px]" />
-            </label>}
             <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-[12px] text-muted">API key</span>
-              <TextInput
-                type="password"
-                value={key}
-                onChange={(event) => setKey(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void add()
-                }}
-                placeholder="Optional"
-                className="flex-1 font-mono text-[12px]"
-              />
+              <TextInput type="password" value={key} onChange={(event) => { setKey(event.target.value); resetDiscovery() }} placeholder="Optional for local APIs" className="flex-1 font-mono text-[12px]" />
             </label>
-          </div>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button size="sm" onClick={() => setAdding(false)}>Cancel</Button>
-            <Button variant="primary" size="sm" disabled={!name.trim() || !validUrl} onClick={() => void add()}>
-              <Plus size={13} /> Add provider
-            </Button>
-          </div>
+            {(api === 'chat' || api === 'responses') && <div className="flex items-center gap-3">
+              <span className="w-24 shrink-0 text-[12px] text-muted">Model list</span>
+              <Button size="sm" disabled={!validUrl || finding} onClick={() => void findModels()}>{finding && <Spinner size={12} />} Find models</Button>
+              {found.length > 0 && <select aria-label="Discovered model" value={found.includes(models) ? models : ''} onChange={(event) => setModelInput(event.target.value, true)} className="min-w-0 flex-1 rounded-md border border-line bg-elev p-1.5 text-[12px] text-fg">
+                <option value="">Choose a model</option>
+                {found.map((model) => <option key={model} value={model}>{model}</option>)}
+              </select>}
+            </div>}
+            <label className="flex items-center gap-3">
+              <span className="w-24 shrink-0 text-[12px] text-muted">Model ID</span>
+              <TextInput value={models} onChange={(event) => setModelInput(event.target.value)} placeholder="Enter a model ID or comma-separated IDs" className="min-w-0 flex-1 font-mono text-[12px]" />
+            </label>
+            {baseUrl.trim() && !validUrl && <div role="status" className="text-[12px] text-danger">Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.</div>}
+            {message && <div role="status" className="text-[12px] text-muted">{message}</div>}
+            <div className="mt-4 flex justify-end gap-2">
+              <Button size="sm" onClick={reset}>Cancel</Button>
+              <Button variant="primary" size="sm" disabled={!name.trim() || !validUrl || !parseModels(models).length} onClick={() => void add()}>
+                {saving && <Spinner size={12} />} <Plus size={13} /> Add provider
+              </Button>
+            </div>
+          </fieldset>
         </div>
       )}
       {providers.length > 0 ? (
@@ -1062,7 +1143,7 @@ function CustomProviders(): ReactNode {
           ))}
         </Card>
       ) : !adding && (
-        <div className="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center text-[12.5px] text-subtle">No custom providers yet.</div>
+        <div className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-[12.5px] text-subtle">No custom APIs added yet.</div>
       )}
     </Section>
   )
@@ -1085,6 +1166,7 @@ function ProvidersSection(): ReactNode {
 
   return (
     <>
+      <CustomProviders />
       <Section
         title="OpenRouter"
         description="The default provider. Keys are stored encrypted on this computer."
@@ -1173,7 +1255,6 @@ function ProvidersSection(): ReactNode {
         </Card>
       </Section>
 
-      <CustomProviders />
     </>
   )
 }
@@ -1181,7 +1262,7 @@ function ProvidersSection(): ReactNode {
 // Accounts
 
 function accountNote(id: AccountId): string {
-  if (id === 'claude') return 'Your Claude Code login.'
+  if (id === 'claude') return 'Uses the Anthropic API key from Settings → Providers.'
   if (id === 'codex') return 'Your ChatGPT login.'
   const agent = AcpAgents.find((entry) => entry.ID === id)
   return agent?.Custom && !agent.Registry ? [...agent.Binaries, ...agent.Args].join(' ') : (agent?.Description ?? '')
@@ -1189,7 +1270,7 @@ function accountNote(id: AccountId): string {
 
 /** Whether Galaxy Code can start a sign-in for an account. Every ACP agent can be asked for its sign-in methods. */
 function canSignIn(id: AccountId): boolean {
-  return id === 'claude' || id === 'codex' || ACP_ACCOUNTS.includes(id)
+  return id === 'codex' || ACP_ACCOUNTS.includes(id)
 }
 
 interface AcpRowActions {
@@ -1254,7 +1335,7 @@ function AccountList({ ids, off: acpOff = false, acp }: { ids: AccountId[]; off?
             : status.authenticated !== true && KEYLESS_ACCOUNTS.includes(id)
               ? { text: 'Free models only', tone: 'text-muted' }
               : status.authenticated === false
-                ? { text: 'Not signed in', tone: 'text-warn' }
+                ? { text: status.detail ?? 'Not signed in', tone: 'text-warn' }
                 : status.authenticated === true
                   ? { text: status.detail ?? 'Signed in', tone: 'text-ok' }
                   : { text: status.detail ?? 'Installed', tone: 'text-muted' }
@@ -1411,80 +1492,94 @@ function AgentsSection(): ReactNode {
         <div className="flex gap-1.5">
           <RefreshAccountsButton />
           <span ref={anchor} className="inline-flex">
-            <Button size="sm" disabled={!enabled || editing === 'new'} onClick={() => setMenuOpen(true)}>
+            <Button size="sm" disabled={!enabled || editing === 'new'} onClick={() => setMenuOpen((open) => !open)}>
               <Plus size={13} /> Add agent
             </Button>
           </span>
-          {menuOpen && (
-            <Modal onClose={() => { setMenuOpen(false); setOthers(false); setCustom(false) }} className="w-[420px]" backdrop="bg-black/20">
-              <div className="flex max-h-[80vh] flex-col">
-                <div className="px-5 pb-3 pt-5">
-                  <div className="text-[14px] font-semibold text-fg">Add an agent</div>
-                  <div className="mt-0.5 text-[12px] text-muted">Sign in with a subscription you already have.</div>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-                  {custom ? (
-                    <CustomAcpEditor
-                      initial={null}
-                      taken={takenBy(null)}
-                      onSave={(agent) => { save(agent); setMenuOpen(false); setOthers(false); setCustom(false) }}
-                      onCancel={() => setCustom(false)}
-                    />
-                  ) : <>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {SUBSCRIPTION_IDS.map((id) => {
-                      const entry = AcpLibrary.find((library) => library.ID === id)
-                      const added = subscriptions.includes(id)
-                      const name = ACCOUNT_LABELS[id] ?? entry?.DisplayName ?? id
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          disabled={added}
-                          onClick={() => {
-                            setMenuOpen(false)
-                            setOthers(false)
-                            if (BUILT_IN_ACCOUNTS.includes(id)) void update({ removedAccounts: (settings.removedAccounts ?? []).filter((removed) => removed !== id) })
-                            else if (entry) add(libraryAcpAgent(entry))
-                          }}
-                          className={cn('relative flex flex-col items-center gap-2 rounded-xl border border-line bg-elev px-2 py-4 text-[12px] transition-colors', added ? 'opacity-45' : 'hover:bg-hover')}
-                        >
-                          <AccountIcon id={id} size={26} />
-                          <span className="max-w-full truncate text-fg">{name}</span>
-                          {added && <Check size={12} className="absolute right-2 top-2 text-muted" />}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <button
-                    type="button"
-                    aria-expanded={others}
-                    onClick={() => setOthers(!others)}
-                    className="mt-3 flex h-8 w-full items-center justify-between rounded-lg px-2 text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
-                  >
-                    <span>Others…</span>
-                    <ChevronDown size={13} className={cn('transition-transform', others && 'rotate-180')} />
-                  </button>
-                  {others && (
-                    <div className="activity-reveal mt-1 rounded-xl border border-line p-1">
-                      <AcpAddMenu
-                        onRegistry={(agent) => {
-                          setMenuOpen(false)
-                          setOthers(false)
-                          add(agent)
-                        }}
-                        onCustom={() => setCustom(true)}
-                      />
-                    </div>
-                  )}
-                  </>}
-                </div>
-              </div>
-            </Modal>
-          )}
         </div>
       }
     >
+      {menuOpen && (
+        <div
+          data-inline-subview="true"
+          className="activity-reveal mb-3 rounded-xl border border-line bg-elev"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setMenuOpen(false)
+              setOthers(false)
+              setCustom(false)
+            }
+          }}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+            <div>
+              <div className="text-[13.5px] font-semibold text-fg">Add an agent</div>
+              <div className="mt-0.5 text-[12px] text-muted">Sign in with a subscription you already have.</div>
+            </div>
+            <IconButton label="Close" size="sm" onClick={() => { setMenuOpen(false); setOthers(false); setCustom(false) }}>
+              <X size={14} />
+            </IconButton>
+          </div>
+          <div className="p-4">
+            {custom ? (
+              <CustomAcpEditor
+                initial={null}
+                taken={takenBy(null)}
+                onSave={(agent) => { save(agent); setMenuOpen(false); setOthers(false); setCustom(false) }}
+                onCancel={() => setCustom(false)}
+              />
+            ) : <>
+              <div className="grid grid-cols-3 gap-2.5">
+                {SUBSCRIPTION_IDS.map((id) => {
+                  const entry = AcpLibrary.find((library) => library.ID === id)
+                  const added = subscriptions.includes(id)
+                  const name = ACCOUNT_LABELS[id] ?? entry?.DisplayName ?? id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={added}
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setOthers(false)
+                        if (BUILT_IN_ACCOUNTS.includes(id)) void update({ removedAccounts: (settings.removedAccounts ?? []).filter((removed) => removed !== id) })
+                        else if (entry) add(libraryAcpAgent(entry))
+                      }}
+                      className={cn('relative flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-line bg-bg px-2 py-4 text-[12px] transition-colors', added ? 'cursor-not-allowed opacity-45' : 'hover:bg-hover')}
+                    >
+                      <AccountIcon id={id} size={26} />
+                      <span className="max-w-full truncate text-fg">{name}</span>
+                      {added && <Check size={12} className="absolute right-2 top-2 text-muted" />}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                aria-expanded={others}
+                onClick={() => setOthers(!others)}
+                className="mt-3 flex h-8 w-full cursor-pointer items-center justify-between rounded-lg px-2 text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg"
+              >
+                <span>Others…</span>
+                <ChevronDown size={13} className={cn('transition-transform', others && 'rotate-180')} />
+              </button>
+              {others && (
+                <div className="activity-reveal mt-1 rounded-xl border border-line bg-bg p-1">
+                  <AcpAddMenu
+                    onRegistry={(agent) => {
+                      setMenuOpen(false)
+                      setOthers(false)
+                      add(agent)
+                    }}
+                    onCustom={() => setCustom(true)}
+                  />
+                </div>
+              )}
+            </>}
+          </div>
+        </div>
+      )}
       <Card className="mb-2.5">
         <RowItem label="Use AI subscriptions" hint="Turns every agent below on or off.">
           <Switch checked={enabled} onChange={(acpEnabled) => void update({ acpEnabled })} label="Use AI subscriptions" />
@@ -1840,31 +1935,46 @@ function SkillViewer({ skill, onClose, onEdit }: { skill: SkillInfo; onClose(): 
       else setError('This skill could not be read.')
     }).catch((err: unknown) => setError(cleanError(err)))
   }, [skill.path])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [onClose])
   return (
-    <Modal onClose={onClose} className="flex h-[80vh] w-[720px] max-w-full flex-col">
-      <div role="dialog" aria-label={skill.name} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-3.5">
-          {(skill.iconLarge ?? skill.icon) && <img src={skill.iconLarge ?? skill.icon} alt="" className="mt-0.5 h-5 w-5 shrink-0" />}
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold text-fg">{skill.displayName ?? skill.name}</div>
-            {skill.description && <div className="mt-0.5 text-[12px] leading-snug text-muted">{skill.description}</div>}
-          </div>
-          {onEdit && (
-            <IconButton label="Open in editor" onClick={onEdit}>
-              <Pencil size={13.5} />
-            </IconButton>
-          )}
-          <IconButton label="Close" onClick={onClose}>
-            <X size={15} />
-          </IconButton>
+    <section data-inline-subview="true" className="mb-8 rounded-xl border border-line bg-elev">
+      <div className="flex items-start gap-3 border-b border-line px-4 py-3">
+        <IconButton label="Back to skills" size="sm" onClick={onClose} className="mt-0.5">
+          <ArrowLeft size={14} />
+        </IconButton>
+        {(skill.iconLarge ?? skill.icon) && <img src={skill.iconLarge ?? skill.icon} alt="" className="mt-0.5 h-5 w-5 shrink-0" />}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14px] font-semibold text-fg">{skill.displayName ?? skill.name}</div>
+          {skill.description && <div className="mt-0.5 text-[12px] leading-snug text-muted">{skill.description}</div>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {error ? <div className="text-[12.5px] text-danger">{error}</div>
-            : text === null ? <div className="flex justify-center py-10"><Spinner size={16} className="text-subtle" /></div>
-            : <Markdown text={text} root={skill.path.replace(/[/\\][^/\\]*$/, '')} html />}
-        </div>
+        {onEdit && (
+          <Button size="sm" variant="secondary" onClick={onEdit}>
+            <Pencil size={12.5} /> Open in editor
+          </Button>
+        )}
       </div>
-    </Modal>
+      <div className="px-5 py-4">
+        {error ? <div className="text-[12.5px] text-danger">{error}</div>
+          : text === null ? (
+            <div className="space-y-2.5 py-2" aria-busy="true">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-5/6" />
+              <Skeleton className="h-3.5 w-2/3" />
+            </div>
+          )
+          : <Markdown text={text} root={skill.path.replace(/[/\\][^/\\]*$/, '')} html />}
+      </div>
+    </section>
   )
 }
 
@@ -1882,6 +1992,16 @@ function MemoryEditor({ path, onClose }: { path: string; onClose(): void }): Rea
       setSaved(content)
     }).catch((err: unknown) => setError(cleanError(err)))
   }, [path])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !dirty) {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [dirty, onClose])
   const save = async (value = text): Promise<void> => {
     if (value === null) return
     setSaving(true)
@@ -1895,29 +2015,34 @@ function MemoryEditor({ path, onClose }: { path: string; onClose(): void }): Rea
     }
   }
   return (
-    // Unsaved edits stay until Cancel or Save, so a stray click or Escape cannot lose them.
-    <Modal onClose={dirty ? () => {} : onClose} className="flex h-[80vh] w-[720px] max-w-full flex-col">
-      <div role="dialog" aria-label="Memory" className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-3.5">
-          <div className="min-w-0 flex-1 truncate text-[14px] font-semibold text-fg">Memory</div>
-          <IconButton label="Close" disabled={dirty} onClick={onClose}>
-            <X size={15} />
-          </IconButton>
-        </div>
+    <section data-inline-subview="true" className="mb-8 flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-line bg-elev">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
+        <IconButton label="Back" size="sm" disabled={dirty} onClick={onClose}>
+          <ArrowLeft size={14} />
+        </IconButton>
+        <div className="min-w-0 flex-1 truncate text-[14px] font-semibold text-fg">Memory</div>
+      </div>
+      <div className="min-h-0 flex-1">
         {text === null ? (
-          <div className="flex flex-1 justify-center py-10">{error ? null : <Spinner size={16} className="text-subtle" />}</div>
+          error ? null : (
+            <div className="space-y-2.5 p-5" aria-busy="true">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3.5 w-5/6" />
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          )
         ) : (
           <LiveMarkdown initial={saved} onChange={setText} onSave={(value) => void save(value)} />
         )}
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 py-3">
-          {error && <span className="mr-auto min-w-0 truncate text-[12px] text-danger">{error}</span>}
-          <Button size="sm" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>
-            {saving ? <Spinner size={12} /> : null} Save
-          </Button>
-        </div>
       </div>
-    </Modal>
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-4 py-3">
+        {error && <span className="mr-auto min-w-0 truncate text-[12px] text-danger">{error}</span>}
+        <Button size="sm" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void save()}>
+          {saving ? <Spinner size={12} /> : null} Save
+        </Button>
+      </div>
+    </section>
   )
 }
 
@@ -1945,14 +2070,26 @@ function SkillsSection(): ReactNode {
   )
 
   const list = (items: SkillInfo[]): ReactNode =>
-    items.length === 0 ? (
+    skills === null ? (
+      <div className="divide-y divide-line" aria-busy="true">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="flex items-start gap-3 px-3.5 py-2.5">
+            <Skeleton className="mt-0.5 h-4 w-4 shrink-0 rounded" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className={cn('h-3.5', index === 1 ? 'w-32' : 'w-40')} />
+              <Skeleton className="h-3 w-3/4" />
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : items.length === 0 ? (
       <div className="px-3.5 py-3 text-[12px] text-subtle">None found.</div>
     ) : (
       items.map((skill) => (
         <button
           key={skill.path}
           type="button"
-          className="flex w-full items-start gap-3 px-3.5 py-2.5 text-left"
+          className="flex w-full cursor-pointer items-start gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-hover"
           onClick={() => setViewing(skill)}
         >
           {skill.iconLarge ?? skill.icon ? <img src={skill.iconLarge ?? skill.icon} alt="" className="mt-[2px] h-4 w-4 shrink-0" /> : <Box size={13.5} className="mt-[2px] shrink-0 text-muted" />}
@@ -1964,19 +2101,22 @@ function SkillsSection(): ReactNode {
       ))
     )
 
+  if (editingMemory) return <MemoryEditor path={memoryFile} onClose={() => setEditingMemory(false)} />
+  if (viewing) {
+    return (
+      <SkillViewer
+        skill={viewing}
+        onClose={() => setViewing(null)}
+        onEdit={viewing.scope === 'builtin' ? undefined : () => {
+          openFile(viewing.path)
+          useStore.setState({ settingsOpen: null })
+        }}
+      />
+    )
+  }
+
   return (
     <>
-      {editingMemory && <MemoryEditor path={memoryFile} onClose={() => setEditingMemory(false)} />}
-      {viewing && (
-        <SkillViewer
-          skill={viewing}
-          onClose={() => setViewing(null)}
-          onEdit={viewing.scope === 'builtin' ? undefined : () => {
-            openFile(viewing.path)
-            useStore.setState({ settingsOpen: null })
-          }}
-        />
-      )}
       <Section
         title="Skills"
         description="Instructions the agent reads when a task calls for them."
@@ -2140,9 +2280,18 @@ function BrowserSection(): ReactNode {
             </Button>
           </RowItem>
           <RowItem label="Profile data" hint="Closes the agent's Chrome and removes its sign-ins, history and site data.">
-            <Button size="sm" variant="danger" disabled={chromeBusy !== null} onClick={() => setConfirmingChrome(true)}>
-              {chromeBusy === 'clear' ? <Spinner size={12} /> : 'Clear'}
-            </Button>
+            {confirmingChrome ? (
+              <div className="flex shrink-0 items-center gap-1.5" data-inline-subview="true">
+                <Button size="sm" variant="ghost" disabled={chromeBusy !== null} onClick={() => setConfirmingChrome(false)}>Cancel</Button>
+                <Button size="sm" variant="danger" disabled={chromeBusy !== null} onClick={() => void runChrome('clear')}>
+                  {chromeBusy === 'clear' ? <Spinner size={12} /> : 'Confirm clear'}
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="danger" disabled={chromeBusy !== null} onClick={() => setConfirmingChrome(true)}>
+                {chromeBusy === 'clear' ? <Spinner size={12} /> : 'Clear'}
+              </Button>
+            )}
           </RowItem>
         </Card>
       </Section>
@@ -2154,36 +2303,21 @@ function BrowserSection(): ReactNode {
             </Button>
           </RowItem>
           <RowItem label="Cookies and site data" hint="Signs you out of sites in the built-in browser.">
-            <Button size="sm" variant="danger" disabled={clearing !== null} onClick={() => setConfirming(true)}>
-              {clearing === 'site-data' ? <Spinner size={12} /> : 'Clear'}
-            </Button>
+            {confirming ? (
+              <div className="flex shrink-0 items-center gap-1.5" data-inline-subview="true">
+                <Button size="sm" variant="ghost" disabled={clearing !== null} onClick={() => setConfirming(false)}>Cancel</Button>
+                <Button size="sm" variant="danger" disabled={clearing !== null} onClick={() => void clear('site-data')}>
+                  {clearing === 'site-data' ? <Spinner size={12} /> : 'Confirm clear'}
+                </Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="danger" disabled={clearing !== null} onClick={() => setConfirming(true)}>
+                {clearing === 'site-data' ? <Spinner size={12} /> : 'Clear'}
+              </Button>
+            )}
           </RowItem>
         </Card>
       </Section>
-      {confirmingChrome && (
-        <Modal onClose={() => setConfirmingChrome(false)} className="w-[400px] max-w-full p-5">
-          <div role="dialog" aria-label="Clear Chrome profile data">
-            <div className="text-[14px] font-semibold text-fg">Clear Chrome profile data?</div>
-            <div className="mt-1.5 text-[12.5px] leading-relaxed text-muted">This closes the agent's Chrome, stopping any task that is using it, and deletes its sign-ins, history and site data. Your own Chrome profile is not affected.</div>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button size="sm" onClick={() => setConfirmingChrome(false)}>Cancel</Button>
-              <Button variant="danger" size="sm" autoFocus onClick={() => void runChrome('clear')}>Clear</Button>
-            </div>
-          </div>
-        </Modal>
-      )}
-      {confirming && (
-        <Modal onClose={() => setConfirming(false)} className="w-[400px] max-w-full p-5">
-          <div role="dialog" aria-label="Clear cookies and site data">
-            <div className="text-[14px] font-semibold text-fg">Clear cookies and site data?</div>
-            <div className="mt-1.5 text-[12.5px] leading-relaxed text-muted">This signs you out of every site in the built-in browser and removes what those sites stored.</div>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
-              <Button variant="danger" size="sm" autoFocus onClick={() => void clear('site-data')}>Clear</Button>
-            </div>
-          </div>
-        </Modal>
-      )}
       <NetworkSection />
     </>
   )
@@ -2255,6 +2389,7 @@ function ShortcutField({ value, onChange }: { value: string; onChange: (accelera
 
 /** Deletes every chat after a confirmation. Going through the normal delete stops running work and cleans up each chat. */
 function DeleteAllChats(): ReactNode {
+  const t = useT()
   const count = useStore((s) => Object.values(s.chats).filter((chat) => !chat.side).length)
   const [confirming, setConfirming] = useState(false)
   const removeAll = (): void => {
@@ -2262,22 +2397,26 @@ function DeleteAllChats(): ReactNode {
     for (const chat of Object.values(useStore.getState().chats)) void window.galaxy.chats.remove(chat.id)
   }
   return (
-    <Section title="Chats" description="Projects and files on disk are kept.">
+    <Section title={t('Chats', '会话管理')} description={t('Projects and files on disk are kept.', '磁盘上的项目与文件将被保留。')}>
       <Card>
-        <RowItem label="Delete all chats" hint={`${count} chat${count === 1 ? '' : 's'} on this computer.`}>
-          <Button variant="danger" size="sm" disabled={count === 0} onClick={() => setConfirming(true)}>Delete all</Button>
+        <RowItem
+          label={t('Delete all chats', '删除全部会话')}
+          hint={
+            confirming
+              ? t(`All ${count} chats will be deleted and running work will stop.`, `将删除全部 ${count} 个会话并停止运行中任务，无法撤销。`)
+              : t(`${count} chat${count === 1 ? '' : 's'} on this computer.`, `本机共有 ${count} 个会话记录。`)
+          }
+        >
+          {confirming ? (
+            <div className="flex shrink-0 items-center gap-1.5" data-inline-subview="true">
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>{t('Cancel', '取消')}</Button>
+              <Button variant="danger" size="sm" onClick={removeAll}>{t('Confirm delete', '确认删除')}</Button>
+            </div>
+          ) : (
+            <Button variant="danger" size="sm" disabled={count === 0} onClick={() => setConfirming(true)}>{t('Delete all', '全部删除')}</Button>
+          )}
         </RowItem>
       </Card>
-      {confirming && (
-        <Modal onClose={() => setConfirming(false)} className="w-[400px] max-w-full p-5">
-          <div className="text-[14px] font-semibold text-fg">Delete all chats?</div>
-          <div className="mt-1.5 text-[12.5px] leading-relaxed text-muted">All {count} chats will be deleted and any work still running will stop. This can't be undone.</div>
-          <div className="mt-5 flex justify-end gap-2">
-            <Button variant="secondary" size="sm" autoFocus onClick={() => setConfirming(false)}>Cancel</Button>
-            <Button variant="danger" size="sm" onClick={removeAll}>Delete all</Button>
-          </div>
-        </Modal>
-      )}
     </Section>
   )
 }
@@ -2376,6 +2515,22 @@ export function SettingsPage(): ReactNode {
   const platform = useStore((s) => s.platform)
   const savedWidth = useStore((s) => s.settings.sidebarWidth)
   const updateSettings = useStore((s) => s.updateSettings)
+  const t = useT()
+  const sectionLabel = (id: SettingsSection, fallback: string): string => {
+    const map: Record<SettingsSection, string> = {
+      general: t('General', '通用'),
+      models: t('Models', '模型'),
+      providers: t('Providers', '模型服务商'),
+      subscriptions: t('Subscriptions', '运行环境与订阅'),
+      usage: t('Usage', '用量'),
+      browser: t('Browser & Network', '浏览器与网络'),
+      ai: t('AI Features', 'AI 功能'),
+      computer: t('Computer Use', '桌面操作'),
+      appContext: t('App Context', '应用上下文'),
+      customize: t('Customize', '自定义扩展')
+    }
+    return map[id] ?? fallback
+  }
   const [width, setWidth] = useState(savedWidth)
   const [query, setQuery] = useState('')
   useEffect(() => setWidth(savedWidth), [savedWidth])
@@ -2383,7 +2538,7 @@ export function SettingsPage(): ReactNode {
   useEffect(() => {
     if (!section) return
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"]')) close()
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"], [role="alertdialog"], [data-inline-subview="true"]')) close()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -2400,13 +2555,17 @@ export function SettingsPage(): ReactNode {
           className="no-drag mb-1.5 flex h-[30px] items-center gap-2.5 rounded-lg px-2 text-left text-[13px] text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           <span className="flex w-4 shrink-0 justify-center"><ArrowLeft size={14} /></span>
-          Back
+          {t('Back', '返回工作台')}
         </button>
         <label className="no-drag mb-3 flex h-[30px] items-center gap-2.5 rounded-lg border border-line bg-elev px-[7px] text-muted">
           <span className="flex w-4 shrink-0 justify-center"><Search size={14} /></span>
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Settings" aria-label="Search Settings" className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search Settings', '搜索设置')} aria-label={t('Search Settings', '搜索设置')} className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-subtle" />
         </label>
-        {SECTIONS.filter((entry) => entry.label.toLowerCase().includes(query.trim().toLowerCase())).map((entry) => {
+        {SECTIONS.filter((entry) => {
+          const needle = query.trim().toLowerCase()
+          if (!needle) return true
+          return entry.label.toLowerCase().includes(needle) || sectionLabel(entry.id, entry.label).toLowerCase().includes(needle)
+        }).map((entry) => {
           const Icon = entry.icon
           return (
             <Fragment key={entry.id}>
@@ -2416,11 +2575,11 @@ export function SettingsPage(): ReactNode {
                 onClick={() => useStore.setState({ settingsOpen: entry.id })}
                 className={cn(
                   'flex h-[30px] items-center gap-2.5 rounded-lg px-2 text-left text-[13px] transition-colors',
-                  section === entry.id ? 'bg-active text-fg' : 'text-fg/80 hover:bg-hover hover:text-fg'
+                  section === entry.id ? 'bg-active font-medium text-fg' : 'text-fg/80 hover:bg-hover hover:text-fg'
                 )}
               >
                 <span className="flex w-4 shrink-0 justify-center"><Icon size={14} /></span>
-                <span className="min-w-0 truncate">{entry.label}</span>
+                <span className="min-w-0 truncate">{sectionLabel(entry.id, entry.label)}</span>
                 {entry.beta && <BetaBadge />}
               </button>
             </Fragment>
@@ -2432,7 +2591,7 @@ export function SettingsPage(): ReactNode {
         <div className="h-full overflow-y-auto">
           <div className="mx-auto w-full max-w-[700px] px-8 pb-12 pt-12">
             <h2 className="mb-4 flex items-center gap-2 px-2 text-[17px] font-medium text-fg">
-              {SECTIONS.find((entry) => entry.id === section)?.label}
+              {sectionLabel(section, SECTIONS.find((entry) => entry.id === section)?.label ?? section)}
               {SECTIONS.find((entry) => entry.id === section)?.beta && <BetaBadge />}
             </h2>
             {section === 'general' && <><GeneralSection /><DeleteAllChats /></>}

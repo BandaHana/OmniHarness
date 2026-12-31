@@ -44,6 +44,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react'
 import type { AgentMode, Attachment, Chat, ContextBreakdown, GitCommand, InstalledApp, Item, PermissionMode, ProjectFileEntry, PromptMentions, ResolvedModel, UsageReport, RevertedMessage, SkillInfo, ToolItem } from '@shared/types'
+import { useT } from '../lib/i18n'
 import { basename, cn, tildify } from '../lib/utils'
 import { GIT_COMMAND_ICON, GIT_COMMANDS, gitCommandFor, gitToken, runGitCommand } from '../lib/gitCommands'
 import { AgentScope, useActiveChat, useChatId, useRunConfig, useStore, type PanelTab } from '../store'
@@ -65,14 +66,15 @@ import { ReviewPlanCard } from './PlanReview'
 import { openLink } from '../lib/openLink'
 
 /** Each mode has its own icon, shown on the button and beside it in the menu. */
-const PERMISSION_MODES: { value: PermissionMode; label: string; description: string; icon: typeof Hand }[] = [
-  { value: 'auto', label: 'Auto', icon: ShieldCheck, description: 'A safety model approves routine work and asks you about risky actions.' },
-  { value: 'ask', label: 'Ask for Approval', icon: Hand, description: 'Commands, edits and browser actions wait for you.' },
-  { value: 'accept-edits', label: 'Accept Edits', icon: FilePenLine, description: 'File changes inside the working directory run automatically. Other actions ask for approval.' },
-  { value: 'full', label: 'Full Access', icon: LockOpen, description: 'Everything runs without asking. Use with care.' }
+const PERMISSION_MODES: { value: PermissionMode; label: string; labelZh: string; description: string; descriptionZh: string; icon: typeof Hand }[] = [
+  { value: 'auto', label: 'Auto', labelZh: '自动（Auto）', icon: ShieldCheck, description: 'A safety model approves routine work and asks you about risky actions.', descriptionZh: '由安全评估模型自动批准常规操作，对高风险操作请求你的确认。' },
+  { value: 'ask', label: 'Ask for Approval', labelZh: '询问审批（Ask）', icon: Hand, description: 'Commands, edits and browser actions wait for you.', descriptionZh: '命令执行、文件修改与浏览器操作均等待你的审批。' },
+  { value: 'accept-edits', label: 'Accept Edits', labelZh: '接受编辑（Accept Edits）', icon: FilePenLine, description: 'File changes inside the working directory run automatically. Other actions ask for approval.', descriptionZh: '工作目录内的文件修改自动执行，其他操作仍需审批。' },
+  { value: 'full', label: 'Full Access', labelZh: '完全访问（Full Access）', icon: LockOpen, description: 'Everything runs without asking. Use with care.', descriptionZh: '所有操作不再逐次询问，请谨慎使用。' }
 ]
 
 function PermissionPicker(): ReactNode {
+  const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const { permissionMode } = useRunConfig()
@@ -88,8 +90,8 @@ function PermissionPicker(): ReactNode {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        title={`Permissions: ${current.label}`}
-        aria-label={`Permissions: ${current.label}`}
+        title={t(`Permissions: ${current.label}`, `权限模式：${current.labelZh}`)}
+        aria-label={t(`Permissions: ${current.label}`, `权限模式：${current.labelZh}`)}
         className={cn(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-hover',
           permissionMode === 'full' ? 'text-warn' : 'text-subtle hover:text-fg',
@@ -113,9 +115,9 @@ function PermissionPicker(): ReactNode {
             >
               <mode.icon size={14} className="mt-[1px] shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12.5px] text-fg">{mode.label}</span>
+                <span className="block text-[12.5px] text-fg">{t(mode.label, mode.labelZh)}</span>
                 <span className="block text-[11.5px] leading-snug text-muted">
-                  {mode.value === 'auto' ? 'Approves routine work and asks you about risky actions.' : mode.description}
+                  {t(mode.description, mode.descriptionZh)}
                 </span>
               </span>
               {mode.value === permissionMode && <Check size={13} className="mt-[3px] shrink-0 text-fg" />}
@@ -204,6 +206,7 @@ function NewProjectForm({ onDone, onBack }: { onDone(projectId: string): void; o
 }
 
 function ProjectChip({ chat }: { chat: Chat | null }): ReactNode {
+  const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -235,7 +238,7 @@ function ProjectChip({ chat }: { chat: Chat | null }): ReactNode {
         )}
       >
         {locked && <Icon size={12.5} className="shrink-0" />}
-        <span className="truncate">{project?.name ?? 'No project'}</span>
+        <span className="truncate">{project?.name ?? t('No project', '未关联项目')}</span>
         {!locked && <ChevronDown size={11} className={cn('picker-chevron shrink-0 opacity-60', open && 'rotate-180')} />}
       </button>
       <Popover open={open} onClose={close} anchor={anchor} placement="top-start" className="overflow-hidden">
@@ -666,6 +669,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const setComments = useStore((s) => s.setComposerComments)
   const setText = useStore((s) => s.setComposerText)
   const setAttachments = useStore((s) => s.setComposerAttachments)
+  const t = useT()
   const send = useStore((s) => s.send)
   const openSideChat = useStore((s) => s.openSideChat)
   const runConfig = useRunConfig()
@@ -678,15 +682,17 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const chatId = useChatId()
   // Galaxy Code's own tools enforce the modes, also for Claude Code; ACP agents take Ask and Plan as their own modes and multitask with Galaxy's Agent tool.
   const galaxyTools = usesGalaxyTools(model?.subscription)
+  const codexReadOnly = model?.subscription === 'Codex'
   const claude = model?.subscription === 'Claude'
-  const modesAvailable = galaxyTools || claude || !!acp
+  const supportedModes: AgentMode[] = codexReadOnly ? ['plan', 'ask'] : galaxyTools || claude || acp ? ['plan', 'ask', 'multitask'] : []
+  const modesAvailable = supportedModes.length > 0
   // The error that stopped the last run stays above the box, with no Continue or Commit chips beside it, until it is dismissed or a message is sent.
   const [dismissedError, setDismissedError] = useState<string | null>(null)
   const errorKey = chat?.error ? `${chat.id}:${chat.updatedAt}:${chat.error}` : null
   const errorShown = !edit && !agent && !!errorKey && errorKey !== dismissedError && chat?.status !== 'running'
   const storedMode = useStore((s) => s.composerMode[key])
   const setComposerMode = useStore((s) => s.setComposerMode)
-  const mode = modesAvailable ? storedMode : undefined
+  const mode = storedMode && supportedModes.includes(storedMode) ? storedMode : undefined
   // /compact summarizes a Galaxy model's history, or asks Claude Code to compact its own session; ACP agents keep their own context.
   const canCompact = !edit && !!chat && (galaxyTools || claude)
   const compactChat = (): void => {
@@ -837,7 +843,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   // An ACP agent's / entries that share a name with one of Galaxy Code's give way to Galaxy Code's.
   const squash = (value: string): string => value.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
   const galaxyCommands = new Set([
-    ...(modesAvailable ? (Object.keys(MODES) as AgentMode[]).flatMap((value) => [MODES[value].label, MODES[value].command]) : []),
+    ...supportedModes.flatMap((value) => [MODES[value].label, MODES[value].command]),
     ...(canCompact ? ['compact'] : []),
     ...(model?.fastMode ? ['fast'] : []),
     ...(model?.ultrafastMode ? ['ultrafast'] : []),
@@ -847,7 +853,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   ].map(squash))
   const mentionEntries: MentionEntry[] = mention?.trigger === '/'
     ? [
-        ...(modesAvailable ? (Object.keys(MODES) as AgentMode[]) : [])
+        ...supportedModes
           .filter((value) => MODES[value].command.startsWith(mention.query.toLowerCase()))
           .map((value) => {
             const disabled = value === 'multitask' && ultra
@@ -1497,7 +1503,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             if (event.key === 'Tab' && event.shiftKey && !edit && modesAvailable) {
               event.preventDefault()
               // Agent (default), Plan, Ask, Multitask, then back to Agent. Multitask is skipped while Ultra is on.
-              const order: (AgentMode | undefined)[] = [undefined, 'plan', 'ask', 'multitask']
+              const order: (AgentMode | undefined)[] = [undefined, ...supportedModes]
               const cycle = order.filter((value) => !(value === 'multitask' && runConfig.ultra))
               setComposerMode(key, cycle[(cycle.indexOf(mode) + 1) % cycle.length])
               return
@@ -1516,7 +1522,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
               ? chat
                 ? running ? `Queue a follow-up for ${model.name}…` : 'Send follow-up'
                 : `Ask ${model.name} to build, fix, or explain something`
-              : chat ? (running ? 'Queue a follow-up…' : 'Send follow-up') : 'Plan, build, / for skills, @ for context'
+              : chat ? (running ? t('Queue a follow-up…', '追加下一条消息…') : t('Send follow-up', '继续对话')) : t('Plan, build, / for skills, @ for context', '描述开发目标，/ 使用技能，@ 引用上下文')
           }
           className={cn('relative block max-h-[40vh] w-full resize-none', centered ? 'min-h-[66px]' : 'min-h-[42px]', 'bg-transparent px-4 pb-1', centered ? 'pt-3.5' : 'pt-2.5', 'text-[14px] leading-[1.55] placeholder:text-subtle', chipTokens.length > 0 && 'text-transparent caret-[var(--fg)]')}
         />
@@ -1532,7 +1538,9 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
           </div>
           <div className="composer-actions ml-auto flex min-w-0 max-w-full items-center">
             <span ref={modelSlot} className="composer-model flex min-w-0 items-center"><ModelPicker noUltra={mode === 'multitask' || !ultraMode} /></span>
-            {!edit && <PermissionPicker />}
+            {!edit && (codexReadOnly
+              ? <span className="mx-1 shrink-0 text-xs text-muted">{t('Read-only', '只读')}</span>
+              : <PermissionPicker />)}
             {agent && chat && agent.running && !canSend ? (
               <button type="button" title="Stop subagent" aria-label="Stop subagent" onClick={() => void window.galaxy.chats.stopAgent(chat.id, agent.id)} className="composer-bubble ml-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-85">
                 <Square size={9} className="fill-current" />
@@ -1564,7 +1572,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         </div>
       </div>}
       <div className={cn('flex min-h-6.5 items-center justify-start gap-1', centered ? 'mt-2.5 flex-wrap gap-1.5 gap-y-2' : 'mt-2')}>
-        {footer ?? <SubscriptionPicker plain={followUp} />}
+        {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
         {!edit && chat && !chat.side && <WorkspaceToggle chat={chat} />}
         {/* Each mode pill hides while its mode is on; the mode chip in the box shows it instead. */}
         {centered && !edit && modesAvailable && (
@@ -1575,7 +1583,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
                 <kbd className="font-sans text-[11.5px] text-subtle">⇧Tab</kbd>
               </button>
             )}
-            {mode !== 'multitask' && (
+            {supportedModes.includes('multitask') && mode !== 'multitask' && (
               <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
                 Multitask
               </button>

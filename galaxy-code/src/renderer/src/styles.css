@@ -1,3 +1,6 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Precision Studio Slate & Mineral Teal · states: 8 · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: R, flattened nested cards and removed decorative chrome so evidence rails and governance states lead */
+
 @import 'tailwindcss';
 
 @theme inline {
@@ -19,7 +22,7 @@
   --color-warn: var(--amber);
   --color-link: var(--blue);
   --color-ultra: var(--purple);
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
   --shadow-pop: var(--shadow-popover);
   --shadow-composer: var(--shadow-input);
@@ -28,105 +31,100 @@
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1a1a1a;
-  --bg-sidebar: #131313;
-  --bg-elev: #232323;
-  --bg-inset: #151515;
-  --bg-hover: rgba(255, 255, 255, 0.055);
-  --bg-active: rgba(255, 255, 255, 0.09);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --fg: #e7e7e5;
-  --fg-muted: #9b9b97;
-  --fg-subtle: #6a6a67;
-  --accent: #ededeb;
-  --on-accent: #141414;
-  --green: #4cc38a;
-  --red: #f2766b;
-  --amber: #e2a336;
-  --orange: #f0883e;
-  --blue: #78aef5;
-  --comment: #5b9cf0;
-  --purple: #a78bfa;
-  --slider: #4a86f7;
-  --diff-add: rgba(76, 195, 120, 0.2);
-  --diff-add-gutter: rgba(76, 195, 120, 0.6);
-  --diff-del: rgba(235, 90, 90, 0.24);
-  --diff-del-gutter: rgba(235, 100, 105, 0.65);
-  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --shadow-input: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.22);
-  --input-ring: rgba(255, 255, 255, 0.09);
-  --hl-keyword: #c792ea;
-  --hl-string: #9ece8a;
-  --hl-number: #e0a56b;
-  --hl-comment: #6f6f6b;
-  --hl-function: #79b8ff;
-  --hl-type: #5cc8c0;
+  --bg: #171a1e;
+  --bg-sidebar: #121417;
+  --bg-elev: #1e2228;
+  --bg-inset: #111316;
+  --bg-hover: rgba(232, 236, 239, 0.055);
+  --bg-active: rgba(75, 182, 202, 0.14);
+  --border: rgba(232, 236, 239, 0.085);
+  --border-strong: rgba(232, 236, 239, 0.16);
+  --fg: #e8ecef;
+  --fg-muted: #96a0ab;
+  --fg-subtle: #6f7b88;
+  --accent-default: #4bb6ca;
+  --accent: var(--accent-default);
+  --accent-hover: #62c3d5;
+  --accent-soft: rgba(75, 182, 202, 0.14);
+  --accent-border: rgba(75, 182, 202, 0.36);
+  --on-accent: #0e1418;
+  --green: #3ecf8e;
+  --red: #f06a64;
+  --amber: #e5a93b;
+  --orange: #e0924b;
+  --blue: #63a4f4;
+  --comment: #4bb6ca;
+  --purple: #63a4f4;
+  --slider: #4bb6ca;
+  --diff-add: rgba(62, 207, 142, 0.15);
+  --diff-add-gutter: rgba(62, 207, 142, 0.6);
+  --diff-add-fg: #7ce3b4;
+  --diff-del: rgba(240, 106, 100, 0.16);
+  --diff-del-gutter: rgba(240, 106, 100, 0.65);
+  --diff-del-fg: #f7a29e;
+  --shadow-popover: 0 0 0 1px rgba(232, 236, 239, 0.10), 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-input: 0 0 0 1px rgba(232, 236, 239, 0.11), 0 6px 20px rgba(0, 0, 0, 0.22);
+  --input-ring: rgba(232, 236, 239, 0.11);
+  --hl-keyword: #79b8ff;
+  --hl-string: #7ce3b4;
+  --hl-number: #e5a93b;
+  --hl-comment: #6f7b88;
+  --hl-function: #4bb6ca;
+  --hl-type: #63a4f4;
   --hl-attr: #e2b86b;
-  --hl-tag: #f2766b;
+  --hl-tag: #f06a64;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f9f9f9;
-  --bg-sidebar: #ebebeb;
-  --bg-elev: #ffffff;
-  --bg-inset: #ededed;
-  --bg-hover: rgba(23, 22, 18, 0.055);
-  --bg-active: rgba(23, 22, 18, 0.09);
-  --border: rgba(23, 22, 18, 0.1);
-  --border-strong: rgba(23, 22, 18, 0.2);
-  --fg: #22211d;
-  --fg-muted: #6c6b66;
-  --fg-subtle: #9b9b96;
-  --accent: #22211d;
-  --on-accent: #fbfbf9;
-  --green: #1f8a52;
-  --red: #c9382c;
-  --amber: #a86a06;
-  --orange: #c4560f;
-  --blue: #1f65c1;
-  --comment: #4a8fe3;
-  --purple: #7c4ddb;
-  --slider: #3b7cf5;
-  /* Grok Build's diff colors: #eaf6ec / #92c3a3 added, #fad6d6 / #dc8186 removed, over white. */
-  --diff-add: rgba(40, 170, 70, 0.1);
-  --diff-add-gutter: rgba(60, 150, 95, 0.55);
-  --diff-del: rgba(235, 70, 70, 0.22);
-  --diff-del-gutter: rgba(200, 40, 50, 0.6);
-  --shadow-popover: 0 0 0 1px rgba(23, 22, 18, 0.1), 0 12px 32px rgba(23, 22, 18, 0.14), 0 2px 6px rgba(23, 22, 18, 0.06);
-  --shadow-input: 0 0 0 1px rgba(23, 22, 18, 0.11), 0 6px 20px rgba(23, 22, 18, 0.07);
-  --input-ring: rgba(23, 22, 18, 0.11);
-  --hl-keyword: #8b3fc7;
-  --hl-string: #2f7d3b;
-  --hl-number: #b0590f;
-  --hl-comment: #9c9b93;
-  --hl-function: #1f65c1;
-  --hl-type: #107a74;
-  --hl-attr: #8a6100;
-  --hl-tag: #c9382c;
+  --bg: #f7f8fa;
+  --bg-sidebar: #eceff2;
+  --bg-elev: #fdfdfe;
+  --bg-inset: #efeff3;
+  --bg-hover: rgba(22, 27, 34, 0.048);
+  --bg-active: rgba(14, 107, 126, 0.10);
+  --border: rgba(22, 27, 34, 0.09);
+  --border-strong: rgba(22, 27, 34, 0.17);
+  --fg: #161b22;
+  --fg-muted: #576270;
+  --fg-subtle: #788492;
+  --accent-default: #0e6b7e;
+  --accent: var(--accent-default);
+  --accent-hover: #0a5868;
+  --accent-soft: rgba(14, 107, 126, 0.10);
+  --accent-border: rgba(14, 107, 126, 0.32);
+  --on-accent: #f7fbfb;
+  --green: #1b7f4b;
+  --red: #b82d28;
+  --amber: #9a5b07;
+  --orange: #b85a17;
+  --blue: #1862b5;
+  --comment: #0e6b7e;
+  --purple: #1862b5;
+  --slider: #0e6b7e;
+  --diff-add: rgba(27, 127, 75, 0.11);
+  --diff-add-gutter: rgba(27, 127, 75, 0.58);
+  --diff-add-fg: #145e37;
+  --diff-del: rgba(196, 49, 43, 0.11);
+  --diff-del-gutter: rgba(196, 49, 43, 0.62);
+  --diff-del-fg: #97221d;
+  --shadow-popover: 0 0 0 1px rgba(22, 27, 34, 0.09), 0 12px 32px rgba(22, 27, 34, 0.12), 0 2px 6px rgba(22, 27, 34, 0.05);
+  --shadow-input: 0 0 0 1px rgba(22, 27, 34, 0.12), 0 6px 20px rgba(22, 27, 34, 0.06);
+  --input-ring: rgba(22, 27, 34, 0.12);
+  --hl-keyword: #1862b5;
+  --hl-string: #1b7f4b;
+  --hl-number: #9a5b07;
+  --hl-comment: #788492;
+  --hl-function: #0e6b7e;
+  --hl-type: #0e6b7e;
+  --hl-attr: #8a5600;
+  --hl-tag: #b82d28;
 }
 
 .chat-surface,
 .settings-surface {
-  --bg: #1a1a1a;
   background: var(--bg);
   color: var(--fg);
-}
-
-:root[data-theme='light'] :is(.chat-surface, .settings-surface) {
-  --bg: #f9f9f9;
-}
-
-/* Dark keeps cards and inputs a step off the surface; light lets them blend in. */
-.chat-surface {
-  --bg-elev: #232323;
-  --bg-inset: #151515;
-}
-
-:root[data-theme='light'] .chat-surface {
-  --bg-elev: var(--bg);
-  --bg-inset: var(--bg);
 }
 
 /* Element defaults live in the base layer so utilities can override them. */
@@ -135,6 +133,7 @@
   body,
   #root {
     height: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -146,6 +145,7 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
+    overflow-x: clip;
     user-select: none;
     cursor: default;
   }
@@ -186,7 +186,7 @@
   }
 
   *:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
 
@@ -352,9 +352,52 @@
   opacity: 1;
 }
 
-/* Normal-density command and edit cards: a white card whose output preview fades into it. */
-:root { --tool-card: #232323; }
-:root[data-theme='light'] { --tool-card: #ffffff; }
+/* OmniHarness unified surface tokens */
+:root { --tool-card: #1e2228; }
+:root[data-theme='light'] { --tool-card: #fdfdfe; }
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+}
+.skeleton {
+  border-radius: 6px;
+  background: var(--bg-hover);
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.omni-diff-add {
+  background: var(--diff-add);
+  color: var(--diff-add-fg);
+}
+.omni-diff-del {
+  background: var(--diff-del);
+  color: var(--diff-del-fg);
+}
+
+.aurora-text {
+  color: var(--accent);
+}
+
+.aurora-fill {
+  background: var(--accent);
+}
+
+.aurora-glow {
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+
+.aurora-ring {
+  position: relative;
+}
+.aurora-ring::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid var(--accent-border);
+  pointer-events: none;
+}
 .tool-card {
   --bg: var(--tool-card);
   background: var(--tool-card);
@@ -543,6 +586,10 @@
     background: none;
     color: var(--fg-muted);
     -webkit-text-fill-color: currentColor;
+  }
+  .skeleton {
+    animation: none;
+    opacity: 0.6;
   }
   .popover-panel,
   .popover-panel[data-state],
@@ -921,14 +968,14 @@
   background: var(--bg);
 }
 
-/* New UI: grays one step lighter. */
+/* Preserve Precision Studio Slate & Mineral Teal contrast in Light newUi mode. */
 :root[data-theme='light'] .app-shell[data-new-ui] {
-  --bg-hover: rgba(38, 37, 30, 0.035);
-  --bg-active: rgba(38, 37, 30, 0.06);
-  --border: rgba(38, 37, 30, 0.07);
-  --border-strong: rgba(38, 37, 30, 0.14);
-  --fg-muted: #85847c;
-  --fg-subtle: #b0afa8;
+  --bg-hover: rgba(22, 27, 34, 0.045);
+  --bg-active: rgba(14, 107, 126, 0.10);
+  --border: rgba(22, 27, 34, 0.085);
+  --border-strong: rgba(22, 27, 34, 0.16);
+  --fg-muted: #525d6b;
+  --fg-subtle: #687483;
 }
 
 .app-shell[data-new-ui] .sidebar-surface {
@@ -1031,9 +1078,9 @@
 /* Turns a restore took out, shown below the message box until something new is sent: user messages go grey and cannot be restored again. */
 .undone-turns .bubble-ring, .undone-turns .user-bubble { opacity: 0.5; }
 
-/* A sent message: a filled grey pill with no border or shadow. */
-:root { --user-bubble: #2c2c2b; }
-:root[data-theme='light'] { --user-bubble: #ececec; }
+/* Sent messages use the OmniHarness neutral surface ladder. */
+:root { --user-bubble: #252a31; }
+:root[data-theme='light'] { --user-bubble: #eaedf1; }
 .user-bubble { background: var(--user-bubble); }
 .undone-turns [aria-label="Restore checkpoint"] { display: none; }
 

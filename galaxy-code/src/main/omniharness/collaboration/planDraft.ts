@@ -3,6 +3,7 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PLAN_ARTIFACT } from '@shared/artifacts'
+import { commitEditChanges, inspectEditTarget } from '../../tools/editPaths'
 import { normalizeProposalContent } from './proposalModel'
 
 export function planDraftPath(chatId: string): string {
@@ -53,5 +54,33 @@ export async function readPlanDraft(chatId: string): Promise<string | null> {
     return normalizeProposalContent(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, offset)))
   } finally {
     await handle.close()
+  }
+}
+
+export async function saveExternalPlanDraft(chatId: string, content: string, signal: AbortSignal): Promise<void> {
+  if (!content.trim() || Buffer.byteLength(content) > 256 * 1024) throw new Error('The plan must be nonempty Markdown up to 256 KiB.')
+  const path = planDraftPath(chatId)
+  const target = await inspectEditTarget(path, dirname(path))
+  await commitEditChanges([{ target, content: normalizeProposalContent(content) }], () => signal.throwIfAborted())
+}
+
+/** Create a new draft only in a fresh chat. Existing drafts and links are never replaced. */
+export async function createHandoffDraft(chatId: string, content: string): Promise<() => Promise<void>> {
+  const { mkdir, unlink } = await import('node:fs/promises')
+  const path = planDraftPath(chatId)
+  const home = await realpath(homedir())
+  let parent = home
+  for (const part of ['.galaxy', chatId, 'artifacts']) {
+    parent = join(parent, part)
+    await mkdir(parent).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'EEXIST') throw error })
+    const info = await lstat(parent)
+    if (!info.isDirectory() || info.isSymbolicLink() || await realpath(parent) !== parent) throw new Error('交接草稿目录不可用。')
+  }
+  const handle = await open(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600)
+  try { await handle.writeFile(content, 'utf8') } finally { await handle.close() }
+  const identity = await lstat(path)
+  return async () => {
+    const current = await lstat(path).catch(() => null)
+    if (current?.isFile() && current.ino === identity.ino && current.dev === identity.dev) await unlink(path)
   }
 }

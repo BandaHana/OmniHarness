@@ -1,10 +1,10 @@
-import { AppWindow, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen, GitCompare, Globe, Layers, MessagesSquare, SquareTerminal } from 'lucide-react'
+import { Activity, AppWindow, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen, GitCompare, Globe, Layers, MessagesSquare, SquareTerminal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Chat } from '@shared/types'
 import { useStore, type PanelTab } from '../store'
 import { TabFavicon } from './ui'
 import { cn } from '../lib/utils'
-import { openArtifactsTab, openBrowserNext } from './SidePanel'
+import { openArtifactsTab, openBrowserNext, openExecutionMonitorTab } from './SidePanel'
 
 export const OVERVIEW_WIDTH = 272
 /** The widest the timeline and composer get. The chat never resizes for the card, so this decides whether it can slide aside. */
@@ -58,6 +58,7 @@ function tabIcon(tab: PanelTab, favicon?: string): ReactNode {
   if (tab.type === 'side') return <MessagesSquare size={14} />
   if (tab.type === 'agent') return <Bot size={14} />
   if (tab.type === 'artifacts') return <Layers size={14} />
+  if (tab.type === 'execution') return <Activity size={14} />
   return <File size={14} />
 }
 
@@ -85,6 +86,7 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
       <CardRow rail={rail} icon={<Globe size={14} />} label="Browser" onClick={() => openTool('browser')} />
       <CardRow rail={rail} icon={<MessagesSquare size={14} />} label="Side chat" onClick={() => void useStore.getState().openSideChat()} />
       <CardRow rail={rail} icon={<Layers size={14} />} label="Artifacts" onClick={openArtifactsTab} />
+      <CardRow rail={rail} icon={<Activity size={14} />} label="Execution Monitor" onClick={() => openExecutionMonitorTab()} />
     </>
   )
   const rail = collapsed

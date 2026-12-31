@@ -1,11 +1,13 @@
 import { basename } from 'node:path'
-import type { AskQuestion, FileDiff, TaskEntry, ToolItem, ToolKind, ToolMeta } from '@shared/types'
-import { commandPrefix, gate } from '../agent/approval'
-import { buildBridgeInstructions, gatherContext, inlineMentionsBlock } from '../agent/prompt'
+import { formatAuthorizedMemory } from '@shared/projectMemory'
+import type { FileDiff, TaskEntry, ToolItem, ToolKind, ToolMeta } from '@shared/types'
+import { inlineMentionsBlock } from '../agent/prompt'
 import { TurnWriter, type Session, type Turn } from '../agent/session'
-import { bridge, BRIDGE_SERVER_NAME, type BridgeHandle } from '../services/bridge'
+import { saveExternalPlanDraft } from '../omniharness/collaboration/planDraft'
+import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import { store } from '../store'
-import { BRIDGE_TOOLS, type ToolEnv } from '../tools'
+import { runTool } from '../tools'
+import { editTool } from '../tools/fs'
 import { diffFromUnified } from '../tools/diff'
 import { displayPath, errorMessage, isImagePath, oneLine, truncateEnd, which } from '../util'
 import { RpcProcess } from './jsonrpc'
@@ -14,7 +16,6 @@ type Json = Record<string, unknown>
 
 interface Connection {
   rpc: RpcProcess
-  handle: BridgeHandle
   cwd: string
   threadId: string | null
   idleTimer: NodeJS.Timeout | null
@@ -23,35 +24,32 @@ interface Connection {
 const connections = new Map<string, Connection>()
 const IDLE_MS = 15 * 60 * 1000
 
-function tomlString(value: string): string {
-  return JSON.stringify(value)
+const READ_ONLY_ARGS = [
+  '--listen', 'stdio://',
+  '--forced-login-method', 'chatgpt',
+  '--disable', 'hooks',
+  '--disable', 'plugins',
+  '--disable', 'apps',
+  '--disable', 'multi_agent_v2',
+  '-c', 'mcp_servers={}',
+  '-c', 'allow_login_shell=false',
+  '-c', 'web_search="disabled"'
+]
+const READ_ONLY_SANDBOX = { type: 'readOnly', networkAccess: false } as const
+const INTERRUPT_TIMEOUT_MS = 5000
+const SAVE_PLAN = {
+  type: 'function', name: 'omniharness_save_plan', deferLoading: false,
+  description: 'Submit the complete Markdown proposal to OmniHarness for review and approval.',
+  inputSchema: { type: 'object', properties: { markdown: { type: 'string' } }, required: ['markdown'], additionalProperties: false }
+}
+const EDIT = {
+  type: 'function', name: 'omniharness_edit', deferLoading: false,
+  description: 'Submit a V4A (apply_patch) patch for manual review. Use workspace-relative paths and bare @@ or context anchors.',
+  inputSchema: editTool.parameters
 }
 
-/** Codex takes MCP servers as config overrides on the command line. */
-function mcpFlags(bridgeUrl: string): string[] {
-  const flags = [
-    '-c',
-    `mcp_servers.${BRIDGE_SERVER_NAME}.url=${tomlString(bridgeUrl)}`,
-    '-c',
-    `mcp_servers.${BRIDGE_SERVER_NAME}.tool_timeout_sec=3600`,
-    // The to-do list is Galaxy Code's galaxy.TodoWrite, not Codex's own plan.
-    '-c',
-    'include_plan_tool=false'
-  ]
-  for (const config of store.settings.mcpServers) {
-    if (!config.enabled) continue
-    const name = config.name.replace(/[^A-Za-z0-9_-]/g, '_') || 'server'
-    if (name === BRIDGE_SERVER_NAME) continue
-    if (config.transport === 'stdio' && config.command) {
-      flags.push('-c', `mcp_servers.${name}.command=${tomlString(config.command)}`)
-      if (config.args?.length) flags.push('-c', `mcp_servers.${name}.args=[${config.args.map(tomlString).join(', ')}]`)
-      const env = Object.entries(config.env ?? {})
-      if (env.length) flags.push('-c', `mcp_servers.${name}.env={ ${env.map(([k, v]) => `${tomlString(k)} = ${tomlString(v)}`).join(', ')} }`)
-    } else if (config.transport === 'http' && config.url) {
-      flags.push('-c', `mcp_servers.${name}.url=${tomlString(config.url)}`)
-    }
-  }
-  return flags
+function toolResponse(text: string, success: boolean) {
+  return { success, contentItems: [{ type: 'inputText', text }] }
 }
 
 export async function codexBinary(): Promise<string | null> {
@@ -59,49 +57,49 @@ export async function codexBinary(): Promise<string | null> {
   return which(configured || 'codex')
 }
 
-export async function startCodexProcess(extraArgs: string[] = [], cwd?: string): Promise<RpcProcess> {
+export async function startCodexProcess(extraArgs: string[] = [], cwd?: string, signal?: AbortSignal): Promise<RpcProcess> {
+  signal?.throwIfAborted()
   const binary = await codexBinary()
+  signal?.throwIfAborted()
   if (!binary) throw new Error('Codex CLI was not found. Install it or set its path in Settings → Accounts.')
   const rpc = new RpcProcess({ command: binary, args: ['app-server', ...extraArgs], cwd })
-  await rpc.request(
-    'initialize',
-    {
-      clientInfo: { name: 'galaxy_code', title: 'Galaxy Code', version: '2.0.0' },
-      capabilities: { experimentalApi: true, requestAttestation: false }
-    },
-    30000
-  )
-  rpc.notify('initialized')
-  return rpc
+  const stop = (): void => rpc.kill()
+  signal?.addEventListener('abort', stop, { once: true })
+  try {
+    await rpc.request(
+      'initialize',
+      {
+        clientInfo: { name: 'omniharness', title: 'OmniHarness', version: '2.0.0' },
+        capabilities: { experimentalApi: true, requestAttestation: false }
+      },
+      30000
+    )
+    signal?.throwIfAborted()
+    rpc.notify('initialized')
+    return rpc
+  } catch (error) {
+    rpc.kill()
+    throw error
+  } finally {
+    signal?.removeEventListener('abort', stop)
+  }
 }
 
-async function connect(session: Session, env: ToolEnv): Promise<Connection> {
-  const existing = connections.get(session.id)
-  if (existing?.rpc.alive && existing.cwd === env.cwd) {
-    existing.handle.update(env)
-    return existing
-  }
-  if (existing) disposeCodex(session.id)
+async function connect(chatId: string, cwd: string, signal: AbortSignal): Promise<Connection> {
+  const existing = connections.get(chatId)
+  if (existing?.rpc.alive && existing.cwd === cwd) return existing
+  if (existing) disposeCodex(chatId)
 
-  const handle = await bridge.register(
-    BRIDGE_TOOLS.filter((t) => t.name !== 'Task'),
-    env
-  )
-  try {
-    const rpc = await startCodexProcess(mcpFlags(handle.url), env.cwd)
-    const connection: Connection = { rpc, handle, cwd: env.cwd, threadId: null, idleTimer: null }
-    connections.set(session.id, connection)
-    rpc.onExit(() => {
-      if (connections.get(session.id) === connection) {
-        connections.delete(session.id)
-        handle.dispose()
-      }
-    })
-    return connection
-  } catch (err) {
-    handle.dispose()
-    throw err
-  }
+  const rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal)
+  const connection: Connection = { rpc, cwd, threadId: null, idleTimer: null }
+  connections.set(chatId, connection)
+  rpc.onExit(() => {
+    if (connections.get(chatId) === connection) {
+      if (connection.idleTimer) clearTimeout(connection.idleTimer)
+      connections.delete(chatId)
+    }
+  })
+  return connection
 }
 
 export function disposeCodex(chatId: string): void {
@@ -109,18 +107,11 @@ export function disposeCodex(chatId: string): void {
   if (!connection) return
   connections.delete(chatId)
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
-  connection.handle.dispose()
   connection.rpc.kill()
 }
 
 export function disposeAllCodex(): void {
   for (const id of [...connections.keys()]) disposeCodex(id)
-}
-
-function policies(mode: Turn['permissionMode']): { approvalPolicy: string; sandbox: string; sandboxPolicy: Json } {
-  if (mode === 'full') return { approvalPolicy: 'never', sandbox: 'danger-full-access', sandboxPolicy: { type: 'dangerFullAccess' } }
-  // Ask and Auto both route every write and command through Galaxy Code's own gate.
-  return { approvalPolicy: 'untrusted', sandbox: 'read-only', sandboxPolicy: { type: 'readOnly', networkAccess: false } }
 }
 
 /** Codex wraps commands as `/bin/zsh -lc '<command>'`; show what the user would have typed. */
@@ -186,7 +177,6 @@ function presentItem(item: Json, cwd: string): Presented | null {
       }
     }
     case 'mcpToolCall': {
-      if (item.server === BRIDGE_SERVER_NAME) return null
       const preview = oneLine(JSON.stringify(item.arguments ?? {}), 120)
       return { kind: 'mcp', title: `${String(item.server)}: ${String(item.tool)}`, detail: preview === '{}' ? undefined : preview, meta: { server: String(item.server) } }
     }
@@ -219,45 +209,102 @@ function mcpResultText(item: Json): string {
   return content.map((part: Json) => (part.type === 'text' ? String(part.text ?? '') : '')).filter(Boolean).join('\n')
 }
 
-/** Runs a turn through the user's Codex login by driving `codex app-server`. */
-export async function runCodex(session: Session, turn: Turn): Promise<void> {
-  const ctx = await gatherContext(session, { permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra })
-  const cwd = ctx.cwd
-  const env: ToolEnv = { session, cwd, signal: turn.signal, permissionMode: turn.permissionMode, skills: ctx.skills }
-  const connection = await connect(session, env)
-  if (connection.idleTimer) clearTimeout(connection.idleTimer)
-  const { rpc } = connection
-  const policy = policies(turn.permissionMode)
-  const instructions = buildBridgeInstructions(ctx, BRIDGE_TOOLS.filter((t) => t.name !== 'Task').map((t) => t.name), undefined, 'AGENTS.md')
+interface ReadOnlyThread {
+  thread: { id: string }
+  approvalPolicy: string
+  sandbox: { type: string; networkAccess?: boolean }
+  modelProvider: string
+}
 
-  if (!connection.threadId) {
-    const saved = session.doc.engine.codexThreadId
-    const params = { cwd, model: turn.model.id, approvalPolicy: policy.approvalPolicy, sandbox: policy.sandbox, developerInstructions: instructions }
-    let threadId: string | null = null
-    if (saved) {
-      try {
-        const resumed = await rpc.request<{ thread: { id: string } }>('thread/resume', { threadId: saved, ...params }, 60000)
-        threadId = resumed.thread.id
-      } catch {
-        session.notice('info', 'The earlier Codex thread could not be resumed, starting a new one.')
-      }
-    }
-    if (!threadId) {
-      const started = await rpc.request<{ thread: { id: string } }>('thread/start', params, 60000)
-      threadId = started.thread.id
-    }
-    connection.threadId = threadId
-    session.doc.engine.codexThreadId = threadId
+async function openThread(connection: Connection, session: Session, turn: Turn, ephemeral: boolean, tool?: typeof SAVE_PLAN | typeof EDIT): Promise<string> {
+  const { rpc, cwd } = connection
+  // Verify the effective configuration before creating or resuming a thread.
+  const { config } = await rpc.request<{ config: { mcp_servers?: Record<string, unknown> } }>('config/read', { cwd }, 10000)
+  if (!config || Object.keys(config.mcp_servers ?? {}).length > 0) {
+    throw new Error('Codex has MCP servers configured. Read-only chat requires them to be disabled.')
+  }
+  const params = {
+    cwd,
+    model: turn.model.id,
+    modelProvider: 'openai',
+    approvalPolicy: 'never',
+    sandbox: 'read-only',
+    developerInstructions: !tool
+      ? 'Answer the user in read-only mode. Inspect files when needed and explain proposed changes in the chat.'
+      : tool === SAVE_PLAN
+        ? 'Inspect the project in read-only mode. Use omniharness_save_plan to submit the full proposal in Markdown, with goal, expected result, steps, affected files, assumptions and uncertainties. Do not edit project files.'
+        : 'Follow the frozen approved proposal. Use omniharness_edit for every project edit and wait for the user decision. Your built-in shell and tools are read-only. Never work around a denied edit.',
+    ...(ephemeral ? { ephemeral: true } : {}),
+    ...(tool ? { dynamicTools: [tool] } : {})
+  }
+  const saved = ephemeral ? undefined : session.doc.engine.codexThreadId
+  const result = saved
+    ? await rpc.request<ReadOnlyThread>('thread/resume', { threadId: saved, ...params }, 30000)
+    : await rpc.request<ReadOnlyThread>('thread/start', params, 30000)
+  if (!result.thread?.id || result.approvalPolicy !== 'never' || result.sandbox?.type !== 'readOnly' ||
+      result.sandbox.networkAccess === true || result.modelProvider !== 'openai') {
+    throw new Error('Codex did not confirm the required read-only settings.')
+  }
+  connection.threadId = result.thread.id
+  if (!ephemeral) {
+    session.doc.engine.codexThreadId = result.thread.id
     store.touchDoc(session.id)
   }
-  const threadId = connection.threadId
+  return result.thread.id
+}
+
+/** Codex runs read-only. A bound Build can request writes through the host Edit tool. */
+export async function runCodex(session: Session, turn: Turn): Promise<void> {
+  const cwd = await session.cwd()
+  const { signal, execution, proposalSignal } = turn
+  const tool = execution ? EDIT : turn.mode === 'plan' ? SAVE_PLAN : undefined
+  const ephemeral = !!tool || !!turn.ephemeralMemory
+  if (ephemeral) disposeCodex(session.id)
+  if (turn.ephemeralMemory) {
+    delete session.doc.engine.codexThreadId
+    session.doc.engine.replay = true
+    store.touchDoc(session.id)
+  }
+  const connection = await connect(session.id, cwd, signal)
+  if (connection.idleTimer) clearTimeout(connection.idleTimer)
+  const { rpc } = connection
+  const stopStarting = (): void => disposeCodex(session.id)
+  signal.addEventListener('abort', stopStarting, { once: true })
+  let threadId: string
+  try {
+    signal.throwIfAborted()
+    threadId = connection.threadId ?? await openThread(connection, session, turn, ephemeral, tool)
+    signal.throwIfAborted()
+    proposalSignal?.throwIfAborted()
+    if (execution) {
+      const snapshot = runtimeCapabilityRegistry.observe('codex-app-server', {
+        session, cwd, turn: { permissionMode: 'ask' }, tools: [editTool], codex: { threadReadOnly: true }
+      })
+      await execution.start(snapshot, threadId, cwd)
+    }
+  } catch (error) {
+    disposeCodex(session.id)
+    const closed = await rpc.waitForClose(2500)
+    turn.noteRuntimeExit?.(closed)
+    throw error
+  } finally {
+    signal.removeEventListener('abort', stopStarting)
+  }
 
   const writer = new TurnWriter(session)
   const items = new Map<string, string>()
   const streamedMessages = new Set<string>()
   let turnId: string | null = null
   let failure: string | null = null
-  let planItemId: string | null = null
+  let planMarkdown: string | null = null
+  let editSucceeded = false
+  const toolLifetime = new AbortController()
+  const callIds = new Set<string>()
+  let pendingEdit: Promise<ReturnType<typeof toolResponse>> | undefined
+  const closeTools = (): void => {
+    toolLifetime.abort()
+    if (pendingEdit) session.cancelPending()
+  }
   let finish: (status: string) => void = () => {}
   const completed = new Promise<string>((resolve) => {
     finish = resolve
@@ -328,15 +375,19 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
     const done = tasks.filter((t) => t.status === 'completed').length
     const title = done === 0 ? `Planned ${tasks.length} tasks` : `Updated tasks (${done}/${tasks.length} done)`
     writer.end()
-    planItemId = session.add<ToolItem>({ kind: 'tool', tool: 'task', name: 'update_plan', title, input: {}, status: 'done', meta: { tasks }, endedAt: Date.now() }).id
+    session.add<ToolItem>({ kind: 'tool', tool: 'task', name: 'update_plan', title, input: {}, status: 'done', meta: { tasks }, endedAt: Date.now() })
   }
 
   rpc.onNotification = (method, rawParams) => {
     const params = (rawParams ?? {}) as Json
     if (params.threadId && params.threadId !== threadId) return
+    const eventTurnId = params.turnId ?? (params.turn as Json | undefined)?.id
+    if (eventTurnId && turnId && eventTurnId !== turnId) return
+    if (signal.aborted && method !== 'turn/started' && method !== 'turn/completed') return
     switch (method) {
       case 'turn/started':
-        turnId = String((params.turn as Json | undefined)?.id ?? turnId ?? '')
+        if (typeof eventTurnId === 'string') turnId = eventTurnId
+        if (signal.aborted) interrupt()
         break
       case 'item/started': {
         const item = params.item as Json
@@ -390,6 +441,7 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
       case 'turn/completed': {
         const done = params.turn as Json
         if (done.status === 'failed') failure = String((done.error as Json | null)?.message ?? failure ?? 'Codex could not complete the turn')
+        closeTools()
         finish(String(done.status))
         break
       }
@@ -399,61 +451,46 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
   }
 
   rpc.onRequest = async (method, rawParams) => {
-    const params = (rawParams ?? {}) as Json
     switch (method) {
-      case 'item/commandExecution/requestApproval':
-      case 'item/fileChange/requestApproval': {
-        const isCommand = method === 'item/commandExecution/requestApproval'
-        let itemId = items.get(String(params.itemId))
-        if (!itemId) {
-          // Approval can arrive before the item itself.
-          upsert(isCommand ? { id: params.itemId, type: 'commandExecution', command: params.command, cwd: params.cwd, commandActions: params.commandActions } : { id: params.itemId, type: 'fileChange', changes: [] }, false)
-          itemId = items.get(String(params.itemId))
+      case 'item/tool/call': {
+        const params = (rawParams ?? {}) as Json
+        const { callId } = params
+        if (!tool || params.tool !== tool.name || params.namespace || !turnId || params.threadId !== threadId || params.turnId !== turnId ||
+            typeof callId !== 'string' || !callId || callIds.has(callId) || signal.aborted || proposalSignal?.aborted || toolLifetime.signal.aborted) {
+          return toolResponse('The tool call does not belong to an active authorized Codex turn.', false)
         }
-        if (!itemId) return { decision: 'decline' }
-        const item = session.item<ToolItem>(itemId)
-        const command = unwrapShell(String(params.command ?? item?.meta?.command ?? ''))
-        const prefix = isCommand ? commandPrefix(command) : ''
-        const verdict = await gate(session, turn.permissionMode, {
-          itemId,
-          // Read-style commands still need approval here, so present them as what they are.
-          kind: isCommand ? 'bash' : 'edit',
-          action: isCommand
-            ? { tool: 'Bash', command, working_directory: String(params.cwd ?? cwd), reason: params.reason ?? null }
-            : { tool: 'Edit', files: (item?.meta?.diffs ?? []).map((d) => ({ path: d.path, patch: d.patch.slice(0, 1500) })), reason: params.reason ?? null },
-          sessionKey: isCommand ? (prefix ? `bash:${prefix}` : undefined) : 'edit',
-          sessionLabel: isCommand ? (prefix ? `Always allow \`${prefix}\` in this chat` : undefined) : 'Allow all edits in this chat'
-        })
-        if (verdict.allowed) session.update<ToolItem>(itemId, { status: 'running' })
-        return { decision: verdict.allowed ? 'accept' : 'decline' }
+        callIds.add(callId)
+        const args = params.arguments as Json | null
+        if (tool === SAVE_PLAN) {
+          if (typeof args?.markdown !== 'string' || !args.markdown.trim() || Buffer.byteLength(args.markdown) > 256 * 1024) {
+            return toolResponse('Submit complete nonempty Markdown up to 256 KiB.', false)
+          }
+          planMarkdown = args.markdown
+          return toolResponse('Proposal received for the user to review when this turn completes.', true)
+        }
+        if (!execution || !proposalSignal || pendingEdit || typeof args?.patch !== 'string' || Buffer.byteLength(args.patch) > 256 * 1024) {
+          return toolResponse('Send one patch of up to 256 KiB at a time during an approved Build.', false)
+        }
+        writer.end()
+        pendingEdit = runTool([editTool], {
+          session, cwd, signal: AbortSignal.any([signal, toolLifetime.signal]), proposalSignal, execution,
+          runtimeId: 'codex-app-server', permissionMode: 'ask', skills: []
+        }, 'Edit', { patch: args.patch }).then(({ result }) => {
+          if (!result.isError) editSucceeded = true
+          return toolResponse(result.text, !result.isError)
+        }).catch((error) => toolResponse(errorMessage(error), false))
+        try { return await pendingEdit } finally { pendingEdit = undefined }
       }
+      case 'item/commandExecution/requestApproval':
+      case 'item/fileChange/requestApproval':
+        return { decision: 'decline' }
       case 'execCommandApproval':
       case 'applyPatchApproval':
-        return { decision: turn.permissionMode === 'full' ? 'approved' : { denied: { rejection: 'Not supported by this client' } } }
-      case 'item/tool/requestUserInput': {
-        if (session.agentId !== 'main') return { answers: {} }
-        const asked = Array.isArray(params.questions) ? (params.questions as Json[]) : []
-        const questions: AskQuestion[] = asked.map((q) => ({
-          header: q.header ? String(q.header) : undefined,
-          question: String(q.question ?? ''),
-          options: Array.isArray(q.options) ? (q.options as Json[]).map((o) => ({ label: String(o.label ?? ''), description: o.description ? String(o.description) : undefined })) : []
-        }))
-        writer.end()
-        const item = session.add<ToolItem>({ kind: 'tool', tool: 'ask', name: 'request_user_input', title: oneLine(questions[0]?.question ?? 'Question', 90), input: params, status: 'running', meta: { questions } })
-        const answers = await session.ask(item.id, questions)
-        session.update<ToolItem>(item.id, { status: answers ? 'done' : 'denied', meta: { questions, answers: answers ?? undefined }, endedAt: Date.now() })
-        const out: Record<string, { answers: string[] }> = {}
-        asked.forEach((q, i) => {
-          const answer = answers?.[questions[i].question]
-          out[String(q.id)] = { answers: answer ? [answer] : [] }
-        })
-        return { answers: out }
-      }
-      case 'mcpServer/elicitation/request': {
-        // Tools on the bridge are gated inside Galaxy Code already.
-        if (params.serverName === BRIDGE_SERVER_NAME || turn.permissionMode === 'full') return { action: 'accept', content: {}, _meta: null }
+        return { decision: 'denied' }
+      case 'item/tool/requestUserInput':
+        return { answers: {} }
+      case 'mcpServer/elicitation/request':
         return { action: 'decline', content: null, _meta: null }
-      }
       case 'item/permissions/requestApproval':
         return { permissions: {}, scope: 'turn' }
       default:
@@ -470,44 +507,69 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
   const note = others.length ? `\n\nAttached files:\n${others.map((p) => `- ${p}`).join('\n')}` : ''
   input.unshift({ type: 'text', text: `${inlineMentionsBlock(turn.mentions)}\n\n${turn.text || 'See the attached files.'}${note}`, text_elements: [] })
 
-  const onExit = (reason: string): void => {
+  const removeExitListener = rpc.onExit((reason) => {
     failure ??= reason
+    closeTools()
     finish('failed')
+  })
+  let interruptSent = false
+  let interruptDeadline: ReturnType<typeof setTimeout> | undefined
+  const interrupt = (): void => {
+    if (!turnId || interruptSent) return
+    interruptSent = true
+    void rpc.request('turn/interrupt', { threadId, turnId }, INTERRUPT_TIMEOUT_MS)
+      .catch(() => disposeCodex(session.id))
   }
-  rpc.onExit(onExit)
   const onAbort = (): void => {
-    if (turnId) void rpc.request('turn/interrupt', { threadId, turnId }, 5000).catch(() => {})
-    // If Codex does not acknowledge, do not leave the UI hanging.
-    setTimeout(() => finish('interrupted'), 4000)
+    closeTools()
+    interruptDeadline ??= setTimeout(() => disposeCodex(session.id), INTERRUPT_TIMEOUT_MS)
+    interrupt()
   }
-  turn.signal.addEventListener('abort', onAbort, { once: true })
+  signal.addEventListener('abort', onAbort, { once: true })
 
   try {
-    const started = await rpc.request<{ turn: { id: string } }>('turn/start', {
+    signal.throwIfAborted()
+    const send = (memory: string) => rpc.request<{ turn: { id: string } }>('turn/start', {
       threadId,
-      input,
+      input: memory ? [{ type: 'text', text: formatAuthorizedMemory(memory), text_elements: [] }, ...input] : input,
       cwd,
       model: turn.model.id,
-      approvalPolicy: policy.approvalPolicy,
-      sandboxPolicy: policy.sandboxPolicy,
+      approvalPolicy: 'never',
+      sandboxPolicy: READ_ONLY_SANDBOX,
       ...(turn.effort ? { effort: turn.effort } : {}),
-      // Without this Codex omits reasoning summaries, so no thinking ever streams.
       summary: 'auto',
       serviceTier: turn.fast && turn.model.fastMode ? 'priority' : null
-    })
+    }, 30000)
+    const started = await (turn.ephemeralMemory && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
     turnId = started.turn.id
-    if (turn.signal.aborted) onAbort()
-    await completed
-  } catch (err) {
-    if (!turn.signal.aborted) failure ??= errorMessage(err)
+    if (signal.aborted) onAbort()
+    const status = await completed
+    await pendingEdit
+    if (!signal.aborted && !proposalSignal?.aborted) {
+      if (status !== 'completed') throw new Error(failure ?? 'Codex could not complete the turn.')
+      if (tool === SAVE_PLAN) {
+        if (!planMarkdown) throw new Error('Codex finished without submitting a proposal.')
+        await saveExternalPlanDraft(session.id, planMarkdown, signal)
+      }
+      if (tool === EDIT && !editSucceeded) throw new Error('Codex finished without applying an approved edit.')
+    }
+  } catch (error) {
+    disposeCodex(session.id)
+    if (!signal.aborted) throw error
   } finally {
-    turn.signal.removeEventListener('abort', onAbort)
+    signal.removeEventListener('abort', onAbort)
+    if (interruptDeadline) clearTimeout(interruptDeadline)
+    removeExitListener()
     writer.end()
-    void planItemId
     rpc.onNotification = () => {}
+    closeTools()
+    await pendingEdit
+    if (ephemeral) {
+      disposeCodex(session.id)
+      turn.noteRuntimeExit?.(await rpc.waitForClose(2500))
+    } else if (!rpc.alive && signal.aborted) await rpc.waitForClose(2500)
     if (connections.get(session.id) === connection) {
       connection.idleTimer = setTimeout(() => disposeCodex(session.id), IDLE_MS)
     }
   }
-  if (failure && !turn.signal.aborted) throw new Error(failure)
 }
