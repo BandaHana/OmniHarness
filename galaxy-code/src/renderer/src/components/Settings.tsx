@@ -131,7 +131,7 @@ function cleanError(err: unknown): string {
 // General
 
 export const ACCENTS: { id: string; label: string; swatch: string; light?: string; dark?: string }[] = [
-  { id: 'default', label: 'Default (Mineral Teal)', swatch: 'var(--accent-default)' },
+  { id: 'default', label: 'Default (Antigravity Blue)', swatch: 'var(--accent-default)' },
   { id: 'blue', label: 'Blue', swatch: '#2f7cf6', light: '#2f6fe0', dark: '#5b9bff' },
   { id: 'purple', label: 'Purple', swatch: '#8b5cf6', light: '#7c4ddb', dark: '#a78bfa' },
   { id: 'pink', label: 'Pink', swatch: '#e8489a', light: '#d43a87', dark: '#f472b6' },
@@ -836,6 +836,7 @@ function UsageSection(): ReactNode {
 // Providers
 
 function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
+  const t = useT()
   const hint = useStore((s) => s.secrets.providerKeys[provider.id])
   const disabled = useStore((s) => s.settings.disabledProviders)
   const update = useStore((s) => s.updateSettings)
@@ -854,16 +855,16 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
     if (provider.id === 'anthropic') void refreshAccounts()
     setKey('')
-    setStatus({ ok: true, message: 'Key saved' })
+    setStatus({ ok: true, message: t('Key saved', '密钥已保存') })
   }
 
   return (
     <div>
-      <RowItem label={provider.name} hint={hint ? 'Key saved' : 'No key saved'}>
+      <RowItem label={provider.name} hint={hint ? t('Key saved', '密钥已保存') : t('No key saved', '未保存密钥')}>
         {hint ? (
           <div className="flex shrink-0 items-center gap-1.5">
             <Button size="sm" disabled={testing} onClick={() => void test()}>
-              {testing ? <Spinner size={12} /> : null} Test
+              {testing ? <Spinner size={12} /> : null} {t('Test', '测试')}
             </Button>
             <Button
               size="sm"
@@ -874,17 +875,17 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
                 setStatus(null)
               }}
             >
-              Remove
+              {t('Remove', '移除')}
             </Button>
             <Switch
               checked={!disabled.includes(provider.id)}
               onChange={(on) => void update({ disabledProviders: on ? disabled.filter((id) => id !== provider.id) : [...disabled, provider.id] })}
-              label={`Use ${provider.name} key`}
+              label={t(`Use ${provider.name} key`, `启用 ${provider.name} 密钥`)}
             />
           </div>
         ) : (
-          <button type="button" className="shrink-0 text-[12px] text-link hover:underline" onClick={() => void window.galaxy.files.openExternal(provider.keysUrl)}>
-            Get a key
+          <button type="button" className="shrink-0 cursor-pointer text-[12px] text-link hover:underline" onClick={() => void window.galaxy.files.openExternal(provider.keysUrl)}>
+            {t('Get a key', '获取密钥')}
           </button>
         )}
       </RowItem>
@@ -901,7 +902,7 @@ function ProviderKeyRow({ provider }: { provider: ByokProvider }): ReactNode {
             className="font-mono text-[12px]"
           />
           <Button variant="primary" disabled={!key.trim()} onClick={() => void save()}>
-            Save
+            {t('Save', '保存')}
           </Button>
         </div>
         {status && (
@@ -925,6 +926,7 @@ const CUSTOM_APIS: DropdownOption<CustomProviderApi>[] = [
 const parseModels = (text: string): string[] => [...new Set(text.split(',').map((model) => model.trim()).filter(Boolean))]
 
 function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomProvider; onChange(patch: Partial<CustomProvider>): void; onRemove(): void }): ReactNode {
+  const t = useT()
   const hint = useStore((s) => s.secrets.providerKeys[provider.id])
   const [models, setModels] = useState(provider.models.join(', '))
   const [key, setKey] = useState('')
@@ -940,7 +942,7 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
     if (!key.trim()) return
     await window.galaxy.settings.setProviderKey(provider.id, key.trim())
     setKey('')
-    setStatus({ ok: true, message: 'Key saved' })
+    setStatus({ ok: true, message: t('Key saved', '密钥已保存') })
   }
 
   return (
@@ -948,22 +950,22 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
       <RowItem label={provider.name} hint={<>{CUSTOM_APIS.find((api) => api.value === (provider.api ?? 'chat'))?.label} · <span className="font-mono">{provider.baseUrl}</span></>}>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" disabled={testing} onClick={() => void test()}>
-            {testing ? <Spinner size={12} /> : null} Test
+            {testing ? <Spinner size={12} /> : null} {t('Test', '测试')}
           </Button>
-          <Button size="sm" variant="danger" onClick={onRemove}>Remove</Button>
-          <Switch checked={provider.enabled} onChange={(enabled) => onChange({ enabled })} label={`Use ${provider.name}`} />
+          <Button size="sm" variant="danger" onClick={onRemove}>{t('Remove', '移除')}</Button>
+          <Switch checked={provider.enabled} onChange={(enabled) => onChange({ enabled })} label={t(`Use ${provider.name}`, `启用 ${provider.name}`)} />
         </div>
       </RowItem>
       <div className="space-y-2 px-3.5 pb-3">
         <div className="flex items-center gap-2">
           <TextInput
-            aria-label={`${provider.name} model IDs`}
+            aria-label={t(`${provider.name} model IDs`, `${provider.name} Model ID 列表`)}
             value={models}
             onChange={(event) => setModels(event.target.value)}
-            placeholder="Model IDs, separated by commas"
+            placeholder={t('Model IDs, separated by commas', 'Model ID（多个用英文逗号分隔）')}
             className="min-w-0 flex-1 font-mono text-[12px]"
           />
-          <Button size="sm" disabled={parseModels(models).join(',') === provider.models.join(',')} onClick={() => onChange({ models: parseModels(models) })}>Save models</Button>
+          <Button size="sm" disabled={parseModels(models).join(',') === provider.models.join(',')} onClick={() => onChange({ models: parseModels(models) })}>{t('Save models', '保存模型')}</Button>
         </div>
         <div className="flex gap-2">
           <TextInput
@@ -973,11 +975,11 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
             onKeyDown={(event) => {
               if (event.key === 'Enter') void saveKey()
             }}
-            placeholder={hint ?? 'API key (optional)'}
+            placeholder={hint ?? t('API key (optional)', 'API Key（本地服务可留空）')}
             className="font-mono text-[12px]"
           />
           <Button variant="primary" disabled={!key.trim()} onClick={() => void saveKey()}>
-            Save
+            {t('Save', '保存')}
           </Button>
         </div>
         {status && (
@@ -992,6 +994,7 @@ function CustomProviderRow({ provider, onChange, onRemove }: { provider: CustomP
 }
 
 function CustomProviders(): ReactNode {
+  const t = useT()
   const providers = useStore((s) => s.settings.customProviders)
   const update = useStore((s) => s.updateSettings)
   const [adding, setAdding] = useState(false)
@@ -1042,14 +1045,14 @@ function CustomProviders(): ReactNode {
       const result = await window.galaxy.settings.discoverCustomModels(validUrl, key.trim() || null)
       if (generation !== request.current) return
       if (!result.ok) setMessage(result.message)
-      else if (!result.models.length) setMessage('No models were returned. Enter a model ID manually.')
+      else if (!result.models.length) setMessage(t('No models were returned. Enter a model ID manually.', '未返回可用模型，请手动输入 Model ID。'))
       else {
         setFound(result.models)
         if (result.models.length === 1 && !modelInput.current.trim()) setModelInput(result.models[0], true)
-        setMessage('Choose a model below or enter its ID manually.')
+        setMessage(t('Choose a model below or enter its ID manually.', '请从下方选择模型，或手动输入 Model ID。'))
       }
     } catch {
-      if (generation === request.current) setMessage('Could not load models. Enter a model ID manually.')
+      if (generation === request.current) setMessage(t('Could not load models. Enter a model ID manually.', '无法获取模型列表，请手动输入 Model ID。'))
     } finally {
       if (generation === request.current) setFinding(false)
     }
@@ -1071,7 +1074,7 @@ function CustomProviders(): ReactNode {
       reset()
     } catch {
       if (keySaved) await window.galaxy.settings.setProviderKey(id, null).catch(() => {})
-      setMessage('Could not save the provider. Please try again.')
+      setMessage(t('Could not save the provider. Please try again.', '无法保存该服务商，请重试。'))
     } finally {
       saveLock.current = false
       setSaving(false)
@@ -1089,48 +1092,48 @@ function CustomProviders(): ReactNode {
 
   return (
     <Section
-      title="Custom APIs"
-      description="Connect an OpenAI-compatible API directly. After saving, select its model in the chat model picker."
-      action={!adding && <Button size="sm" onClick={() => setAdding(true)}><Plus size={13} /> Add custom API</Button>}
+      title={t('Custom APIs', '自定义 API')}
+      description={t('Connect an OpenAI-compatible API directly. After saving, select its model in the chat model picker.', '直接接入 OpenAI 兼容 API。保存后可在对话窗口的模型选择器中选择对应模型。')}
+      action={!adding && <Button size="sm" onClick={() => setAdding(true)}><Plus size={13} /> {t('Add custom API', '添加自定义 API')}</Button>}
     >
       {adding && (
-        <div className="activity-reveal mb-4 rounded-xl border border-line bg-elev p-4">
-          <div className="mb-3 text-[12.5px] font-medium text-fg">Add a custom API</div>
+        <div className="activity-reveal mb-4 rounded-xl border border-line-strong/75 bg-elev p-4">
+          <div className="mb-3 text-[12.5px] font-medium text-fg">{t('Add a custom API', '添加自定义 API')}</div>
           <fieldset disabled={saving} className="space-y-2.5">
             <label className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[12px] text-muted">Name</span>
-              <TextInput autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Display name" className="flex-1" />
+              <span className="w-24 shrink-0 text-[12px] text-muted">{t('Name', '服务名称')}</span>
+              <TextInput autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={t('Display name', '用于展示的名称')} className="flex-1" />
             </label>
             <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-[12px] text-muted">Base URL</span>
               <TextInput value={baseUrl} onChange={(event) => { setBaseUrl(event.target.value); resetDiscovery() }} placeholder="https://api.example.com/v1" className="min-w-0 flex-1 font-mono text-[12px]" />
             </label>
             <div className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[12px] text-muted">API format</span>
-              <Select<CustomProviderApi> label="API format" value={api} onChange={(value) => { setApi(value); resetDiscovery() }} options={CUSTOM_APIS} className="w-[150px]" />
+              <span className="w-24 shrink-0 text-[12px] text-muted">{t('API format', 'API 格式')}</span>
+              <Select<CustomProviderApi> label={t('API format', 'API 格式')} value={api} onChange={(value) => { setApi(value); resetDiscovery() }} options={CUSTOM_APIS} className="w-[160px]" />
             </div>
             <label className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[12px] text-muted">API key</span>
-              <TextInput type="password" value={key} onChange={(event) => { setKey(event.target.value); resetDiscovery() }} placeholder="Optional for local APIs" className="flex-1 font-mono text-[12px]" />
+              <span className="w-24 shrink-0 text-[12px] text-muted">API Key</span>
+              <TextInput type="password" value={key} onChange={(event) => { setKey(event.target.value); resetDiscovery() }} placeholder={t('Optional for local APIs', '无需鉴权的本地服务可留空')} className="flex-1 font-mono text-[12px]" />
             </label>
             {(api === 'chat' || api === 'responses') && <div className="flex items-center gap-3">
-              <span className="w-24 shrink-0 text-[12px] text-muted">Model list</span>
-              <Button size="sm" disabled={!validUrl || finding} onClick={() => void findModels()}>{finding && <Spinner size={12} />} Find models</Button>
-              {found.length > 0 && <select aria-label="Discovered model" value={found.includes(models) ? models : ''} onChange={(event) => setModelInput(event.target.value, true)} className="min-w-0 flex-1 rounded-md border border-line bg-elev p-1.5 text-[12px] text-fg">
-                <option value="">Choose a model</option>
+              <span className="w-24 shrink-0 text-[12px] text-muted">{t('Model list', '模型列表')}</span>
+              <Button size="sm" disabled={!validUrl || finding} onClick={() => void findModels()}>{finding && <Spinner size={12} />} {t('Find models', '发现模型')}</Button>
+              {found.length > 0 && <select aria-label={t('Discovered model', '已发现的模型')} value={found.includes(models) ? models : ''} onChange={(event) => setModelInput(event.target.value, true)} className="min-w-0 flex-1 rounded-lg border border-line-strong bg-inset px-2 py-1.5 text-[12px] text-fg">
+                <option value="">{t('Choose a model', '请选择模型')}</option>
                 {found.map((model) => <option key={model} value={model}>{model}</option>)}
               </select>}
             </div>}
             <label className="flex items-center gap-3">
               <span className="w-24 shrink-0 text-[12px] text-muted">Model ID</span>
-              <TextInput value={models} onChange={(event) => setModelInput(event.target.value)} placeholder="Enter a model ID or comma-separated IDs" className="min-w-0 flex-1 font-mono text-[12px]" />
+              <TextInput value={models} onChange={(event) => setModelInput(event.target.value)} placeholder={t('Enter a model ID or comma-separated IDs', '输入 Model ID，多个用英文逗号分隔')} className="min-w-0 flex-1 font-mono text-[12px]" />
             </label>
-            {baseUrl.trim() && !validUrl && <div role="status" className="text-[12px] text-danger">Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.</div>}
+            {baseUrl.trim() && !validUrl && <div role="status" className="text-[12px] text-danger">{t('Enter an HTTP or HTTPS base URL without credentials, query parameters or fragments.', '请输入合法的 HTTP 或 HTTPS Base URL（不要包含账号密码、查询参数或锚点）。')}</div>}
             {message && <div role="status" className="text-[12px] text-muted">{message}</div>}
             <div className="mt-4 flex justify-end gap-2">
-              <Button size="sm" onClick={reset}>Cancel</Button>
+              <Button size="sm" onClick={reset}>{t('Cancel', '取消')}</Button>
               <Button variant="primary" size="sm" disabled={!name.trim() || !validUrl || !parseModels(models).length} onClick={() => void add()}>
-                {saving && <Spinner size={12} />} <Plus size={13} /> Add provider
+                {saving && <Spinner size={12} />} <Plus size={13} /> {t('Add provider', '添加服务商')}
               </Button>
             </div>
           </fieldset>
@@ -1143,13 +1146,14 @@ function CustomProviders(): ReactNode {
           ))}
         </Card>
       ) : !adding && (
-        <div className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-[12.5px] text-subtle">No custom APIs added yet.</div>
+        <div className="rounded-xl border border-dashed border-line-strong px-4 py-5 text-center text-[12.5px] text-subtle">{t('No custom APIs added yet.', '尚未添加自定义 API。')}</div>
       )}
     </Section>
   )
 }
 
 function ProvidersSection(): ReactNode {
+  const t = useT()
   const secrets = useStore((s) => s.secrets)
   const [key, setKey] = useState('')
   const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null)
@@ -1169,12 +1173,12 @@ function ProvidersSection(): ReactNode {
       <CustomProviders />
       <Section
         title="OpenRouter"
-        description="The default provider. Keys are stored encrypted on this computer."
+        description={t('The default provider. Keys are stored encrypted on this computer.', '默认服务商。密钥将加密保存在本机。')}
       >
         <Card>
           <RowItem
-            label="API key"
-            hint={secrets.openRouterKey ? 'Key saved' : 'No key saved'}
+            label="API Key"
+            hint={secrets.openRouterKey ? t('Key saved', '密钥已保存') : t('No key saved', '未保存密钥')}
           >
             {secrets.openRouterKey ? (
               <div className="flex shrink-0 items-center gap-1.5">
@@ -1187,7 +1191,7 @@ function ProvidersSection(): ReactNode {
                     setBusy(null)
                   }}
                 >
-                  {busy === 'test' ? <Spinner size={12} /> : null} Test
+                  {busy === 'test' ? <Spinner size={12} /> : null} {t('Test', '测试')}
                 </Button>
                 <Button
                   size="sm"
@@ -1197,12 +1201,12 @@ function ProvidersSection(): ReactNode {
                     setStatus(null)
                   }}
                 >
-                  Remove
+                  {t('Remove', '移除')}
                 </Button>
               </div>
             ) : (
               <span className="flex shrink-0 items-center gap-1.5 text-[12px] text-warn">
-                <CircleAlert size={13} /> Required
+                <CircleAlert size={13} /> {t('Required', '必填')}
               </span>
             )}
           </RowItem>
@@ -1219,7 +1223,7 @@ function ProvidersSection(): ReactNode {
                 className="font-mono text-[12px]"
               />
               <Button variant="primary" disabled={!key.trim()} onClick={() => void save()}>
-                Save
+                {t('Save', '保存')}
               </Button>
             </div>
             <div className="mt-2.5 flex items-center gap-2">
@@ -1228,15 +1232,15 @@ function ProvidersSection(): ReactNode {
                 disabled={busy !== null}
                 onClick={async () => {
                   setBusy('signin')
-                  setStatus({ ok: true, message: 'Waiting for you to approve in the browser…' })
+                  setStatus({ ok: true, message: t('Waiting for you to approve in the browser…', '等待你在浏览器中完成授权…') })
                   setStatus(await window.galaxy.settings.signInOpenRouter())
                   setBusy(null)
                 }}
               >
-                {busy === 'signin' ? <Spinner size={12} /> : null} Sign in with OpenRouter
+                {busy === 'signin' ? <Spinner size={12} /> : null} {t('Sign in with OpenRouter', '使用 OpenRouter 登录')}
               </Button>
-              <button type="button" className="text-[12px] text-link hover:underline" onClick={() => void window.galaxy.files.openExternal('https://openrouter.ai/settings/keys')}>
-                Get a key
+              <button type="button" className="cursor-pointer text-[12px] text-link hover:underline" onClick={() => void window.galaxy.files.openExternal('https://openrouter.ai/settings/keys')}>
+                {t('Get a key', '获取密钥')}
               </button>
               {status && (
                 <span className={cn('ml-auto flex min-w-0 items-center gap-1.5 text-[12px]', status.ok ? 'text-ok' : 'text-danger')}>
@@ -1249,7 +1253,7 @@ function ProvidersSection(): ReactNode {
         </Card>
       </Section>
 
-      <Section title="Your own API keys" description="A saved key runs that provider's models directly.">
+      <Section title={t('Your own API keys', '自有 API 密钥')} description={t("A saved key runs that provider's models directly.", '保存后可直接调用对应服务商的模型。')}>
         <Card>
           {BYOK_PROVIDERS.map((provider) => <ProviderKeyRow key={provider.id} provider={provider} />)}
         </Card>
