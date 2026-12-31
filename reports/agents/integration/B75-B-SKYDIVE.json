@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-B-SKYDIVE",
+  "report_type": "live_acceptance",
+  "status": "review_required",
+  "progress": {
+    "completed_tasks": 1,
+    "observed_project_files_changed": 1
+  },
+  "summary": "Skydive 驱动整合版，真实 Codex 方案与审批写入完成。范围核对未识别目标。",
+  "deliverables": [
+    "reports/agents/integration/B75-B-SKYDIVE.json",
+    "reports/handoffs/B75-B-SKYDIVE/HANDOFF.md"
+  ],
+  "changed_files": [
+    "reports/agents/integration/B75-B-SKYDIVE.json",
+    "reports/handoffs/B75-B-SKYDIVE/HANDOFF.md"
+  ],
+  "tests": [
+    {
+      "kind": "live",
+      "command": "codex login status",
+      "status": "passed",
+      "result": "ChatGPT login before and after test"
+    },
+    {
+      "kind": "live",
+      "command": "./node_modules/.bin/electron --user-data-dir=/private/tmp/b75-ui.0U7ou5/profile .",
+      "status": "failed",
+      "result": "Default Codex configuration contained MCP servers. Plan blocked by read-only guard before inference."
+    },
+    {
+      "kind": "live",
+      "command": "CODEX_HOME=/private/tmp/b75-ui.0U7ou5/codex ./node_modules/.bin/electron --user-data-dir=/private/tmp/b75-ui.0U7ou5/profile .",
+      "status": "passed",
+      "result": "Skydive UI, existing login with isolated configuration. Plan v1, Build disabled until approval, separate Allow on one edit, monitor completed."
+    },
+    {
+      "kind": "manual",
+      "command": "Skydive UI memory confirmation, restart, grant, revoke and remove from allowlist",
+      "status": "passed",
+      "result": "JADE-75 returned without including marker in user prompt. One attached audit. Final sharing list empty."
+    },
+    {
+      "kind": "live",
+      "command": "git -C /private/tmp/b75-ui.0U7ou5/SkydiveCheck status --short && git -C /private/tmp/b75-ui.0U7ou5/SkydiveCheck diff",
+      "status": "passed",
+      "result": "Only greeting.txt changed from Hello to Welcome, LF preserved."
+    },
+    {
+      "kind": "manual",
+      "command": "智能体监控 → 变更与核对",
+      "status": "failed",
+      "result": "暂时无法判断 (1). Proposal named greeting.txt but lacked 预计文件或模块 section."
+    },
+    {
+      "kind": "regression",
+      "status": "not_run",
+      "scope": "No production changes. No new npm test, typecheck or build. No live Claude/OpenCode, crash recovery or cross-runtime inference."
+    }
+  ],
+  "evidence": {
+    "task_id": "9ec6dce4-2682-41b5-a9c9-26205327338e",
+    "runtime": "codex-app-server",
+    "model_label": "GPT-6.2 Astra High",
+    "status": "completed",
+    "elapsed_ui": "22s",
+    "events": 10,
+    "types": [
+      "HostExecutionEvent",
+      "AgentActivity",
+      "WorkspaceChangeEvent"
+    ],
+    "memory": "attached"
+  },
+  "git": {
+    "branch": "integration/b75-unified",
+    "commit": "e88346390ab4baea540fe93d4383666dafad894b",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "snapshot": "tested HEAD before report"
+  },
+  "blockers": [
+    "默认 Codex MCP 配置触发只读拒绝。"
+  ],
+  "risks": [
+    "监控未将正文中的文件识别为结构化范围。",
+    "已完成任务的 ETA 显示任务未运行或已取消。",
+    "工具审批和部分原生确认仍显示英文。"
+  ],
+  "next_action": "审阅 Codex 配置兼容性和方案范围提取，保留只读保护。"
+}
