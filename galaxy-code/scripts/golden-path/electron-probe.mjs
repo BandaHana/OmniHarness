@@ -1,5 +1,6 @@
 // Test-only Electron integration probe. Run after npm run build.
-// The compiled Main copy receives a synthetic stream and an isolated userData path.
+// Loopback model fixture exercises the actual custom provider and streaming client.
+import { createServer } from 'node:http'
 // Production source and the production bundle remain unchanged.
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -12,21 +13,21 @@ const root = mkdtempSync(join(tmpdir(), 'omni-golden-probe-'))
 const profile = join(root, 'profile')
 const home = join(root, 'home')
 const project = join(root, 'project')
-for (const dir of [profile, home, project]) mkdirSync(dir)
+for (const dir of [profile, home, project, project + '-other']) mkdirSync(dir)
 writeFileSync(join(project, 'greeting.txt'), 'Hello\n')
 for (const args of [['init', '-q'], ['config', 'user.name', 'Golden Probe'], ['config', 'user.email', 'probe@example.invalid'], ['add', '.'], ['commit', '-qm', 'baseline']]) {
   execFileSync('git', args, { cwd: project })
 }
 const output = resolve(process.argv[2] ?? 'reports/evidence/luna-gp/electron-probe.json')
 const main = resolve('out/main/index.js')
-const copy = resolve('out/main/golden-probe.cjs')
+const copy = resolve('out/main/golden-probe-' + process.pid + '.cjs')
 let source = readFileSync(main, 'utf8')
 function replaceOnce(needle, replacement) {
   if (source.split(needle).length !== 2) throw new Error('Unexpected bundle structure: ' + needle)
   source = source.replace(needle, replacement)
 }
 // This function executes in the actual isolated Renderer through the production preload.
-async function rendererProbe(projectPath) {
+async function rendererProbe(projectPath, baseUrl, previous) {
   const api = window.galaxy
   const evidence = { provider: 'synthetic', transport: 'Electron Main/Preload/Renderer IPC', steps: [] }
   const assert = (condition, message) => { if (!condition) throw new Error(message) }
@@ -38,12 +39,33 @@ async function rendererProbe(projectPath) {
     }
     throw new Error('Timed out waiting for renderer IPC state')
   }
-  const ref = (v) => ({ proposalId: v.proposalId, version: v.version, contentHash: v.contentHash })
+  const marker = 'Golden memory 75B'
+  if (previous) {
+    const task = await api.execution.getTask(previous.taskId)
+    const cancelled = await api.execution.getTask(previous.steps.find(s => s.step === 'cancel-pending-edit').taskId)
+    assert(cancelled.ok && cancelled.data.status === 'cancelled', 'Lost cancellation')
+    const memory = await api.memory.view(previous.chatId)
+    const boot = await api.bootstrap()
+    assert(task.ok && task.data.status === 'completed', 'Lost completed task')
+    assert(memory.entries.some(e => e.content === marker), 'Lost project memory')
+    assert(boot.models.some(m => m.id === 'custom/probe/golden'), 'Lost provider')
+    return { ...previous, restart: 'passed' }
+  }
+  const discovery = await api.settings.discoverCustomModels(baseUrl, null)
+  assert(discovery.ok && discovery.models.includes('golden'), 'Discovery failed')
+  await api.settings.update({ customProviders: [{ id: 'probe', name: 'Probe', baseUrl, models: discovery.models, enabled: true }] })
+  evidence.steps.push({ step: 'custom-model-discovery' })
   const project = await api.projects.create({ name: 'Golden probe', path: projectPath })
   const boot = await api.bootstrap()
-  const model = boot.models.find((m) => m.subscription === 'Default')
+  const model = boot.models.find((m) => m.id === 'custom/probe/golden')
   assert(model, 'Native model missing')
   const chat = await api.chats.create({ projectId: project.id, modelKey: model.key, effort: null, ultra: false, fast: false, permissionMode: 'ask', workspace: 'local' })
+  const edit = await api.memory.prepareEdit(chat.id, { action: 'add', content: marker })
+  await api.memory.confirmEdit(chat.id, edit.token)
+  const entry = (await api.memory.view(chat.id)).entries.find(e => e.content === marker)
+  assert(entry, 'Memory missing')
+  await api.memory.setSharing(chat.id, 'galaxy-native', true)
+  await api.memory.grant(chat.id, 'galaxy-native', [{ id: entry.id, revision: entry.revision }])
   const getReview = async () => {
     const state = await api.proposals.getReviewState(chat.id)
     return state.ok && state.data.latest ? state.data : null
@@ -69,14 +91,20 @@ async function rendererProbe(projectPath) {
   assert(comparison.ok && comparison.data.some((d) => d.type === 'added'), 'Comparison missing')
   evidence.steps.push({ step: 'v2', ref: v2, summary: preview2.data.summary, comparison: comparison.data })
   const build = (proposal, approvalId) => api.chats.send({ chatId: chat.id, text: 'Build', attachments: [], plan: state2.planPath, proposal: { ...proposal, approvalId } })
-  for (const [name, approvalId, proposal] of [['old-approval', approval1.approvalId, v2], ['wrong-hash', approval1.approvalId, { ...v2, contentHash: '0'.repeat(64) }]]) {
-    let rejected = false
-    try { await build(proposal, approvalId) } catch { rejected = true }
-    assert(rejected, name + ' was admitted')
-    evidence.steps.push({ step: name, rejected })
-  }
   const review2 = await api.proposals.review(chat.id, state2.planPath)
   const approval2 = await api.proposals.decide(chat.id, { proposal: v2, decision: 'approve', expectedApprovalId: review2.latestApproval?.approvalId ?? null, scope: review2.scope })
+  for (const [name, approvalId, proposal, reason] of [
+    ['old-approval', approval1.approvalId, v2, 'requires an active approval'],
+    ['wrong-hash', approval2.approvalId, { ...v2, contentHash: '0'.repeat(64) }, 'version or hash is stale']
+  ]) {
+    let rejected = false
+    try { await build(proposal, approvalId) } catch (error) {
+      if (!String(error).includes(reason)) throw error
+      rejected = true
+    }
+    assert(rejected, name + ' was admitted')
+    evidence.steps.push({ step: name, rejected, reason })
+  }
   await build(v2, approval2.approvalId)
   const pending = await wait(async () => (await api.chats.items(chat.id)).find((i) => i.kind === 'tool' && i.approval && i.status === 'awaiting'))
   await api.chats.approve(chat.id, pending.approval.id, 'allow')
@@ -91,62 +119,151 @@ async function rendererProbe(projectPath) {
   assert(events.ok && ['AgentActivity', 'HostExecutionEvent', 'WorkspaceChangeEvent'].every((type) => events.data.items.some((e) => e.eventType === type)), 'Missing evidence source')
   assert(diff.ok && diff.data.diffs.some((d) => d.path.endsWith('greeting.txt')), 'Task diff missing')
   evidence.steps.push({ step: 'build', approvalId: approval2.approvalId, task: detail.data, events: events.data.items, diff: diff.data.diffs })
-  return evidence
+  const git = await api.projects.git(project.id)
+  assert(git.isRepo && git.branch, 'Git project missing')
+  const tab = await api.terminal.create(projectPath)
+  let output = ''
+  const unsubscribe = api.onUiEvent(event => {
+    if (event.type === 'terminal-output' && event.tabId === tab) output += event.text
+  })
+  try {
+    await api.terminal.write(tab, 'cat greeting.txt\r')
+    await wait(() => output.includes('Welcome'))
+    evidence.steps.push({ step: 'git-terminal-read' })
+  } finally {
+    unsubscribe()
+    await api.terminal.close(tab)
+  }
+  const other = await api.chats.create({ projectId: project.id, modelKey: model.key, effort: null, ultra: false, fast: false, permissionMode: 'ask', workspace: 'local' })
+  const otherId = other.id
+  assert((await api.memory.view(otherId)).entries.some(e => e.content === marker), 'Shared project entry missing')
+  const separate = await api.projects.create({ name: 'Separate project', path: projectPath + '-other' })
+  const isolated = await api.chats.create({ projectId: separate.id, modelKey: model.key, effort: null, ultra: false, fast: false, permissionMode: 'ask', workspace: 'local' })
+  assert(!(await api.memory.view(isolated.id)).entries.length, 'Project memory leaked')
+  evidence.steps.push({ step: 'memory-project-isolation' })
+  await api.chats.send({ chatId: otherId, text: 'GOLDEN_INITIAL CANCEL_CASE Change Welcome to Goodbye in greeting.txt', attachments: [], mode: 'plan' })
+  const next = await wait(async () => {
+    const result = await api.proposals.getReviewState(otherId)
+    return result.ok && result.data.latest && result.data
+  })
+  const review = await api.proposals.review(otherId, next.planPath)
+  const approval = await api.proposals.decide(otherId, { proposal: next.latest.ref, decision: 'approve', expectedApprovalId: null, scope: review.scope })
+  await api.chats.send({ chatId: otherId, text: 'Build', attachments: [], plan: next.planPath, proposal: { ...next.latest.ref, approvalId: approval.approvalId } })
+  const blocked = await wait(async () => (await api.chats.items(otherId)).find(i => i.kind === 'tool' && i.approval && i.status === 'awaiting'))
+  const tasks = await api.execution.listTasks({ chatId: otherId })
+  const cancelId = tasks.data.items[0].taskId
+  assert(cancelId !== task.taskId, 'Unexpected task for cancellation')
+  const cancel = await api.execution.cancelTask(cancelId)
+  assert(cancel.ok, 'Cancellation failed')
+  await wait(async () => (await api.execution.getTask(cancelId)).data.status === 'cancelled')
+  // A stale user response must not let the pending edit write after cancellation.
+  await api.chats.approve(otherId, blocked.approval.id, 'allow').catch(() => {})
+  evidence.steps.push({ step: 'cancel-pending-edit', taskId: cancelId })
+  return { ...evidence, chatId: chat.id, taskId: task.taskId }
 }
-function probeHook(win) {
+function probeHook(win, rendererProbe) {
   win.webContents.once('did-finish-load', async () => {
     try {
-      const script = '(' + rendererProbe.toString() + ')(' + JSON.stringify(process.env.OMNI_PROBE_PROJECT) + ')'
+      const previous = process.env.OMNI_PROBE_RESTART
+        ? JSON.parse(require('node:fs').readFileSync(process.env.OMNI_PROBE_OUTPUT, 'utf8')) : null
+      const args = [process.env.OMNI_PROBE_PROJECT, process.env.OMNI_PROBE_URL, previous]
+      const script = '(' + rendererProbe.toString() + ')(...' + JSON.stringify(args) + ')'
       const evidence = await win.webContents.executeJavaScript(script)
       require('node:fs').writeFileSync(process.env.OMNI_PROBE_OUTPUT, JSON.stringify({ ...evidence, electron: process.versions.electron }, null, 2))
       require('electron').app.quit()
     } catch (error) {
-      require('node:fs').writeFileSync(process.env.OMNI_PROBE_OUTPUT, JSON.stringify({ status: 'failed', error: String(error), electron: process.versions.electron }, null, 2))
+      require('node:fs').writeFileSync(process.env.OMNI_PROBE_OUTPUT, JSON.stringify({ status: 'failed', error: String(error), stack: error.stack, electron: process.versions.electron }, null, 2))
       require('electron').app.quit()
     }
   })
 }
 replaceOnce('const electron = require("electron");', 'const electron = require("electron");\nelectron.app.setPath("userData", process.env.OMNI_PROBE_PROFILE);')
-const synthetic = `
+function synthetic(req) {
   const last = req.messages.findLast((m) => m.role === 'user');
   const text = typeof last?.content === 'string' ? last.content : '';
+  const cancelling = JSON.stringify(req.messages).includes('CANCEL_CASE') || text.includes('Goodbye')
   const finishedTool = req.messages.at(-1)?.role === 'tool';
-  const section = (goal, outcome) => ['## 任务目标', goal, '## 预期结果', outcome, '## 主要步骤', '- 修改问候', '## 预计文件或模块', '- greeting.txt', '## 技术假设', '- 保持单行', '## 不确定性', '- 无已知问题'].join('\\n');
+  const section = (goal, outcome) => ['## 任务目标', goal, '## 预期结果', outcome, '## 主要步骤', '- 修改问候', '## 预计文件或模块', '- greeting.txt', '## 技术假设', '- 保持单行', '## 不确定性', '- 无已知问题'].join('\n');
   let patch;
   if (text.startsWith('The user explicitly corrected')) {
-    patch = '*** Begin Patch\\n*** Update File: plan.md\\n@@\\n-' + section('更新问候', 'Hello there').split('\\n').join('\\n-') + '\\n+' + (section('更新问候', 'Welcome') + '\\n## 前次理解错误\\n此前误解了目标问候语。\\n## 纠错类别\\noutcome-change').split('\\n').join('\\n+') + '\\n*** End Patch';
+    patch = '*** Begin Patch\n*** Update File: plan.md\n@@\n-' + section('更新问候', 'Hello there').split('\n').join('\n-') + '\n+' + (section('更新问候', 'Welcome') + '\n## 前次理解错误\n此前误解了目标问候语。\n## 纠错类别\noutcome-change').split('\n').join('\n+') + '\n*** End Patch';
   } else if (text.startsWith('Build approved proposal')) {
-    patch = '*** Begin Patch\\n*** Update File: greeting.txt\\n@@\\n-Hello\\n+Welcome\\n*** End Patch';
+    patch = '*** Begin Patch\n*** Update File: greeting.txt\n@@\n-Hello\n+Welcome\n*** End Patch';
   } else if (text.includes('GOLDEN_INITIAL')) {
-    patch = '*** Begin Patch\\n*** Add File: plan.md\\n+---\\n+name: Golden Probe\\n+---\\n+' + section('更新问候', 'Hello there').split('\\n').join('\\n+') + '\\n*** End Patch';
+    patch = '*** Begin Patch\n*** Add File: plan.md\n+---\n+name: Golden Probe\n+---\n+' + section('更新问候', 'Hello there').split('\n').join('\n+') + '\n*** End Patch';
   }
+  if (cancelling && patch) patch = patch.replace('Hello there', 'Goodbye').replace('-Hello\n+Welcome', '-Welcome\n+Goodbye')
   const call = patch && !finishedTool ? { id: 'probe-edit', type: 'function', function: { name: 'Edit', arguments: JSON.stringify({ patch }) } } : null;
-  if (call) req.onToolCall(call); else req.onText('Synthetic probe completed.');
-  return { content: call ? '' : 'Synthetic probe completed.', reasoningDetails: [], toolCalls: call ? [call] : [], finishReason: 'stop', usage: null };
-`
-replaceOnce('async function streamChat(req) {', 'async function streamChat(req) {' + synthetic)
+  return call ? { tool_calls: [{ index: 0, ...call }] } : { content: 'Synthetic probe completed.' }
+}
+let memoryReceived = false
+let cancelPatch = false
+const server = createServer(async (req, res) => {
+  if (req.url === '/v1/models') return res.end(JSON.stringify({ data: [{ id: 'golden' }] }))
+  if (req.url !== '/v1/chat/completions') {
+    res.writeHead(404).end()
+    return
+  }
+  let body = ''
+  for await (const chunk of req) body += chunk
+  const request = JSON.parse(body)
+  memoryReceived ||= body.includes('Golden memory 75B')
+  const delta = synthetic(request)
+  if (delta.tool_calls) {
+    const { patch } = JSON.parse(delta.tool_calls[0].function.arguments)
+    cancelPatch ||= patch.includes('-Welcome\n+Goodbye')
+  }
+
+  const chunk = JSON.stringify({ choices: [{ index: 0, delta, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }] })
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+  res.end('data: ' + chunk + '\n\ndata: [DONE]\n\n')
+})
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+// Stub only the three expected native memory dialogs in the disposable Main copy.
+const memoryDialog = 'const confirmMemoryAction = async (message, detail2) => {'
+replaceOnce(memoryDialog, memoryDialog + `
+    const allowed = new Map([
+      ['Confirm project memory change', 'Golden memory 75B'],
+      ['Allow project memory sharing', 'Runtime: galaxy-native'],
+      ['Share project memory with galaxy-native', 'Golden memory 75B']
+    ])
+    if (allowed.has(message) && detail2.includes(allowed.get(message))) return
+    throw new Error('Unexpected memory prompt')
+`)
 replaceOnce('async function generateTitle(firstMessage) {', 'async function generateTitle(firstMessage) { return "Golden probe";')
-replaceOnce('windows.set(win.id, win);', 'windows.set(win.id, win);\n  (' + probeHook.toString() + ')(win);')
+replaceOnce('windows.set(win.id, win);', 'windows.set(win.id, win);\n  (' + probeHook.toString() + ')(win, ' + rendererProbe.toString() + ');')
 writeFileSync(copy, source)
 mkdirSync(resolve(output, '..'), { recursive: true })
 if (existsSync(output)) rmSync(output)
-const child = spawn(electron, [copy], {
-  env: { ...process.env, HOME: home, OMNI_PROBE_PROFILE: profile, OMNI_PROBE_PROJECT: project, OMNI_PROBE_OUTPUT: output },
-  stdio: 'inherit'
-})
-const timeout = setTimeout(() => child.kill('SIGTERM'), 90000)
-child.on('exit', (code, signal) => {
-  clearTimeout(timeout)
-  rmSync(copy, { force: true })
-  if (existsSync(output)) {
-    const result = JSON.parse(readFileSync(output, 'utf8'))
-    result.workspace = { expected: 'Welcome\n', actual: readFileSync(join(project, 'greeting.txt'), 'utf8') }
-    result.status ??= code === 0 && result.workspace.actual === 'Welcome\n' ? 'passed' : 'failed'
-    writeFileSync(output, JSON.stringify(result, null, 2))
-    process.exitCode = result.status === 'passed' ? 0 : 1
-  } else {
-    writeFileSync(output, JSON.stringify({ status: 'failed', code, signal, error: 'Electron exited without probe evidence' }, null, 2))
-    process.exitCode = 1
-  }
-  rmSync(root, { recursive: true, force: true })
-})
+function launch(restart) {
+  const child = spawn(electron, [copy], {
+    env: {
+      PATH: '/usr/bin:/bin:/usr/sbin:/sbin', HOME: home, TMPDIR: tmpdir(),
+      OMNI_PROBE_URL: 'http://127.0.0.1:' + server.address().port + '/v1',
+      OMNI_PROBE_RESTART: restart ? '1' : '', OMNI_PROBE_PROFILE: profile,
+      OMNI_PROBE_PROJECT: project, OMNI_PROBE_OUTPUT: output
+    },
+    stdio: 'inherit'
+  })
+  const timeout = setTimeout(() => child.kill('SIGKILL'), 90000)
+  child.on('exit', (code, signal) => {
+    clearTimeout(timeout)
+    if (existsSync(output)) {
+      const result = JSON.parse(readFileSync(output, 'utf8'))
+      result.workspace = { expected: 'Welcome\n', actual: readFileSync(join(project, 'greeting.txt'), 'utf8') }
+      if (!restart && code === 0 && !result.error) return launch(true)
+      result.cancelPatch = cancelPatch
+      result.memoryReceived = memoryReceived
+      result.status ??= result.restart === 'passed' && cancelPatch && memoryReceived && code === 0 && result.workspace.actual === 'Welcome\n' ? 'passed' : 'failed'
+      writeFileSync(output, JSON.stringify(result, null, 2))
+      process.exitCode = result.status === 'passed' ? 0 : 1
+    } else {
+      writeFileSync(output, JSON.stringify({ status: 'failed', code, signal, error: 'Electron exited without probe evidence' }, null, 2))
+      process.exitCode = 1
+    }
+    server.close()
+    rmSync(copy, { force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 6 })
+  })
+}
+launch(false)

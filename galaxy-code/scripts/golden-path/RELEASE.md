@@ -25,3 +25,23 @@ record those failures and rerun the suite on a host that permits loopback before
 A passing offline check does not replace that run. The JSON reports matched test counts and skipped
 tests for each synthetic run. Tests outside the listed selections, actual Electron IPC and live
 providers remain unverified by this script.
+
+## B7.5-B local checks (macOS)
+
+From galaxy-code, run the following after installing dependencies.
+
+    npm run build
+    node scripts/golden-path/electron-probe.mjs /tmp/omni-b75b-verified.json
+    node scripts/golden-path/runtime-init.mjs
+
+The Electron probe launches twice with one disposable profile. It uses renderer IPC,
+a loopback HTTP model fixture, a fixed title and simulated responses for three
+native memory prompts in a temporary Main copy. Expect two rejected Build calls
+in the log. The script checks their reasons, the approved file edit, Git and PTY
+output, project memory isolation, cancellation and persistence after restart.
+It does not click the UI, exercise live inference or simulate a process crash.
+
+The second script initializes installed Codex and OpenCode binaries and the
+bundled Claude Agent SDK with temporary configuration. It requires loopback
+access for OpenCode. No user prompt is submitted. It checks protocol startup
+independently of the Electron adapters and does not verify login or model access.
