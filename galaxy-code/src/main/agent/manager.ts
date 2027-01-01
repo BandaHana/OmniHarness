@@ -83,6 +83,14 @@ The user just pressed Start Multitasking. Multitask mode is now on and you are t
 
 const CODEX_NO_MULTITASK = 'Codex Plan and Build require an independent project chat and do not support Multitask.'
 
+function handoffInstructions(runtimeId: RuntimeId): string {
+  const names: Record<RuntimeId, string> = {
+    'galaxy-native': 'Galaxy Native', 'opencode-acp': 'OpenCode',
+    'codex-app-server': 'Codex', 'claude-agent-sdk': 'Claude'
+  }
+  return `Current target Runtime: ${names[runtimeId]} (${runtimeId}). Execute only steps clearly assigned to this Runtime. Steps for other runtimes are historical reference only. Re-read relevant files only in your target workspace. Do not read the source workspace or external directories. For read-only tasks, never modify files. If the assignment or required scope is unclear, stop and ask the user.`
+}
+
 function correctionMode(runtime?: RuntimeId): ProposalReviewState['correctionMode'] {
   if (runtime === 'galaxy-native') return 'native-plan'
   if (runtime === 'codex-app-server') return 'codex-plan'
@@ -308,7 +316,7 @@ class ChatManager {
     if (!identity.isDirectory()) throw new Error('目标工作区不可用。')
     const needsWorkspacePreparation = scope.runtimeId === 'opencode-acp' && !session.chat.worktree
     return { chatId, runtimeId: scope.runtimeId, needsWorkspacePreparation, workspace: scope.workspace + ' · ' + path +
-      (needsWorkspacePreparation ? ' (workspace preparation required)' : ''),
+      (needsWorkspacePreparation ? '（附带记忆时需先准备独立工作树，否则在 Build 时准备）' : ''),
       label: session.chat.title, configuration: opaqueFingerprint([scope, path, String(identity.dev), String(identity.ino)]) }
   }
 
@@ -376,16 +384,16 @@ class ChatManager {
   async prepareHandoffWorkspace(chatId: string, raw: HandoffRequest): Promise<HandoffTarget> {
     const request = parseHandoffRequest(raw)
     const targetId = request.targetChatId
-    if (this.revisionReservations.has(targetId)) throw new Error('Target workspace preparation is already in progress.')
+    if (this.revisionReservations.has(targetId)) throw new Error('目标工作树正在准备中。')
     this.revisionReservations.add(targetId)
     try {
       const brief = await this.readHandoff(chatId, request, true)
       if (!request.memory.length || brief.target.runtimeId !== 'opencode-acp') throw new Error('仅附带记忆的受限 OpenCode 交接需要准备工作树。')
       if (!brief.target.needsWorkspacePreparation) return brief.target
       const session = this.session(targetId)
-      if (session.removed) throw new Error('Target session was removed.')
+      if (session.removed) throw new Error('目标会话已删除。')
       await this.prepareWorktree(session, 'handoff', true, true, true)
-      if (session.removed) throw new Error('Target session was removed.')
+      if (session.removed) throw new Error('目标会话已删除。')
       const prepared = await this.readHandoff(chatId, request)
       return prepared.target
     } finally { this.revisionReservations.delete(targetId) }
@@ -409,8 +417,14 @@ class ChatManager {
         await projectMemory.grant(recipient, refs)
         granted = recipient
       }
+      const targetScope = this.proposalContext(session).scope
+      const workspaceLabel = !refs.length && targetScope?.workspace === 'worktree' && !targetScope.worktreeId
+        ? 'worktree (prepared at Build)' : brief.target.workspace
       const content = brief.proposalContent + '\n\n## 交接来源与待核对事项\n' +
-        JSON.stringify({ source: brief.source, target: { runtimeId: brief.target.runtimeId, workspace: brief.target.workspace, configuration: brief.target.configuration },
+        JSON.stringify({ source: { taskId: brief.source.taskId, chatId: brief.source.chatId, projectId: brief.source.projectId,
+          runtimeId: brief.source.runtimeId, status: brief.source.status, proposal: brief.source.proposal },
+          instructions: handoffInstructions(brief.target.runtimeId),
+          target: { runtimeId: brief.target.runtimeId, workspace: workspaceLabel, configuration: brief.target.configuration },
           context: brief.context, observations: brief.observations, coverage: brief.coverage,
           selectedMemory: brief.memory.map(({ id, revision, content }) => ({ id, revision, digest: createHash('sha256').update(content).digest('hex') })),
           limitations: brief.limitations }, null, 2)
@@ -581,7 +595,9 @@ class ChatManager {
   }
 
   private buildText(build: ApprovedBuild): string {
-    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.\n\n${build.content}`
+    const handoff = handoffBindings(build.content)
+    const instructions = handoff ? `\n\n${handoffInstructions(build.binding.approvalScope.runtimeId)}` : ''
+    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.${instructions}\n\n${build.content}`
   }
 
   create(input: NewChatInput): Chat {

@@ -230,6 +230,13 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     const preview = await manager.previewHandoff(source.id, request)
     const result = await manager.confirmHandoff(source.id, preview.token)
     const review = (await manager.reviewProposal(target.id, result.planPath))!
+    const frozen = latest(review).content
+    const marker = '\n\n## 交接来源与待核对事项\n'
+    const evidence = JSON.parse(frozen.slice(frozen.lastIndexOf(marker) + marker.length))
+    expect(evidence.source).not.toHaveProperty('workspace')
+    expect(evidence.target.workspace).toBe('worktree (prepared at Build)')
+    expect(evidence.target.configuration).toBe(preview.brief.target.configuration)
+    expect(preview.brief.target.workspace).toContain(workspace)
     expect(review.document.proposal.proposalId).not.toBe(approval.proposalId)
     expect(review.latestApproval).toBeNull()
     expect(review.canBuild).toBe(false)
@@ -711,6 +718,11 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const review = (await manager.reviewProposal(target.id, handoff.planPath))!
       expect(review.latestApproval).toBeNull()
       expect(latest(review).proposalId).not.toBe(sourceApproval.proposalId)
+      const frozen = latest(review).content
+      const marker = '\n\n## 交接来源与待核对事项\n'
+      const evidence = JSON.parse(frozen.slice(frozen.lastIndexOf(marker) + marker.length))
+      expect(evidence.source).not.toHaveProperty('workspace')
+      expect(evidence.instructions).toContain('OpenCode (opencode-acp)')
       await expect(manager.send(build(target, latest(review), sourceApproval.approvalId))).rejects.toThrow()
       expect(await tasks(target)).toHaveLength(0)
       const approval = await approve(target, review)
@@ -725,7 +737,12 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const reported = JSON.parse(output.text) as { cwd: string; prompt: { text: string }[] }
       expect(reported.cwd).toBe(tree.path)
       expect(reported.prompt[0].text).toContain('HANDOFF_MEMORY_FIXTURE_MARKER')
-      expect(reported.prompt.map((part) => part.text).join('\n')).toContain('Re-read the relevant files in your target workspace')
+      const prompt = reported.prompt.map((part) => part.text).join('\n')
+      expect(prompt).toContain('Current target Runtime: OpenCode (opencode-acp)')
+      expect(prompt).toContain('Execute only steps clearly assigned to this Runtime')
+      expect(prompt).toContain('Re-read relevant files only in your target workspace')
+      expect(prompt).toContain('Do not read the source workspace or external directories')
+      expect(prompt).toContain('For read-only tasks, never modify files')
       expect((await projectMemory.view('fixture')).audits.at(-1)).toMatchObject({ state: 'attached', taskId: task.taskId,
         recipient: { chatId: target.id, runtimeId: 'opencode-acp' }, entries: [{ id: memory.id, revision: memory.revision }] })
     } finally {
