@@ -32,7 +32,7 @@ async function fixture() {
   const registry = new CapabilityRegistry(new CapabilityRepository(() => join(root, 'capabilities')))
   const service = new ExecutionGovernance(repository, registry)
   const proposal: ProposalBuildBinding = { proposalId: randomUUID(), version: 1, contentHash: 'a'.repeat(64), approvalId: randomUUID(),
-    approvalScope: { chatId: 'task-chat', projectId: 'task-project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null } }
+    approvalScope: { permission: 'controlled-edit', chatId: 'task-chat', projectId: 'task-project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null } }
   const task = await service.createTask(proposal, registry.observe('galaxy-native'))
   await service.transition(task.taskId, 'validating')
   await service.prepare(task.taskId, workspace, proposal)

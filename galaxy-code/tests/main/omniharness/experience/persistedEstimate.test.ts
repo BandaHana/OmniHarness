@@ -26,7 +26,7 @@ async function create(projectId: string, runtimeId: 'galaxy-native' | 'opencode-
   let t = await repo.create({ projectId, chatId, runtimeId, runtimeType: runtimeId === 'galaxy-native' ? 'native' : 'acp',
     capabilitySnapshotId: randomUUID(), capabilityFingerprint: hash,
     proposal: { proposalId: randomUUID(), version: 1, contentHash: hash, approvalId: randomUUID(),
-      approvalScope: { projectId, chatId, runtimeId, workspace: 'local', worktreeId: null } } })
+      approvalScope: { permission: 'controlled-edit', projectId, chatId, runtimeId, workspace: 'local', worktreeId: null } } })
   t = await repo.transition(t.taskId, t.revision, 'validating')
   t = await repo.transition(t.taskId, t.revision, 'starting', null, { workspace })
   t = await repo.transition(t.taskId, t.revision, 'running', null, { runtimeSessionId: 'session',

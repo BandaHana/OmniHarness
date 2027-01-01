@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -207,7 +207,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
     const target = manager.create({ projectId: 'fixture', modelKey: model.key, effort: null, ultra: false,
       fast: false, permissionMode: 'ask', workspace: 'worktree' })
-    const request = { taskId: task.taskId, targetChatId: target.id, memory: [] }
+    const request = { taskId: task.taskId, targetChatId: target.id, permission: 'read-only' as const, targetTask: '核查目标', expectedResult: '核查报告', memory: [] }
     const repository = manager['governance'].repository
     const originalGet = repository.get.bind(repository)
     for (const status of ['running', 'recovery_required', 'interrupted'] as const) {
@@ -271,7 +271,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     const edit = await projectMemory.prepare('fixture', source.id, { action: 'add', content: 'Check the fixture file.' })
     await projectMemory.confirm('fixture', source.id, edit.token)
     const memory = (await projectMemory.view('fixture')).entries.at(-1)!
-    const request = { taskId: task.taskId, targetChatId: target.id, memory: [{ id: memory.id, revision: memory.revision }] }
+    const request = { taskId: task.taskId, targetChatId: target.id, permission: 'read-only' as const, targetTask: '核查目标', expectedResult: '核查报告', memory: [{ id: memory.id, revision: memory.revision }] }
     expect((await manager.handoffTargets(source.id)).find((t) => t.chatId === target.id)?.needsWorkspacePreparation).toBe(true)
     await expect(manager.previewHandoff(source.id, request)).rejects.toThrow()
     await expect(manager.prepareHandoffWorkspace(source.id, request)).rejects.toThrow()
@@ -357,13 +357,14 @@ describe('Plan / Build through actual ChatManager and engines', () => {
 
   it('binds an actual Native edit to a task and stores separate evidence, while preventing duplicate Build', async () => {
     const chat = createChat()
-    const review = await plan(chat)
+    const initial = await plan(chat)
+    const review = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
     const approved = await approve(chat, review)
     edit('*** Begin Patch\n*** Add File: governed-edit.txt\n+approved bytes\n*** End Patch')
     await manager.send(build(chat, latest(review), approved.approvalId))
     await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
     const [task] = await tasks(chat)
-    expect(task).toMatchObject({ status: 'running', runtimeId: 'galaxy-native', proposalVersion: 1 })
+    expect(task).toMatchObject({ status: 'running', runtimeId: 'galaxy-native', proposalVersion: 2 })
     const decision = manager.items(chat.id).findLast((item) => item.kind === 'tool' && item.approval)
     if (decision?.kind !== 'tool' || !decision.approval) throw new Error('Missing host approval')
     manager.approve(chat.id, decision.approval.id, 'allow')
@@ -464,7 +465,8 @@ describe('Plan / Build through actual ChatManager and engines', () => {
 
   it('rejects a waiting tool when the approved draft changes before the host operation', async () => {
     const chat = createChat()
-    const review = await plan(chat)
+    const initial = await plan(chat)
+    const review = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
     const approved = await approve(chat, review)
     edit('*** Begin Patch\n*** Add File: stale-operation.txt\n+should never appear\n*** End Patch')
     await manager.send(build(chat, latest(review), approved.approvalId))
@@ -492,7 +494,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     await idle(chat)
     const next = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
     expect(next.document.versions).toHaveLength(2)
-    expect(next.document.versions[0]).toEqual(v1)
+    expect(next.document.versions[v1.version - 1]).toEqual(v1)
     expect(latest(next)).toMatchObject({ version: 2, parentVersion: 1 })
     expect(next.document.approvals.at(-1)?.status).toBe('superseded')
     await expect(manager.send(build(chat, v1, a1.approvalId))).rejects.toThrow('stale')
@@ -599,7 +601,8 @@ describe('Plan / Build through actual ChatManager and engines', () => {
 
   it('revokes a running Build while its Native write is awaiting operation approval', async () => {
     const chat = createChat()
-    const review = await plan(chat)
+    const initial = await plan(chat)
+    const review = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
     const v = latest(review)
     const a1 = await approve(chat, review)
     edit('*** Begin Patch\n*** Add File: revoked.txt\n+should not exist\n*** End Patch')
@@ -619,7 +622,8 @@ describe('Plan / Build through actual ChatManager and engines', () => {
 
   it('captures a reviewed manual revision during an active Build, cancels the old authorization and preserves the old content', async () => {
     const chat = createChat()
-    const review = await plan(chat)
+    const initial = await plan(chat)
+    const review = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
     const v1 = latest(review)
     const a1 = await approve(chat, review)
     edit('*** Begin Patch\n*** Add File: superseded.txt\n+should not exist\n*** End Patch')
@@ -627,8 +631,8 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
     await writeFile(planDraftPath(chat.id), 'Corrected while running\n')
     const next = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
-    expect(next.document.versions[0]).toEqual(v1)
-    expect(next.document.proposal.latestVersion).toBe(2)
+    expect(next.document.versions[v1.version - 1]).toEqual(v1)
+    expect(next.document.proposal.latestVersion).toBe(3)
     expect(next.document.proposal.status).toBe('awaiting-approval')
     expect(next.document.approvals.at(-1)?.status).toBe('superseded')
     await idle(chat)
@@ -708,7 +712,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       await projectMemory.confirm('fixture', source.id, edit.token)
       const memory = (await projectMemory.view('fixture')).entries.at(-1)!
       await projectMemory.sharing('fixture', 'opencode-acp', true)
-      const request = { taskId: sourceTask.taskId, targetChatId: target.id, memory: [{ id: memory.id, revision: memory.revision }] }
+      const request = { taskId: sourceTask.taskId, targetChatId: target.id, permission: 'read-only' as const, targetTask: '核查目标', expectedResult: '核查报告', memory: [{ id: memory.id, revision: memory.revision }] }
       await writeFile(join(workspace, 'fixture.txt'), 'uncommitted source content for handoff\n')
       await manager.prepareHandoffWorkspace(source.id, request)
       const tree = target.worktree!
@@ -740,13 +744,12 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const prompt = reported.prompt.map((part) => part.text).join('\n')
       expect(prompt).not.toContain('Follow this frozen complete proposal')
       expect(prompt).toContain(frozen)
-      expect(prompt).toContain('Independent approval for this target authorizes only steps clearly assigned to OpenCode (opencode-acp)')
-      expect(prompt).toContain('Current target Runtime: OpenCode (opencode-acp)')
-      expect(prompt).toContain('Execute only steps clearly assigned to this Runtime')
-      expect(prompt).toContain('Target Runtime: OpenCode (opencode-acp). Re-read relevant files only in your target workspace.')
-      expect(prompt).toContain('For read-only tasks, use the read tool directly on the specified files.')
-      expect(prompt).toContain('Do not use shell, edit files, or perform extra exploration for read-only tasks.')
-      expect(prompt.endsWith('Answer according to the target task requirements.')).toBe(true)
+      expect(prompt).toContain('OpenCode (opencode-acp) is the current target Runtime.')
+      expect(prompt).toContain('Current target task: 核查目标')
+      expect(prompt).toContain('Expected result: 核查报告')
+      expect(prompt).toContain('Approved permission: read-only')
+      expect(prompt).toContain('The source proposal is historical context. Only the current target task and expected result define this execution.')
+      expect(prompt).toContain('Do not use shell or external tools.')
       expect(prompt).toContain('Do not read the source workspace or external directories')
       expect(prompt).toContain('For read-only tasks, never modify files')
       expect((await projectMemory.view('fixture')).audits.at(-1)).toMatchObject({ state: 'attached', taskId: task.taskId,
@@ -829,10 +832,10 @@ describe('Plan / Build through actual ChatManager and engines', () => {
           reply({id:m.id,result:{sessionId:'cancel-fixture'}})
         }
         if (m.method === 'session/prompt') {
-          fs.writeFileSync('task-bridge-fixture.txt', bridge)
+          fs.writeFileSync(require('node:path').join(process.env.TMPDIR, 'task-bridge-fixture.txt'), bridge)
           reply({method:'session/update',params:{sessionId:'cancel-fixture',update:{sessionUpdate:'tool_call',toolCallId:'reported-1',kind:'edit',status:'completed'}}})
         }
-        if (m.method === 'session/cancel') fs.writeFileSync('task-cancel-fixture.txt', 'cancel observed')
+        if (m.method === 'session/cancel') fs.writeFileSync(require('node:path').join(process.env.TMPDIR, 'task-cancel-fixture.txt'), 'cancel observed')
       })
     `]
     store.settings.accounts.opencode.binaryPath = process.execPath
@@ -842,11 +845,17 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const approved = await approve(chat, review)
       await manager.send(build(chat, latest(review), approved.approvalId))
       await vi.waitFor(() => expect(chat.worktree).not.toBeNull(), { timeout: 10_000 })
-      const urlFile = join(chat.worktree!.path, 'task-bridge-fixture.txt')
-      const cancelFile = join(chat.worktree!.path, 'task-cancel-fixture.txt')
+      const stateRoot = join(store.dataDir, 'omniharness', 'runtime-state')
+      const readPrivateMarker = async (name: string): Promise<string> => {
+        for (const state of await readdir(stateRoot)) {
+          const value = await readFile(join(stateRoot, state, 'tmp', name), 'utf8').catch(() => null)
+          if (value !== null) return value
+        }
+        throw new Error('Fixture marker not yet available.')
+      }
       let url = ''
       await vi.waitFor(async () => {
-        url = await readFile(urlFile, 'utf8')
+        url = await readPrivateMarker('task-bridge-fixture.txt')
         expect(url).toMatch(/^http:/)
       }, { timeout: 10_000 })
       const [task] = await tasks(chat)
@@ -855,11 +864,11 @@ describe('Plan / Build through actual ChatManager and engines', () => {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { todos: [] } } })
       })
       const allowed = await call('TodoWrite')
-      expect(await allowed.text()).toContain('"isError":false')
+      expect(await allowed.text()).toContain('"isError":true')
       const forbidden = await call('Edit')
       expect(await forbidden.text()).toContain('"isError":true')
       expect(await manager.execution.cancelTask(task.taskId)).toMatchObject({ ok: true, data: { status: 'cancelling' } })
-      await vi.waitFor(async () => expect(await readFile(cancelFile, 'utf8')).toBe('cancel observed'))
+      await vi.waitFor(async () => expect(await readPrivateMarker('task-cancel-fixture.txt')).toBe('cancel observed'))
       const stale = await call('TodoWrite')
       expect(stale.status === 404 || (await stale.text()).includes('"isError":true')).toBe(true)
       await idle(chat)

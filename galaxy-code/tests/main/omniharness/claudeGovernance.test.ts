@@ -110,6 +110,9 @@ async function plan(chat: Chat): Promise<ProposalReview> {
   return review
 }
 async function approve(chat: Chat, review: ProposalReview) {
+  if (review.scope?.permission !== 'controlled-edit') {
+    review = (await manager.reviseProposalPermission(chat.id, review.document.versions.at(-1)!, 'controlled-edit'))!
+  }
   const version = review.document.versions.at(-1)!
   return manager.decideProposal(chat.id, { decision: 'approve',
     proposal: { proposalId: version.proposalId, version: version.version, contentHash: version.contentHash },

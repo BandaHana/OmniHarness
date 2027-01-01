@@ -8,7 +8,7 @@ import { boundProposal, historyPage, inspectScope, safeRelativePath } from '../.
 function fixture(complete = true) {
   const content = '## 预计文件或模块\n- src/a.ts\n- src/stable.ts\n' + (complete ? '- 范围完整：是\n' : '') + '## 技术假设\nNone'
   const hash = proposalContentHash(content)
-  const scope = { projectId: 'project', chatId: 'chat', runtimeId: 'galaxy-native' as const, workspace: 'local' as const, worktreeId: null }
+  const scope = { permission: 'read-only' as const, projectId: 'project', chatId: 'chat', runtimeId: 'galaxy-native' as const, workspace: 'local' as const, worktreeId: null }
   const proposal = { proposalId: 'proposal', version: 1, contentHash: hash }
   const task = { taskId: randomUUID(), projectId: 'project', chatId: 'chat', runtimeId: 'galaxy-native',
     proposal: { ...proposal, approvalId: 'approval', approvalScope: scope },

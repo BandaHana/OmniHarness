@@ -12,6 +12,12 @@ import type { ProposalReview } from '@shared/proposals'
 import type { Chat, SendInput, ToolItem } from '@shared/types'
 
 const fixture = vi.hoisted(() => ({ root: '', streamChat: vi.fn(), generateTitle: vi.fn() }))
+// Protocol fixture only. The native macOS sandbox is exercised separately.
+vi.mock('../../../src/main/omniharness/runtime/codexSandbox', () => ({
+  prepareCodexSandbox: async (binary: string, _cwd: string, args: string[]) => ({
+    command: binary, args, env: process.env, cleanup: async () => {}
+  })
+}))
 vi.mock('node:os', async (importOriginal) => ({
   ...await importOriginal<typeof import('node:os')>(),
   homedir: () => fixture.root ? join(fixture.root, 'home') : '/nonexistent/omni-codex-build'
@@ -70,7 +76,7 @@ createInterface({ input: process.stdin }).on('line', line => {
     }
     case 'thread/start':
     case 'thread/resume':
-      tool = params.dynamicTools?.[0]?.name
+      tool = (params.dynamicTools?.find(item => item.name === 'omniharness_edit') ?? params.dynamicTools?.[0])?.name
       return reply(request, { thread: { id: threadId }, approvalPolicy: 'never', sandbox: { type: 'readOnly' }, modelProvider: 'openai' })
     case 'turn/start': {
       turnId = 'turn-' + ++turn
@@ -210,7 +216,10 @@ async function plan(chat: Chat, text = 'Plan a fixture edit'): Promise<ProposalR
   return review
 }
 
-function approve(chat: Chat, review: ProposalReview) {
+async function approve(chat: Chat, review: ProposalReview) {
+  if (review.scope?.permission !== 'controlled-edit') {
+    review = (await manager.reviseProposalPermission(chat.id, review.document.versions.at(-1)!, 'controlled-edit'))!
+  }
   const ref = review.document.versions.at(-1)!
   return manager.decideProposal(chat.id, { decision: 'approve',
     proposal: { proposalId: ref.proposalId, version: ref.version, contentHash: ref.contentHash },
@@ -243,17 +252,17 @@ it('freezes a Codex proposal, supersedes approval on revision, and applies only 
   expect(first.scope?.runtimeId).toBe('codex-app-server')
   expect((await manager.getProposalReviewState(chat.id)).correctionMode).toBe('codex-plan')
   const old = await approve(chat, first)
-  await manager.reviseProposal({ chatId: chat.id, expected: first.document.versions[0], category: 'missing-requirement', text: 'Add a constraint.' })
+  await manager.reviseProposal({ chatId: chat.id, expected: old, category: 'missing-requirement', text: 'Add a constraint.' })
   await idle(chat)
   const revised = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
-  expect(revised.document.versions.at(-1)).toMatchObject({ version: 2, content: expect.stringContaining('Corrected fixture goal') })
+  expect(revised.document.versions.at(-1)).toMatchObject({ version: 3, content: expect.stringContaining('Corrected fixture goal') })
   await expect(manager.send(build(chat, old))).rejects.toThrow('stale')
   expect(await tasks(chat)).toEqual([])
   const approved = await approve(chat, revised)
   await manager.send(build(chat, approved))
   const requesting = await waitingEdit(chat)
   await expect(readFile(join(project, 'codex-output.txt'), 'utf8')).rejects.toThrow('ENOENT')
-  expect((await tasks(chat))[0]).toMatchObject({ runtimeId: 'codex-app-server', proposalVersion: 2, status: 'running' })
+  expect((await tasks(chat))[0]).toMatchObject({ runtimeId: 'codex-app-server', proposalVersion: 4, status: 'running' })
   manager.approve(chat.id, requesting, 'allow')
   await idle(chat)
   expect(await readFile(join(project, 'codex-output.txt'), 'utf8')).toBe('approved fixture\n')

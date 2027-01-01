@@ -22,7 +22,7 @@ describe('Proposal lifecycle and storage', () => {
   let draft: string | null
   let repo: ProposalRepository
   let manager: ProposalManager
-  const scope: ApprovalScope = { chatId: 'chat', projectId: 'project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null }
+  const scope: ApprovalScope = { permission: 'read-only', chatId: 'chat', projectId: 'project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null }
   const context: ProposalContext = { chatId: 'chat', projectId: 'project', scope }
   const origin = { createdByRuntime: 'galaxy-native' as const, taskContext: { sourceUserItemId: 'user', userGoal: 'Create fixture' } }
   let invalidations: number

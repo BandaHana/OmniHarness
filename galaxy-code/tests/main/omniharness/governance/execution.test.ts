@@ -26,10 +26,10 @@ let workspace: TaskWorkspace
 
 function proposal(): ProposalBuildBinding {
   return { proposalId: randomUUID(), version: 2, contentHash: 'a'.repeat(64), approvalId: randomUUID(),
-    approvalScope: { chatId: 'chat', projectId: 'project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null } }
+    approvalScope: { permission: 'controlled-edit', chatId: 'chat', projectId: 'project', runtimeId: 'galaxy-native', workspace: 'local', worktreeId: null } }
 }
 
-const session = { id: 'chat', chat: { projectId: 'project', worktree: null } } as unknown as Session
+const session = { id: 'chat', agentId: 'main', doc: { engine: {} }, chat: { id: 'chat', projectId: 'project', worktree: null } } as unknown as Session
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'omni-governance-'))
@@ -46,7 +46,8 @@ beforeEach(async () => {
 afterEach(async () => { await rm(root, { recursive: true, force: true }) })
 
 async function start(binding = proposal()) {
-  const snapshot = registry.observe('galaxy-native')
+  const snapshot = registry.observe('galaxy-native', { session, cwd: workspace.worktreePath, turn: { permissionMode: 'ask' },
+    tools: [{ name: 'Read', kind: 'read' }, { name: 'List', kind: 'list' }, { name: 'Edit', kind: 'edit' }] } as Parameters<CapabilityRegistry['observe']>[1])
   const record = await service.createTask(binding, snapshot)
   await service.transition(record.taskId, 'validating')
   const prepared = await service.prepare(record.taskId, workspace, binding)
@@ -178,7 +179,7 @@ describe('Execution task storage and lifecycle', () => {
   })
 
   it('projects only bound recovery actions without reviving or changing the task', async () => {
-    const scope = proposal().approvalScope
+    const scope = { ...proposal().approvalScope, permission: 'read-only' as const }
     const context = { chatId: 'chat', projectId: 'project', scope }
     const proposals = new ProposalRepository(join(root, 'proposals'))
     let draft = 'Frozen plan'

@@ -5,8 +5,9 @@ import { RuntimeHandoffService } from '../../../../src/main/omniharness/collabor
 
 function fixture() {
   const taskId = randomUUID()
-  const request = { taskId, targetChatId: 'target', memory: [] }
+  const request = { taskId, targetChatId: 'target', memory: [], permission: 'read-only' as const, targetTask: 'Inspect', expectedResult: 'Report' }
   const brief: HandoffBrief = {
+    permission: 'read-only', targetTask: 'Inspect', expectedResult: 'Report',
     source: { taskId, chatId: 'source', projectId: 'project', runtimeId: 'galaxy-native', status: 'completed',
       proposal: { proposalId: 'old', version: 1, contentHash: 'a'.repeat(64) }, workspace: '/project' },
     target: { chatId: 'target', runtimeId: 'opencode-acp', label: 'target', workspace: 'worktree', configuration: 'config', needsWorkspacePreparation: false },
