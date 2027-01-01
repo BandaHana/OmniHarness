@@ -6,6 +6,7 @@ import type { ProposalRef } from '@shared/proposals'
 
 const requestSchema = z.strictObject({ taskId: z.uuid(), targetChatId: z.string().min(1).max(200),
   memory: z.array(z.strictObject({ id: z.uuid(), revision: z.number().int().positive() })).max(20) })
+export const parseHandoffRequest = (raw: HandoffRequest): HandoffRequest => requestSchema.parse(raw)
 const digest = (brief: HandoffBrief) => createHash('sha256').update(JSON.stringify(brief)).digest('hex')
 
 /** Main owns short-lived single-use previews. No execution or provider calls occur here. */
@@ -14,7 +15,7 @@ export class RuntimeHandoffService {
   constructor(private readonly read: (chatId: string, request: HandoffRequest) => Promise<HandoffBrief>,
     private readonly deliver: (brief: HandoffBrief) => Promise<ProposalRef>) {}
   async preview(chatId: string, raw: HandoffRequest) {
-    const request = requestSchema.parse(raw)
+    const request = parseHandoffRequest(raw)
     const brief = await this.read(chatId, request)
     const token = randomUUID()
     for (const [key, value] of this.previews) if (value.expires < Date.now()) this.previews.delete(key)

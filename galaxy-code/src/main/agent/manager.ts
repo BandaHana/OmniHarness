@@ -56,7 +56,7 @@ import type { CorrectionRequest, ProposalComparisonRequest, ProposalReviewState 
 import { ProposalManager, type ApprovedBuild, type ProposalContext } from '../omniharness/collaboration/proposalManager'
 import { ProposalRepository } from '../omniharness/collaboration/proposalRepository'
 import { createHandoffDraft } from '../omniharness/collaboration/planDraft'
-import { handoffBindings, RuntimeHandoffService } from '../omniharness/collaboration/runtimeHandoff'
+import { handoffBindings, parseHandoffRequest, RuntimeHandoffService } from '../omniharness/collaboration/runtimeHandoff'
 import { boundProposal } from '../omniharness/verification/scopeVerification'
 import { scopeVerification, verifyScopeWorkspace } from '../omniharness/verification'
 import type { HandoffBrief, HandoffRequest, HandoffTarget } from '@shared/runtimeHandoff'
@@ -301,11 +301,14 @@ class ChatManager {
     const scope = this.proposalContext(session).scope
     const project = store.project(session.chat.projectId)
     if (!project || !scope || session.chat.side) throw new Error('目标范围不可用。')
+    if (scope.runtimeId === 'opencode-acp' && session.chat.worktree && !session.chat.worktree.restricted) throw new Error('目标受限工作树身份无效。')
+    if (session.chat.worktree?.restricted) await verifyRestrictedWorktree(project, chatId, session.chat.worktree)
     const path = await realpath(session.chat.worktree?.path ?? project.path)
     const identity = await stat(path, { bigint: true })
     if (!identity.isDirectory()) throw new Error('目标工作区不可用。')
-    return { chatId, runtimeId: scope.runtimeId, workspace: scope.workspace + ' · ' + path +
-      (scope.workspace === 'worktree' && !scope.worktreeId ? '（独立工作树将在 Build 时准备）' : ''),
+    const needsWorkspacePreparation = scope.runtimeId === 'opencode-acp' && !session.chat.worktree
+    return { chatId, runtimeId: scope.runtimeId, needsWorkspacePreparation, workspace: scope.workspace + ' · ' + path +
+      (needsWorkspacePreparation ? ' (workspace preparation required)' : ''),
       label: session.chat.title, configuration: opaqueFingerprint([scope, path, String(identity.dev), String(identity.ino)]) }
   }
 
@@ -319,7 +322,7 @@ class ChatManager {
     return targets
   }
 
-  private async readHandoff(chatId: string, request: HandoffRequest): Promise<HandoffBrief> {
+  private async readHandoff(chatId: string, request: HandoffRequest, preparing = false): Promise<HandoffBrief> {
     const projectId = this.memoryProject(chatId)
     const task = await this.governance.repository.get(request.taskId)
     const source = this.session(chatId)
@@ -334,6 +337,7 @@ class ChatManager {
     }
     const destination = await this.handoffTarget(request.targetChatId)
     if (destination.runtimeId === task.runtimeId) throw new Error('请选择不同的 Runtime。')
+    if (destination.needsWorkspacePreparation && request.memory.length && !preparing) throw new Error('请先准备目标工作树，再预览附带记忆的交接。')
     const targetSession = this.session(request.targetChatId)
     const project = store.project(projectId)!
     const targetPath = await realpath(targetSession.chat.worktree?.path ?? project.path)
@@ -351,9 +355,15 @@ class ChatManager {
     const refs = request.memory
     let memory: HandoffBrief['memory'] = []
     if (refs.length) {
-      const recipient = await this.memoryRecipient(request.targetChatId)
-      if (recipient.runtimeId !== destination.runtimeId) throw new Error('目标记忆范围已变化。')
-      memory = (await projectMemory.previewGrant(recipient, refs)).map(({ id, revision, content }) => ({ id, revision, content }))
+      let entries
+      if (destination.needsWorkspacePreparation && preparing) {
+        entries = await projectMemory.validateSelection(projectId, destination.runtimeId, refs)
+      } else {
+        const recipient = await this.memoryRecipient(request.targetChatId)
+        if (recipient.runtimeId !== destination.runtimeId) throw new Error('目标记忆范围已变化。')
+        entries = await projectMemory.previewGrant(recipient, refs)
+      }
+      memory = entries.map(({ id, revision, content }) => ({ id, revision, content }))
     }
     return { source: { taskId: task.taskId, chatId, projectId, runtimeId: task.runtimeId, status: task.status,
       proposal: { proposalId: bound.version.proposalId, version: bound.version.version, contentHash: bound.version.contentHash },
@@ -361,6 +371,24 @@ class ChatManager {
       observations: observation.rows.map((r) => ({ path: r.path, classification: r.classification, eventId: r.evidence?.eventId ?? null })),
       coverage: observation.coverage, memory, limitations: [...observation.notes,
         '源任务状态和检查点属于历史观察。目标环境可能不同，需重新审阅与批准。'] }
+  }
+
+  async prepareHandoffWorkspace(chatId: string, raw: HandoffRequest): Promise<HandoffTarget> {
+    const request = parseHandoffRequest(raw)
+    const targetId = request.targetChatId
+    if (this.revisionReservations.has(targetId)) throw new Error('Target workspace preparation is already in progress.')
+    this.revisionReservations.add(targetId)
+    try {
+      const brief = await this.readHandoff(chatId, request, true)
+      if (!request.memory.length || brief.target.runtimeId !== 'opencode-acp') throw new Error('仅附带记忆的受限 OpenCode 交接需要准备工作树。')
+      if (!brief.target.needsWorkspacePreparation) return brief.target
+      const session = this.session(targetId)
+      if (session.removed) throw new Error('Target session was removed.')
+      await this.prepareWorktree(session, 'handoff', true, true, true)
+      if (session.removed) throw new Error('Target session was removed.')
+      const prepared = await this.readHandoff(chatId, request)
+      return prepared.target
+    } finally { this.revisionReservations.delete(targetId) }
   }
 
   private async deliverHandoff(brief: HandoffBrief) {
@@ -424,6 +452,8 @@ class ChatManager {
     if (!project || !scope || session.chat.side || (scope.workspace === 'worktree' && !scope.worktreeId)) {
       throw new Error('A verified project and workspace are required for memory sharing.')
     }
+    if (scope.runtimeId === 'opencode-acp' && !session.chat.worktree?.restricted) throw new Error('A verified restricted workspace is required for memory sharing.')
+    if (session.chat.worktree?.restricted) await verifyRestrictedWorktree(project, chatId, session.chat.worktree)
     const { realpath, stat } = await import('node:fs/promises')
     const path = await realpath(session.chat.worktree?.path ?? project.path)
     const identity = await stat(path, { bigint: true })
@@ -1088,7 +1118,7 @@ class ChatManager {
     }
   }
 
-  private async prepareWorktree(session: Session, hint: string, restricted = false, requireWorktree = false): Promise<void> {
+  private async prepareWorktree(session: Session, hint: string, restricted = false, requireWorktree = false, silent = false): Promise<void> {
     const chat = session.chat
     if (restricted) {
       if (chat.side || session.agentId !== 'main') throw new Error('Restricted OpenCode requires its own main project chat.')
@@ -1111,7 +1141,7 @@ class ChatManager {
       session.doc.engine.acpAccount = undefined
       session.doc.engine.restrictedAcpBindingId = undefined
       store.touchDoc(session.id)
-      session.notice('info', `Restricted OpenCode worktree: ${worktree.path}. Base ${worktree.restricted!.baseCommit}. Uncommitted project changes are not copied. OpenCode's own tools remain under its runtime policy.`)
+      if (!silent) session.notice('info', `Restricted OpenCode worktree: ${worktree.path}. Base ${worktree.restricted!.baseCommit}. Uncommitted project changes are not copied. OpenCode's own tools remain under its runtime policy.`)
       return
     }
     if (chat.workspace !== 'worktree' || chat.worktree) return
@@ -1350,10 +1380,12 @@ class ChatManager {
         signal: controller.signal,
         ephemeralMemory
       }
-      if (chat.projectId && (native || restricted || ephemeralMemory) && session.agentId === 'main') {
+      const handoff = initialBuild ? handoffBindings(initialBuild.content) : null
+      const requiredMemory = handoff?.memory.length ? handoff.memory : undefined
+      if (chat.projectId && (native || restricted || ephemeralMemory || requiredMemory) && session.agentId === 'main') {
         turn.dispatchMemory = async (send) => {
           if (controller.signal.aborted || authorization.signal.aborted) throw new Error('Turn stopped.')
-          if (!projectMemory.hasGrant(session.id, userItem.id)) return send('')
+          if (!requiredMemory && !projectMemory.hasGrant(session.id, userItem.id)) return send('')
           const target = await this.memoryRecipient(session.id)
           return projectMemory.dispatch(target, userItem.id, turn.execution?.taskId ?? null, turn.execution?.generation ?? null, (text) => {
             if (controller.signal.aborted || authorization.signal.aborted) throw new Error('Turn stopped.')
@@ -1362,9 +1394,10 @@ class ChatManager {
           }, async () => {
             try {
               return !controller.signal.aborted && !authorization.signal.aborted &&
+                (!requiredMemory || (await this.handoffTargetIdentity(session.id)).configuration === handoff!.configuration) &&
                 JSON.stringify(await this.memoryRecipient(session.id)) === JSON.stringify(target)
             } catch { return false }
-          })
+          }, requiredMemory)
         }
       }
       const startEngine = (): Promise<void> => {
@@ -1605,7 +1638,7 @@ function handoffTranscript(items: Item[], from: string): string {
   const text = parentTranscript(items.filter((item) => !item.parentId || item.kind === 'tool'))
   if (!text) return ''
   const label = from === 'Default' ? 'Galaxy' : (ACCOUNT_LABELS[SUBSCRIPTION_ACCOUNT[from as Exclude<Subscription, 'Default'>]] ?? from)
-  return `<earlier_conversation>\nThe user moved this chat to you from ${label}. Everything below happened before you joined; the files on disk already include its changes. Continue from here.\n\n${text}\n</earlier_conversation>`
+  return `<earlier_conversation>\nThe user moved this chat to you from ${label}. Everything below happened before you joined. Re-read the relevant files in your target workspace before continuing. Uncommitted changes may not have been copied or synchronized. Continue from the verified current state.\n\n${text}\n</earlier_conversation>`
 }
 
 export const manager = new ChatManager()

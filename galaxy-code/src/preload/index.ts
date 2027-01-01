@@ -26,7 +26,7 @@ function subscribe<T>(channel: string, listener: (event: T) => void): () => void
 const api: GalaxyApi = {
   experience: { estimate: call('experience.estimate'), projection: call('experience.projection'), search: call('experience.search') },
   handoff: {
-    targets: call('handoff.targets'), preview: call('handoff.preview'),
+    targets: call('handoff.targets'), prepareWorkspace: call('handoff.prepareWorkspace'), preview: call('handoff.preview'),
     confirm: localizedCall('handoff.confirm'), cancel: call('handoff.cancel')
   },
   scopeVerification: {

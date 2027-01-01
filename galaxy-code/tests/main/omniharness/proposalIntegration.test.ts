@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } fr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import type { Chat, SendInput } from '@shared/types'
 import type { ProposalReview, ProposalVersion } from '@shared/proposals'
 import { AcpAgents } from '@shared/acp-registry'
@@ -247,6 +248,64 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(created).toMatchObject({ chatId: target.id, runtimeId: 'opencode-acp', status: 'created', proposal: { approvalId: newApproval.approvalId } })
     expect(created.taskId).not.toBe(task.taskId)
     await expect(manager.confirmHandoff(source.id, preview.token)).rejects.toThrow()
+  })
+
+  it('prepares a blank restricted workspace explicitly and rejects changed identity or revoked memory', async () => {
+    const source = createChat()
+    const sourceReview = await plan(source, 'Review the fixture file')
+    const approval = await approve(source, sourceReview)
+    await manager.send(build(source, latest(sourceReview), approval.approvalId))
+    await idle(source)
+    const [task] = await tasks(source)
+    const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
+    const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
+    const target = manager.create({ projectId: 'fixture', modelKey: model.key, effort: null, ultra: false,
+      fast: false, permissionMode: 'ask', workspace: 'worktree' })
+    const edit = await projectMemory.prepare('fixture', source.id, { action: 'add', content: 'Check the fixture file.' })
+    await projectMemory.confirm('fixture', source.id, edit.token)
+    const memory = (await projectMemory.view('fixture')).entries.at(-1)!
+    const request = { taskId: task.taskId, targetChatId: target.id, memory: [{ id: memory.id, revision: memory.revision }] }
+    expect((await manager.handoffTargets(source.id)).find((t) => t.chatId === target.id)?.needsWorkspacePreparation).toBe(true)
+    await expect(manager.previewHandoff(source.id, request)).rejects.toThrow()
+    await expect(manager.prepareHandoffWorkspace(source.id, request)).rejects.toThrow()
+    expect(target.worktree).toBeNull()
+    await projectMemory.sharing('fixture', 'opencode-acp', true)
+    await expect(manager.prepareHandoffWorkspace(source.id, { ...request, memory: [{ ...request.memory[0], revision: 999 }] })).rejects.toThrow()
+    expect(target.worktree).toBeNull()
+    const preparations = await Promise.allSettled([
+      manager.prepareHandoffWorkspace(source.id, request), manager.prepareHandoffWorkspace(source.id, request)
+    ])
+    expect(preparations.map((p) => p.status)).toEqual(['fulfilled', 'rejected'])
+    const worktree = target.worktree!
+    expect(worktree.restricted).toBeDefined()
+    expect(manager['session'](target.id).doc.items).toHaveLength(0)
+    const original = await readFile(join(workspace, 'fixture.txt'), 'utf8')
+    try {
+      await writeFile(join(workspace, 'fixture.txt'), 'uncommitted source content\n')
+      expect(await readFile(join(worktree.path, 'fixture.txt'), 'utf8')).not.toBe('uncommitted source content\n')
+      const preview = await manager.previewHandoff(source.id, request)
+      expect(preview.brief.context).toContain('Re-read the relevant files in your target workspace')
+      expect(preview.brief.context).toContain('Uncommitted changes may not have been copied or synchronized')
+      expect(preview.brief.memory[0].content).toBe(memory.content)
+      execFileSync('git', ['switch', '--detach'], { cwd: worktree.path, stdio: 'pipe' })
+      await expect(manager.confirmHandoff(source.id, preview.token)).rejects.toThrow()
+      await expect(manager.memoryRecipient(target.id)).rejects.toThrow()
+      execFileSync('git', ['switch', worktree.branch], { cwd: worktree.path, stdio: 'pipe' })
+      const valid = await manager.previewHandoff(source.id, request)
+      await manager.confirmHandoff(source.id, valid.token)
+      const recipient = await manager.memoryRecipient(target.id)
+      const required = [{ ...request.memory[0], digest: createHash('sha256').update(memory.content).digest('hex') }]
+      const send = vi.fn(async (text: string) => text)
+      execFileSync('git', ['switch', '--detach'], { cwd: worktree.path, stdio: 'pipe' })
+      await expect(projectMemory.dispatch(recipient, 'turn', null, null, send, async () => {
+        try { await manager.memoryRecipient(target.id); return true } catch { return false }
+      }, required)).rejects.toThrow()
+      expect(send).not.toHaveBeenCalled()
+      execFileSync('git', ['switch', worktree.branch], { cwd: worktree.path, stdio: 'pipe' })
+      await projectMemory.revoke('fixture', target.id, 'opencode-acp')
+      await expect(projectMemory.dispatch(recipient, 'turn', null, null, send, async () => true, required)).rejects.toThrow()
+      expect(send).not.toHaveBeenCalled()
+    } finally { await writeFile(join(workspace, 'fixture.txt'), original) }
   })
 
   it('attaches only explicitly shared project memory to the next Native turn', async () => {

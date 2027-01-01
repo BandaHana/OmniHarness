@@ -258,6 +258,16 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
   }, [chatId, runtimeId, expanded])
   useEffect(() => () => { if (brief) void window.galaxy.handoff.cancel(chatId, brief.token).catch(() => {}) }, [chatId, brief])
   const clear = () => { setBrief(null); setError('') }
+  const needsWorkspace = !!selected.length && targets.find((item) => item.chatId === target)?.needsWorkspacePreparation
+  const prepareWorkspace = async () => {
+    const current = lifetime.capture()
+    setBusy(true); clear()
+    try {
+      const prepared = await settleCurrent(window.galaxy.handoff.prepareWorkspace(chatId, { taskId, targetChatId: target, memory: selected }), current)
+      if (prepared && current()) setTargets((list) => list.map((item) => item.chatId === prepared.chatId ? prepared : item))
+    } catch (err) { if (current()) setError(String(err)) }
+    finally { if (current()) setBusy(false) }
+  }
   const preview = async () => {
     const current = lifetime.capture()
     setBusy(true); clear()
@@ -370,14 +380,17 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
                   </label>
                 ))}
                 <p className="text-[11px] text-subtle">
-                  {tz('目标 Runtime 的分享授权和工作区必须已具备，主进程会再次核验。', 'The target Runtime allowlist and verified workspace must be in place; the main process re-verifies before handoff.')}
+                  {tz('选择受限 OpenCode 记忆后，请先准备目标工作树。未提交的更改可能不会复制。', 'For restricted OpenCode memory, prepare the target worktree first. Uncommitted changes may not be copied.')}
                 </p>
               </div>
             </details>
           )}
 
           <div className="flex items-center justify-end gap-2">
-            <Button size="sm" variant="secondary" disabled={!target || busy} onClick={() => void preview()}>
+            {needsWorkspace && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void prepareWorkspace()}>
+              {tz('准备目标工作树', 'Prepare target worktree')}
+            </Button>}
+            <Button size="sm" variant="secondary" disabled={!target || busy || needsWorkspace} onClick={() => void preview()}>
               {busy && !brief ? tz('正在生成预览…', 'Generating preview…') : tz('预览交接', 'Preview handoff')}
             </Button>
           </div>

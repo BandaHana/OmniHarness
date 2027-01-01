@@ -171,12 +171,17 @@ export class ProjectMemoryService {
   }
 
   previewGrant(target: MemoryRecipient, refs: MemoryRef[]): Promise<ProjectMemoryEntry[]> {
+    recipient.parse(target)
+    return this.validateSelection(target.projectId, target.runtimeId, refs)
+  }
+  /** Validate a selection before a workspace exists, without granting access. */
+  validateSelection(projectId: string, runtimeId: MemoryRuntimeId, refs: MemoryRef[]): Promise<ProjectMemoryEntry[]> {
     return this.serial(async () => {
-      recipient.parse(target)
+      runtime.parse(runtimeId)
       const selected = z.array(ref).min(1).max(20).parse(refs)
       if (new Set(selected.map((r) => r.id)).size !== selected.length) throw new Error('Duplicate memory reference.')
-      const data = await this.read(target.projectId)
-      if (!data.sharing.includes(target.runtimeId)) throw new Error('Runtime sharing is not allowed.')
+      const data = await this.read(projectId)
+      if (!data.sharing.includes(runtimeId)) throw new Error('Runtime sharing is not allowed.')
       return this.resolve(data, selected)
     })
   }
@@ -198,19 +203,25 @@ export class ProjectMemoryService {
   /** Invoke the transport while holding the authorization queue. No grant means no projection.
    * Attached means included in the request handed to the transport, never model consumption. */
   async dispatch<T>(target: MemoryRecipient, turnId: string, taskId: string | null, generation: number | null,
-    send: (text: string) => Promise<T>, validate: () => Promise<boolean> = async () => true): Promise<T> {
+    send: (text: string) => Promise<T>, validate: () => Promise<boolean> = async () => true,
+    required?: { id: string; revision: number; digest: string }[]): Promise<T> {
     const started = await this.serial(async () => {
       const grant = this.grants.get(target.chatId)
+      const denied = (): never => { throw new Error('交接记忆分享或目标工作区已变化，请重新交接。') }
+      if (required && (!grant || grant.refs.length !== required.length || required.some((r, i) =>
+        grant.refs[i]?.id !== r.id || grant.refs[i]?.revision !== r.revision))) denied()
       if (!grant) return { response: send('') }
       if (!sameRecipient(grant.recipient, target) || grant.turnId && grant.turnId !== turnId) {
         this.grants.delete(target.chatId)
+        if (required) denied()
         return { response: send('') }
       }
       const data = await this.read(target.projectId)
-      if (!data.sharing.includes(target.runtimeId)) { this.grants.delete(target.chatId); return { response: send('') } }
+      if (!data.sharing.includes(target.runtimeId)) { this.grants.delete(target.chatId); if (required) denied(); return { response: send('') } }
       let items: ProjectMemoryEntry[]
       try { items = this.resolve(data, grant.refs) }
-      catch { this.grants.delete(target.chatId); return { response: send('') } }
+      catch { this.grants.delete(target.chatId); if (required) denied(); return { response: send('') } }
+      if (required && items.some((item, i) => digest(item.content) !== required[i].digest)) denied()
       grant.turnId = turnId
       const record: MemoryAudit = { id: randomUUID(), recipient: { ...target }, turnId, taskId, generation, grantId: grant.id,
         entries: items.map((e) => ({ id: e.id, revision: e.revision, digest: digest(e.content) })), state: 'prepared', at: new Date().toISOString() }
@@ -220,6 +231,7 @@ export class ProjectMemoryService {
         this.grants.delete(target.chatId)
         record.state = 'failed'
         await this.save(data)
+        if (required) denied()
         return { response: send('') }
       }
       const text = items.map((e) => '- [' + e.id + ' r' + e.revision + '] ' + e.content).join('\n')

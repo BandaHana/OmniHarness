@@ -44,6 +44,7 @@ const RICH_BRIEF: HandoffBrief = {
     runtimeId: 'opencode-acp',
     workspace: 'worktree · /tmp/ui02/project-a',
     label: 'Target ACP Blank',
+    needsWorkspacePreparation: false,
     configuration: 'cfg9876543210abcdef9876543210'
   },
   proposalContent: '---\nname: Sample Proposal\n---\n## 任务目标\n更新 greeting.txt 问候语\n## 预期结果\nWelcome',

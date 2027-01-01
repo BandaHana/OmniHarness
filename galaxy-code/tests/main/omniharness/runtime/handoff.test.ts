@@ -9,7 +9,7 @@ function fixture() {
   const brief: HandoffBrief = {
     source: { taskId, chatId: 'source', projectId: 'project', runtimeId: 'galaxy-native', status: 'completed',
       proposal: { proposalId: 'old', version: 1, contentHash: 'a'.repeat(64) }, workspace: '/project' },
-    target: { chatId: 'target', runtimeId: 'opencode-acp', label: 'target', workspace: 'worktree', configuration: 'config' },
+    target: { chatId: 'target', runtimeId: 'opencode-acp', label: 'target', workspace: 'worktree', configuration: 'config', needsWorkspacePreparation: false },
     proposalContent: 'frozen', context: '', observations: [], coverage: 'unknown', memory: [], limitations: []
   }
   const read = vi.fn(async () => structuredClone(brief))

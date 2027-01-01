@@ -362,6 +362,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'experience.projection': async (taskId: string) => experience.projection(taskId, await manager.experienceScope(taskId)),
     'experience.search': (chatId: string, query: ExperienceSearchQuery) => experience.search(manager.memoryProject(chatId), query),
     'handoff.targets': (chatId: string) => manager.handoffTargets(chatId),
+    'handoff.prepareWorkspace': (chatId: string, request: HandoffRequest) => manager.prepareHandoffWorkspace(chatId, request),
     'handoff.preview': (chatId: string, request: HandoffRequest) => manager.previewHandoff(chatId, request),
     'handoff.cancel': async (chatId: string, token: string) => manager.cancelHandoff(chatId, token),
     'handoff.confirm': async (chatId: string, token: string, zh = false) => {
