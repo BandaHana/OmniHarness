@@ -53,6 +53,8 @@ There is no mandatory Python requirement.
 | Version control         | Git                                   |
 | Runtime 1               | Galaxy Native                         |
 | Runtime 2               | OpenCode Restricted ACP               |
+| Runtime 3               | Codex App Server                      |
+| Runtime 4               | Claude Agent SDK                      |
 
 TypeScript is the primary implementation language because it is already used throughout Galaxy Code.
 
@@ -129,6 +131,8 @@ Responsible for:
 
 - Galaxy Native
 - OpenCode Restricted ACP
+- Codex App Server
+- Claude Agent SDK
 - Runtime capability registration
 - Runtime-specific integration
 
@@ -379,14 +383,11 @@ Regression requirements:
 
 # 9. Documentation
 
-The following documents are authoritative:
-
-- PROJECT_BRIEF.md
-- OMNIHARNESS_ARCHITECTURE.md
-- TECHNICAL_DECISIONS.md
-- ROADMAP.md
-- AGENTS.md
-- MULTI_AGENT_DEVELOPMENT.md
+Use AGENTS.md for working rules and README.md for branch and launch instructions.
+Read the relevant handoff and JSON report on the branch being assessed. Verify
+claims against that revision's code, tests and Git history. Earlier architecture,
+roadmap and project brief documents may exist only in history. Check their
+revision before applying them to current work.
 
 Each major development phase must provide:
 
@@ -456,17 +457,27 @@ Do not assume the user has extensive professional software engineering experienc
 
 # 12. Current Development Strategy
 
-The project has completed the initial B0–B3 implementation milestones according to the existing project reports. Their actual implementation must still be verified before extending them.
+As of 2027-01-01, B7.5-C4 is awaiting review on `fix/b75-c4`
+(code `93a0694`, handoff `8f4f7d0`). This branch includes B4 execution
+governance, B5 events, B6 project memory, B7 UI work and B7.5 runtime handoff
+and permission enforcement. Check for newer commits before starting work.
 
-The next major development targets are:
+- On `main`, the launcher defaults to `candidates/custom-api-setup`.
+  Its root `galaxy-code/` is an older baseline. On C4 the launcher uses
+  the checkout's own `galaxy-code/`. Confirm the actual path before testing.
+- Preserve the immutable read-only or controlled-edit scope. Changing scope
+  requires a new proposal version and approval. Each controlled edit needs
+  fresh host approval. Keep runtime, worktree and generation checks intact.
+- Governed Codex and OpenCode require macOS isolation and fail closed
+  elsewhere. Native and Claude rely on host tool checks. Do not assume
+  network isolation or infer descendant termination from a child exit.
+- Before recommending integration, check the permission UI and native dialogs,
+  Claude inference, memory grant and revocation, and switching runtimes after
+  approval. Record whether unused approvals survive a round trip and obtain
+  a product decision before changing that behavior.
 
-- B4: Execution Governance
-- B5: Unified Execution Event Model
-- B6: Shared Project Memory
-- B7: Product Interaction and Visualization
-- B8: Dogfooding and Continuous Iteration
-
-These targets may be reorganized for parallel development.
+B8 remains subject to explicit user approval. Publishing a branch does not
+change its review status.
 
 Do not automatically begin the next major phase after completing the current one.
 
@@ -487,3 +498,129 @@ Prefer:
 - Real user feedback over speculative features
 
 OmniHarness should eventually become a tool that genuinely improves how its developers work with Coding Agents.
+
+## Structured Development Reporting
+
+All Coding Agents must use a structured reporting format instead of unstructured Markdown progress descriptions.
+
+### Required Report Fields
+
+Every development report must contain:
+
+- schema_version
+- agent_id
+- task_id
+- report_type
+- status
+- progress
+- summary
+- deliverables
+- changed_files
+- tests
+- git
+- blockers
+- risks
+- next_action
+
+### Status Enumeration
+
+Only the following statuses are permitted:
+
+- pending
+- in_progress
+- blocked
+- completed
+- failed
+- review_required
+- integrated
+
+### Testing Evidence
+
+Test reports must distinguish:
+
+- passed
+- failed
+- skipped
+- not_run
+
+Never claim tests passed without actually executing them.
+
+### Git Evidence
+
+Every completed development task must report:
+
+- branch
+- commit
+- working_tree_clean
+- uncommitted_changes
+
+Never report a task as integrated merely because a local commit exists.
+
+### Reporting Rules
+
+1. Use JSON as the authoritative machine-readable report.
+2. Use a compact status summary for human readability.
+3. Do not replace structured fields with long narrative explanations.
+4. Record blockers and risks explicitly.
+5. Report actual changed files.
+6. Report actual test commands and results.
+7. Clearly distinguish implemented, tested, and integrated functionality.
+8. Never invent progress percentages or test results.
+
+### Report Storage
+
+Store reports under:
+
+`reports/agents/{agent_id}/{task_id}.json`
+
+Use unique task IDs and preserve previous reports.
+
+## Session Handoff Protocol
+
+### Objective
+
+Minimize token consumption and unnecessary historical context by starting a fresh Agent session after each development phase.
+
+### Mandatory Rules
+
+1. Each development phase should be handled in an independent Agent session whenever practical.
+2. At the end of each phase, generate a concise `HANDOFF.md`.
+3. The handoff must record actual implementation status, Git state, commits, verification results, blockers, known limitations, and next-phase requirements.
+4. Never rely on previous conversation history as the authoritative source of project state.
+5. The next session must reconstruct context from repository documentation, source code, Git history, and the latest handoff.
+6. Do not copy the entire previous conversation into the next session.
+7. Do not repeat completed work without a concrete reason.
+8. A new session must independently verify critical claims before modifying code.
+9. Preserve confirmed architectural and security decisions across sessions.
+10. Do not automatically begin the next phase after generating a handoff.
+
+### Context Loading Priority
+
+The next Agent session should load information in this order:
+
+1. `AGENTS.md`
+2. `README.md` and `PROJECT_BRIEF.md` when present
+3. Latest relevant `HANDOFF.md`
+4. Relevant architecture and technical decision documents when present
+5. Actual source files and Git history
+
+Avoid loading unrelated reports and historical conversations unless necessary.
+
+### Handoff Location
+
+Store handoffs under:
+
+`reports/handoffs/<PHASE_ID>/HANDOFF.md`
+
+### Completion Rule
+
+A phase is not considered properly handed off until:
+
+- Implementation status is recorded.
+- Test evidence is recorded.
+- Git state is recorded.
+- Unresolved issues are documented.
+- Next-phase acceptance criteria are defined.
+- The user has been informed that a new session can be started.
+
+The Agent must stop after handoff and wait for user confirmation.
