@@ -120,7 +120,7 @@ async function activeServers(rpc: RpcProcess, cwd: string): Promise<string[]> {
 }
 
 async function readOnlyProcess(cwd: string, signal: AbortSignal, governed = false): Promise<RpcProcess> {
-  const launchArgs = governed ? [...READ_ONLY_ARGS, '--disable', 'code_mode_host', '--disable', 'shell_tool',
+  const launchArgs = governed ? [...READ_ONLY_ARGS, '--disable', 'shell_tool',
     '--disable', 'unified_exec', '--disable', 'shell_snapshot'] : READ_ONLY_ARGS
   let rpc = await startCodexProcess(launchArgs, cwd, signal, governed)
   const stop = (): void => rpc.kill()
