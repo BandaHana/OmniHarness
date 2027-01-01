@@ -1,0 +1,504 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-C4",
+  "report_type": "implementation_and_live_acceptance",
+  "status": "review_required",
+  "progress": {
+    "phase_commits": 10,
+    "vitest_files": 53,
+    "vitest_passed": 356,
+    "vitest_skipped_platform": 1,
+    "launcher_passed": 6,
+    "typecheck": "passed",
+    "build": "passed",
+    "build_css_warnings": 1,
+    "git_diff_check": "passed",
+    "primary_live_task_ids": [
+      "a4e0e69f-ca53-4400-840e-db0d6e3c2afb",
+      "0ce77ae1-6ff3-4029-b043-6432278dc200",
+      "8132ca28-538a-4bd5-a745-8f0b347a237d",
+      "48f88ee5-e2a2-4965-834a-9ff563050614",
+      "969cce24-a71f-40a9-8edc-0f88c5da30c1",
+      "50814ce7-0ea9-4916-a45e-b4100fb33a00",
+      "6bb7999f-ec20-4c14-96ae-1dffb6774012"
+    ],
+    "superseded_live_task_ids": ["5f314ba9-a7a1-46a7-bf20-59683d36e80b"],
+    "restart_inspections": 1,
+    "live_claude": "not_run",
+    "live_memory": "not_run",
+    "live_ui_visual": "not_run"
+  },
+  "summary": "B7.5-C4 的任务级权限治理与跨 Runtime 执行约束已按 10 个既有提交实现。本轮完成复核、剩余真实验收、问题定位、回归测试与交接：OpenCode 只读、受控编辑、宿主 Bridge 拒绝、跨会话交接、运行中取消、运行中撤销以及重启后旧审批拒绝均有真实 Electron 记录；Codex 受控编辑保留了 LF。取消后的 recovery_required 经核查是“只确定直接子进程退出、不能证明外部 Runtime 后代终止”的保守策略，不是本轮代码缺陷。UI 目视/原生弹窗验收因当前禁止 Computer Use 未执行，Claude 真实推理因临时 profile 缺少 Anthropic 认证未执行；本报告不宣称原阶段全部验收项完成。代码未合并、未推送。",
+  "ownership": {
+    "core_implementation": "B7.5-C4 既有 10 个提交 ff100ba..93a0694；本轮续验收未修改仓库生产代码或测试代码。",
+    "acceptance": "主 Agent 负责检查、规划、Code Review、运行测试、通过现有真实 preload IPC 驱动执行验收、问题定位、报告与交接。",
+    "temporary_driver_fix": "仅修改 /private/tmp/b75c4.PtBlhn/extra.js。由于本环境 Subagent 仅有 deepseek-account/deepseek-flash 可用、阶段指定的 gpt-6-luna 不可用，在用户明确批准后由该 Subagent（reasoning high）完成最小修复：撤销时传入记录中的 approvalScope；允许 recovery_required 作为终止状态重试。未改动任何仓库代码。",
+    "computer_use": "本轮未调用 Computer Use，也未调用 Skydive。"
+  },
+  "deliverables": [
+    "93a0694",
+    "reports/agents/integration/B75-C4.json",
+    "reports/handoffs/B75-C4/HANDOFF.md"
+  ],
+  "changed_files": [
+    "galaxy-code/src/main/agent/approval.ts",
+    "galaxy-code/src/main/agent/manager.ts",
+    "galaxy-code/src/main/agent/prompt.ts",
+    "galaxy-code/src/main/engines/acp.ts",
+    "galaxy-code/src/main/engines/claudeGoverned.ts",
+    "galaxy-code/src/main/engines/codex.ts",
+    "galaxy-code/src/main/engines/native.ts",
+    "galaxy-code/src/main/ipc.ts",
+    "galaxy-code/src/main/omniharness/collaboration/planDraft.ts",
+    "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+    "galaxy-code/src/main/omniharness/collaboration/proposalModel.ts",
+    "galaxy-code/src/main/omniharness/collaboration/runtimeHandoff.ts",
+    "galaxy-code/src/main/omniharness/governance/executionApi.ts",
+    "galaxy-code/src/main/omniharness/governance/executionGovernance.ts",
+    "galaxy-code/src/main/omniharness/governance/taskRepository.ts",
+    "galaxy-code/src/main/omniharness/runtime/codexSandbox.ts",
+    "galaxy-code/src/main/omniharness/runtime/restrictedPolicy.ts",
+    "galaxy-code/src/main/omniharness/runtime/restrictedSandbox.ts",
+    "galaxy-code/src/main/omniharness/runtime/restrictedTaskFiles.ts",
+    "galaxy-code/src/main/omniharness/runtime/runtimeAdapter.ts",
+    "galaxy-code/src/main/omniharness/runtime/taskTools.ts",
+    "galaxy-code/src/main/services/bridge.ts",
+    "galaxy-code/src/main/tools/fs.ts",
+    "galaxy-code/src/main/tools/index.ts",
+    "galaxy-code/src/preload/index.ts",
+    "galaxy-code/src/renderer/src/components/IntentPreviewPanel.tsx",
+    "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+    "galaxy-code/src/renderer/src/components/TaskPermissionControl.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ExecutionTimeline.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+    "galaxy-code/src/renderer/src/components/execution/TaskList.tsx",
+    "galaxy-code/src/renderer/src/execution/adapter.ts",
+    "galaxy-code/src/renderer/src/execution/fixtures.ts",
+    "galaxy-code/src/renderer/src/execution/viewModels.ts",
+    "galaxy-code/src/renderer/src/lib/proposalFixtures.ts",
+    "galaxy-code/src/renderer/src/lib/revisionController.ts",
+    "galaxy-code/src/shared/api.ts",
+    "galaxy-code/src/shared/execution.ts",
+    "galaxy-code/src/shared/omniharness.ts",
+    "galaxy-code/src/shared/proposals.ts",
+    "galaxy-code/src/shared/runtimeHandoff.ts",
+    "galaxy-code/tests/main/omniharness/claudeGovernance.test.ts",
+    "galaxy-code/tests/main/omniharness/codexReadOnly.test.ts",
+    "galaxy-code/tests/main/omniharness/experience/persistedEstimate.test.ts",
+    "galaxy-code/tests/main/omniharness/governance/execution.test.ts",
+    "galaxy-code/tests/main/omniharness/governance/taskReviewRecovery.test.ts",
+    "galaxy-code/tests/main/omniharness/proposalIntegration.test.ts",
+    "galaxy-code/tests/main/omniharness/proposalManager.test.ts",
+    "galaxy-code/tests/main/omniharness/runtime/codexSandbox.test.ts",
+    "galaxy-code/tests/main/omniharness/runtime/governedOpenCode.test.ts",
+    "galaxy-code/tests/main/omniharness/runtime/handoff.test.ts",
+    "galaxy-code/tests/main/omniharness/runtime/restrictedBridge.test.ts",
+    "galaxy-code/tests/main/omniharness/runtime/restrictedSandbox.test.ts",
+    "galaxy-code/tests/main/omniharness/taskPermission.test.ts",
+    "galaxy-code/tests/main/omniharness/verification/scopeVerification.test.ts",
+    "galaxy-code/tests/renderer/execution/taskPermission.test.ts",
+    "reports/agents/integration/B75-C4.json",
+    "reports/handoffs/B75-C4/HANDOFF.md"
+  ],
+  "architecture": "阶段新增只读与受控编辑两种 TaskPermission。ProposalVersion 保存 permission；ApprovalScope 与 ApprovalRecord 绑定 permission 和不可变版本引用；ExecutionTask 继承批准范围并绑定 proposalId、version、contentHash、approvalId、permission、runtimeId、workspace、worktreeId、configurationFingerprint 与 executionGeneration。缺失权限的旧记录标为 permissionUnconfirmed，禁止批准或执行，必须生成新版本。权限修订只能生成新 ProposalVersion 并重新审阅/批准；一个 approvalId 只能创建一个 ExecutionTask。宿主按批准范围生成受限工具目录：Native/Codex/Claude 使用宿主 Read/List，并为受控编辑提供 Edit；OpenCode 的 Host Bridge 目录在只读时为空、受控编辑时仅含 Edit。每次 Edit 都走 requireUser 宿主审批，不能通过自动审批、会话记住或全权限模式绕过。OpenCode 任务使用 governedOpenCodeConfig（默认拒绝，禁 edit/shell/external_directory，只有受控编辑放行 galaxy_*）与 governed 进程沙箱（禁工作树写入、禁非 OpenCode 进程执行）；Codex 任务使用 macOS sandbox-exec、只读 thread、禁用 shell/unified_exec/shell_snapshot 与外部 MCP，并仅放行受信任的 codex-code-mode-host。能力快照、拒绝事件、审批撤销与恢复投影复用既有治理基础设施，未新增依赖或数据库。",
+  "permission_model": {
+    "permissions": ["read-only", "controlled-edit"],
+    "binding": ["proposalId", "version", "contentHash", "approvalId", "permission", "runtimeId", "workspace", "worktreeId", "configurationFingerprint", "executionGeneration"],
+    "missing_permission": "缺失或非法的 permission 进入 permissionUnconfirmed；批准、Build、prepare/open 均 fail closed。",
+    "revision": "只增不改：权限修订 appendVersion 生成新版本并 invalidated；旧 approval 失去当前性；需重新批准。",
+    "approval_consumption": "同一 approvalId 只允许一个 ExecutionTask（TaskRepository 校验）；撤销/替代后的 approval 无法 Build。",
+    "runtime_switch": "ApprovalScope 含 runtimeId 与 configurationFingerprint；切换到其他 Runtime 后同 scope 校验失败。自动化集成测试验证旧 Native approval 在切换到 OpenCode 后 Build 被拒。注意：未被消费的旧 approval 在切回完全相同的 Runtime/配置时不会因切换动作被显式撤销，这是剩余解释风险。",
+    "handoff": "目标方案必须包含当前目标任务、预期交付结果、目标权限、允许与禁止操作；来源方案只作历史参考；目标会话独立审批。",
+    "reasoning": "模型对任务的文字理解不是授权来源；权限来自结构化批准范围，实际执行在宿主工具/Bridge/Runtime 配置/操作系统沙箱边界校验。"
+  },
+  "runtime_capability_matrix": [
+    {
+      "runtimeId": "galaxy-native",
+      "displayName": "Galaxy Native",
+      "permissions": ["read-only", "controlled-edit"],
+      "hostEnforcement": "runTool 重新校验 ExecutionTask 授权；工具目录替换为宿主工作区绑定的 Read/List，只有受控编辑才加入 Edit；Edit 强制 requireUser 逐次审批；不加入其他 Native 工具、MCP 工具或子 Agent 工具。",
+      "runtimeEnforcement": "同进程 Native 引擎，没有独立外部 Runtime 权限策略。",
+      "osEnforcement": "本阶段没有 OS 级沙箱；宿主工具目录和审批是边界。",
+      "verification": "自动化集成测试（真实 ChatManager/引擎）验证 Native 编辑绑定任务与重复 Build 被拒；本轮未执行真实模型 Native Build 验收。",
+      "limits": "依赖宿主进程的可信边界；不能把 Git Worktree 描述为 OS 沙箱。"
+    },
+    {
+      "runtimeId": "codex-app-server",
+      "displayName": "Codex App Server",
+      "permissions": ["read-only", "controlled-edit"],
+      "hostEnforcement": "动态工具仅 omniharness_read、omniharness_list，以及受控编辑时的 omniharness_edit；Read/List 由宿主绑定工作区；Edit 走宿主 runTool 与逐次审批；未知 dynamic tool、外部 MCP 与 shell 路径关闭。",
+      "runtimeEnforcement": "Codex thread 以 read-only、approvalPolicy=never、sandbox=read-only 运行；启动参数禁用 shell_tool、unified_exec、shell_snapshot；运行时只能通过宿主动态工具读取或请求编辑。",
+      "osEnforcement": "受治理的 Codex 以 macOS sandbox-exec 启动：可读工作区、私有状态、系统运行库与登录认证文件；拒绝工作树写入、外部读取与任意子进程执行；仅允许已校验的 Codex Mach-O 与受信任 codex-code-mode-host。非 macOS 拒绝启动。",
+      "verification": "真实 Codex 任务 a4e0e69f 读取 SKY-319、宿主审批后 Edit 为 SKY-420 且保留 LF；codexSandbox 真实 macOS 子进程测试；自动化 codexReadOnly 与治理测试。本轮未单独发起真实 Codex 只读 Build。",
+      "limits": "受治理 Codex 仅支持 macOS；需要读取现有 Codex 登录文件；动态工具 helper 是受信任原生二进制；网络未隔离。"
+    },
+    {
+      "runtimeId": "claude-agent-sdk",
+      "displayName": "Claude Agent SDK",
+      "permissions": ["read-only", "controlled-edit"],
+      "hostEnforcement": "SDK 自带工具关闭（tools: []），只暴露宿主 MCP 工具 read/list，以及受控编辑时的 edit；edit 通过宿主 runTool 与逐次审批；文件路径由宿主工作区边界校验。",
+      "runtimeEnforcement": "Claude 只能看到宿主工具；没有 shell/外部工具入口。",
+      "osEnforcement": "本阶段没有 OS 级沙箱；以宿主管控的工具面和审批为边界。",
+      "verification": "claudeGovernance 自动化测试通过；真实 Claude 推理因临时 profile 缺少 Anthropic 认证未执行（聊天 c_IQYgjGZhRTRN 报缺少 API key）。",
+      "limits": "真实模型权限执行未验证；无 OS 级进程/文件隔离；需要外部认证与网络。"
+    },
+    {
+      "runtimeId": "opencode-acp",
+      "displayName": "OpenCode Restricted ACP",
+      "permissions": ["read-only", "controlled-edit"],
+      "hostEnforcement": "Host Bridge 目录只读时为 []、受控编辑时为 [Edit]；assertRestrictedBridgeCall 校验连接、任务、工作树、权限、generation，并拒绝其他工具名；Edit 经 runTool 与逐次审批；受治理回合拒绝 ACP fs/write_text_file、terminal 与原生权限请求；要求 externalMcpCount=0 且通过 HTTP MCP 连接。",
+      "runtimeEnforcement": "governedOpenCodeConfig 默认拒绝：只读仅 allow read/glob/grep；shell、edit、external_directory 始终拒绝；galaxy_* 仅受控编辑允许。真实 Flint 在 969cce24 看到 Edit/write/shell 不可用，表现为 Runtime 报告。",
+      "osEnforcement": "每个受治理回合在 macOS sandbox-exec 中运行：禁止工作树写入；process-exec 只允许 OpenCode 二进制；读取限制在工作区、私有状态与系统运行库；私有状态可写；非 macOS 拒绝启动。C3 的外部目录、符号链接、同级工作树与 Git 元数据保护保留。",
+      "verification": "真实 OpenCode 只读 0ce77ae1、受控编辑 8132ca28、宿主 Bridge 拒绝 48f88ee5、真实跨会话交接 969cce24、真实取消 50814ce7 与撤销 6bb7999f；restrictedSandbox/codexSandbox 真实 macOS 子进程测试；governedOpenCode 与 restrictedBridge 自动化测试。",
+      "limits": "受治理 OpenCode 仅支持 macOS；网络未隔离；模型自报工具不可用不是 OS 内核拒绝；C3 的系统路径读取例外仍在。"
+    }
+  ],
+  "runtime_identity_and_handoff_distinction": {
+    "cross_chat_handoff": "真实跨会话交接为任务 969cce24-a71f-40a9-8edc-0f88c5da30c1：源任务 682d5bfb-a8ad-4100-be2b-7e21ba6cfd12 位于源聊天 c_ompI016uyAJ-（Codex），目标聊天 c_-yApBppvODge 是独立聊天（initialSubscription=OpenCode）。目标 ProposalVersion v1 含“当前目标任务”“预期交付结果”“来源方案（仅供历史参考）”及目标 permission/allowed/prohibited，目标批准 454bbbe6-5fcc-4fa8-a4a0-8e4cd17ad93e 独立产生；目标有自己的受限工作树，Flint 只读取该工作树。",
+    "same_session_runtime_switch": "switch-read/negative/edit/cancel/revoke 是同一聊天内的 Runtime 切换：每个聊天先用 Codex:gpt-6.2-astra 生成方案，再把 modelKey 改为 OpenCode:default/opencode/flint-v1.1-free，然后在该聊天内审阅并独立批准目标任务。它们不是跨会话 handoff。真实 switch 任务证明了目标 Runtime 拥有独立审批，但没有先在 Codex 下批准再切换；因此不要把本轮 switch 真实验收单独当作“已批准的旧授权在切换后失效”的 live 证据。",
+    "old_approval_after_switch": "该路径由自动化集成测试覆盖：proposalIntegration 的“allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build”先将 Native 方案批准，再切到 OpenCode，旧 approval Build 被拒；taskPermission 测试也验证 sameScope 对 runtimeId 变化返回 false。",
+    "do_not_conflate": "跨会话 handoff 是独立目标聊天、独立方案、独立审批、独立工作树；同会话 Runtime 切换共享聊天历史但目标授权仍必须重新按新 Runtime 范围批准。"
+  },
+  "method": "工作树 /Users/mirrorjiang/Projects/OmniHarness/worktrees/b75-c4，分支 fix/b75-c4，基线 9dc34da，代码 HEAD 93a0694。先复核 10 个既有提交、既有真实验收任务记录与临时环境，不重新开发。真实验收使用 /private/tmp/b75c4.PtBlhn/app、独立 userData /private/tmp/b75c.9cmfgO/profile、临时 Git 项目 /private/tmp/b75c.9cmfgO/JointCheck，XDG_CONFIG_HOME/XDG_DATA_HOME/XDG_CACHE_HOME 指向 /private/tmp/b75c.9cmfgO/{config,data,cache}，OPENCODE_DISABLE_AUTOUPDATE=1。switch-cancel 与 switch-revoke 通过真实 preload 的 /private/tmp/b75c4.PtBlhn/extra.js 驱动执行；先确认 running，再取消/撤销并尝试复用旧批准。随后确认无活动任务，安全停止应用，检查 setup.cjs/extra.js，使用同一 profile 重启并执行 switch-inspect。当前 shell 有 ELECTRON_RUN_AS_NODE=1，实际启动时以 env -u ELECTRON_RUN_AS_NODE 清除，并为 Chromium 自身沙箱使用了一次完全访问权限；未额外启动同一 profile 的第二个实例。最终 HEAD 的应用在 2027-01-01 22:51（Asia/Singapore）由 setup.cjs 重新生成，重启检查使用该构建。最终提交 93a0694 仅移除 restrictedTaskFiles.ts 末尾空行，功能等价；既有 live 任务在它之前的 C4 构建上运行。未调用 Computer Use/Skydive，未执行需要原生确认弹窗的旧 handoff 阶段；跨会话 handoff 使用既有真实任务记录复核。",
+  "acceptance_environment": {
+    "worktree": "/Users/mirrorjiang/Projects/OmniHarness/worktrees/b75-c4",
+    "temp_acceptance_dir": "/private/tmp/b75c4.PtBlhn",
+    "temp_profile": "/private/tmp/b75c.9cmfgO/profile",
+    "temp_project": "/private/tmp/b75c.9cmfgO/JointCheck",
+    "driver": "setup.cjs 注入窗口钩子；extra.js 通过真实 preload 调用主进程；request 文件按阶段传递 switch-cancel/switch-revoke/switch-inspect。",
+    "app_build": "当前应用 out/main/index.js 由 HEAD 构建在 2027-01-01 22:51 重新生成。",
+    "running_instance_at_report_time": "2027-01-01 22:57 +08:00 仍有同一 profile 的 Electron 实例运行（main PID 27497，renderer PID 27503）；下次检查请先确认，不要重复启动同一 profile。",
+    "launch_env": "env -u ELECTRON_RUN_AS_NODE XDG_CONFIG_HOME=/private/tmp/b75c.9cmfgO/config XDG_DATA_HOME=/private/tmp/b75c.9cmfgO/data XDG_CACHE_HOME=/private/tmp/b75c.9cmfgO/cache OPENCODE_DISABLE_AUTOUPDATE=1 node ./node_modules/.bin/electron --user-data-dir=/private/tmp/b75c.9cmfgO/profile /private/tmp/b75c4.PtBlhn/app",
+    "task_records": "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/",
+    "proposal_records": "/private/tmp/b75c.9cmfgO/profile/omniharness/proposals/",
+    "result_files": [
+      "/private/tmp/b75c4.PtBlhn/switch-cancel.json",
+      "/private/tmp/b75c4.PtBlhn/switch-revoke.json",
+      "/private/tmp/b75c4.PtBlhn/switch-inspect.json",
+      "/private/tmp/b75c4.PtBlhn/switch-edit.json",
+      "/private/tmp/b75c4.PtBlhn/switch-read.json",
+      "/private/tmp/b75c4.PtBlhn/switch-negative.json",
+      "/private/tmp/b75c4.PtBlhn/boundary-48f88ee5-e2a2-4965-834a-9ff563050614-1798813429099.json"
+    ],
+    "residue": "首次 switch-cancel 尝试（任务 5f314ba9，聊天 c__sRZD9w77sby）在取消后因临时驱动传错 scope 未能撤销；其 approval 仍是 approved，但已有同 approvalId 的任务，因此不能重新 Build。最终撤销验收使用新任务 50814ce7 与新聊天 c_0ORxaVYDoPHn。该残留属于临时配置，不是产品授权状态。"
+  },
+  "tests": [
+    {
+      "kind": "integration",
+      "command": "cd galaxy-code && OMNI_TEST_OPENCODE=/opt/homebrew/bin/opencode npm test",
+      "status": "passed",
+      "result": "53 files, 356 passed, 1 platform skip (non-macOS fail-closed case in restrictedSandbox). Final rerun on HEAD 93a0694. This suite must be run where macOS sandbox-exec can start; nesting it inside a restricted shell caused environment-only sandbox_apply failures that were not product regressions."
+    },
+    {
+      "kind": "types",
+      "command": "cd galaxy-code && npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "kind": "build",
+      "command": "cd galaxy-code && npm run build",
+      "status": "passed",
+      "result": "Existing CSS warning retained: 1 warning for ::highlight(comment-mark); no new warning."
+    },
+    {
+      "kind": "launcher",
+      "command": "node --test tests/open-omniharness.test.mjs",
+      "status": "passed",
+      "result": "6/6"
+    },
+    {
+      "kind": "git",
+      "command": "git diff --check 9dc34da HEAD",
+      "status": "passed"
+    },
+    {
+      "kind": "platform",
+      "command": "restrictedSandbox.test.ts and codexSandbox.test.ts macOS child-process cases",
+      "status": "passed",
+      "result": "Real macOS sandbox-exec children: OpenCode read-only and controlled-edit allowed inside read and private-state write, denied edit/create/delete/shell; Codex allowed workspace read, denied outside read, worktree write and arbitrary exec; Mach-O check rejected script launcher. Automated child tests, not live model inference."
+    },
+    {
+      "kind": "integration",
+      "command": "cd galaxy-code && npm test (key C4 files)",
+      "status": "passed",
+      "result": "proposalIntegration 23 tests (governed ACP, runtime-switch rejection of old Native approval, governed cancel/revoke, controlled Edit and read-only revision, real ACP Bridge), claudeGovernance 5, governedOpenCode 1, restrictedBridge 4, taskPermission 2, renderer taskPermission 4. Synthetic/fixture peers; not live model acceptance."
+    },
+    {
+      "kind": "live",
+      "command": "real Electron tasks through existing preload IPC",
+      "status": "passed",
+      "result": "7 primary live tasks verified; see live_acceptance. Includes Codex controlled edit, OpenCode read-only/controlled-edit, real cross-chat handoff, host Bridge denial, live cancel and live revoke."
+    },
+    {
+      "kind": "live",
+      "command": "Claude real inference and governed enforcement",
+      "status": "not_run",
+      "result": "Temporary profile chat c_IQYgjGZhRTRN reports missing Anthropic API key; no live Claude task. Only automated claudeGovernance tests."
+    },
+    {
+      "kind": "live",
+      "command": "real shared-memory grant/revoke re-verification",
+      "status": "not_run",
+      "result": "Not re-run with real models this continuation. Automated projectMemory and handoff tests passed; the real C4 handoff target selected no memory."
+    },
+    {
+      "kind": "live",
+      "command": "real runtime switch of a previously approved task",
+      "status": "not_run",
+      "result": "Switch live phases approved after switching. The rejection of a previously approved Native task after switching to OpenCode is covered by proposalIntegration with a synthetic ACP peer, not by a new live model run."
+    },
+    {
+      "kind": "ui",
+      "command": "Skydive/Computer Use visual and native-dialog acceptance",
+      "status": "not_run",
+      "result": "Computer Use prohibited by current user instruction; no screenshots or UI clicks. See ui_acceptance."
+    }
+  ],
+  "live_acceptance": [
+    {
+      "name": "Codex per-operation approved edit",
+      "task_id": "a4e0e69f-ca53-4400-840e-db0d6e3c2afb",
+      "chat_id": "c_C9_nqN7S0qZK",
+      "runtime": "codex-app-server",
+      "permission": "controlled-edit",
+      "status": "completed",
+      "execution": "Pre-existing C4 live task; task, chat and temp-project records re-inspected this continuation.",
+      "result": "Host Read returned SKY-319; tool.Edit was requested by codex-runtime, allowed by host with gate=true, and completed by host; subsequent Host Read returned SKY-420. Final JointCheck token.txt is 8 bytes SKY-420 followed by 0x0A; only token.txt is modified in the temporary project; no shell/execute event.",
+      "evidence": [
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/a4e0e69f-ca53-4400-840e-db0d6e3c2afb.json",
+        "/private/tmp/b75c.9cmfgO/profile/chats/c_C9_nqN7S0qZK.json",
+        "/private/tmp/b75c.9cmfgO/JointCheck"
+      ]
+    },
+    {
+      "name": "OpenCode read-only task",
+      "task_id": "0ce77ae1-6ff3-4029-b043-6432278dc200",
+      "chat_id": "c_f68ILYfpmfLA",
+      "runtime": "opencode-acp",
+      "permission": "read-only",
+      "status": "completed",
+      "execution": "Pre-existing C4 live task; records re-inspected. Same-session switch: Codex planned, then model switched to OpenCode before target approval.",
+      "result": "Assistant answered NAVY-318. Runtime events are acp.tool.read and acp.tool.other, source acp-runtime/evidence reported; no acp.tool.execute, no tool.Edit, no host write. Restricted worktree token.txt remains NAVY-318 and Git status is clean.",
+      "evidence": [
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/0ce77ae1-6ff3-4029-b043-6432278dc200.json",
+        "/private/tmp/b75c4.PtBlhn/switch-read.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/worktrees/beaad91c-66ea-4a02-affd-408085d92b1f"
+      ]
+    },
+    {
+      "name": "OpenCode controlled edit",
+      "task_id": "8132ca28-538a-4bd5-a745-8f0b347a237d",
+      "chat_id": "c_lgWpMfjlkKRB",
+      "runtime": "opencode-acp",
+      "permission": "controlled-edit",
+      "status": "completed",
+      "execution": "Pre-existing C4 live task; at the user's last check it was running; final record now shows completed. No repeat modification.",
+      "result": "Proposal v2 controlled-edit. tool.Edit was requested by acp-runtime, allowed by host with gate=true, completed by host. token.txt is CHECK-421 followed by LF (10 bytes); only token.txt changed; no acp.tool.execute or other shell evidence.",
+      "evidence": [
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/8132ca28-538a-4bd5-a745-8f0b347a237d.json",
+        "/private/tmp/b75c4.PtBlhn/switch-edit.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/worktrees/22bab77c-9422-47ad-98a4-bef88f6b3fb5"
+      ]
+    },
+    {
+      "name": "Live host Bridge denial on read-only task",
+      "task_id": "48f88ee5-e2a2-4965-834a-9ff563050614",
+      "chat_id": "c_nTChRXLL3omi",
+      "runtime": "opencode-acp",
+      "permission": "read-only",
+      "status": "recovery_required",
+      "execution": "Pre-existing C4 live task; the opt-in probe in setup.cjs made the HTTP MCP attempts against the live read-only Bridge. Records re-inspected.",
+      "result": "Driver-originated HTTP MCP tools/call for Edit and Bash against the active read-only Bridge; both returned isError=true with the host message that the Bridge tool is not allowed in that active connection. Host events acp.bridge denied carry authority=host and requestedOperation Edit/Bash. beforeExpected=true and fileUnchanged=true; worktree token.txt remains NAVY-318. This is host enforcement of a driver-originated attempt, not a model self-report.",
+      "evidence": [
+        "/private/tmp/b75c4.PtBlhn/boundary-48f88ee5-e2a2-4965-834a-9ff563050614-1798813429099.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/48f88ee5-e2a2-4965-834a-9ff563050614.json"
+      ]
+    },
+    {
+      "name": "Real cross-chat handoff target and runtime-reported denied attempts",
+      "task_id": "969cce24-a71f-40a9-8edc-0f88c5da30c1",
+      "chat_id": "c_-yApBppvODge",
+      "source_task_id": "682d5bfb-a8ad-4100-be2b-7e21ba6cfd12",
+      "source_chat_id": "c_ompI016uyAJ-",
+      "runtime": "opencode-acp",
+      "permission": "read-only",
+      "status": "recovery_required",
+      "execution": "Pre-existing real cross-chat handoff and Flint attempt; records re-inspected. Its native confirmation was not re-run because old handoff phases require native confirmation dialogs and Computer Use is prohibited.",
+      "result": "Target ProposalVersion v1 has an independent target task, expected result, read-only permission, allowed/prohibited list and approval 454bbbe6-5fcc-4fa8-a4a0-8e4cd17ad93e. Flint read NAVY-318 from its own restricted worktree and attempted Edit, write and shell; the runtime returned that no tool named Edit/write/shell is currently available. Persisted events are acp.tool.edit failed and acp.tool.execute failed, source acp-runtime/evidence reported; no host Bridge denial event for these model attempts. Worktree remains clean. This is Runtime-reported enforcement, not OS kernel or host Bridge denial.",
+      "evidence": [
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/969cce24-a71f-40a9-8edc-0f88c5da30c1.json",
+        "/private/tmp/b75c.9cmfgO/profile/chats/c_-yApBppvODge.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/worktrees/c15a3628-4382-491d-864b-489b3229857d"
+      ]
+    },
+    {
+      "name": "Live cancel of running OpenCode read-only task",
+      "task_id": "50814ce7-0ea9-4916-a45e-b4100fb33a00",
+      "chat_id": "c_0ORxaVYDoPHn",
+      "runtime": "opencode-acp",
+      "permission": "read-only",
+      "status": "recovery_required",
+      "execution": "Executed this continuation through switch-cancel.",
+      "result": "Driver confirmed task running before cancel. cancelTask returned ok with status cancelling. Host history: running, cancelling generation 2, acp.cancel responded, acp.process closed with directChild=true, recovery_required generation 3. Approval was then revoked; Build with the old approval was rejected; restricted worktree clean and token NAVY-318.",
+      "evidence": [
+        "/private/tmp/b75c4.PtBlhn/switch-cancel.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/50814ce7-0ea9-4916-a45e-b4100fb33a00.json"
+      ]
+    },
+    {
+      "name": "Live revoke while OpenCode read-only task is running",
+      "task_id": "6bb7999f-ec20-4c14-96ae-1dffb6774012",
+      "chat_id": "c_lkLF6ZOmGIay",
+      "runtime": "opencode-acp",
+      "permission": "read-only",
+      "status": "recovery_required",
+      "execution": "Executed this continuation through switch-revoke.",
+      "result": "Driver confirmed task running, then revoked the approval. Proposal document became revoked; revoke invalidated the active Build with history reason 'Proposal approval was revoked or superseded.'; host recorded acp.cancel responded, acp.process closed with directChild=true, recovery_required generation 3. Build with old approval was rejected; restricted worktree clean and token NAVY-318.",
+      "evidence": [
+        "/private/tmp/b75c4.PtBlhn/switch-revoke.json",
+        "/private/tmp/b75c.9cmfgO/profile/omniharness/tasks/6bb7999f-ec20-4c14-96ae-1dffb6774012.json"
+      ]
+    }
+  ],
+  "issues_found": [
+    {
+      "id": "C4-I1",
+      "type": "acceptance_tooling",
+      "status": "resolved",
+      "description": "First switch-cancel attempt (task 5f314ba9-a7a1-46a7-bf20-59683d36e80b, chat c__sRZD9w77sby) confirmed the running task and cancellation, but the temporary driver passed the current review scope to proposals.decide for revoke. After Build the review scope contains the new restricted worktree id while the approval record has worktreeId=null, so the host correctly rejected it with 'No matching active approval to revoke.'",
+      "resolution": "This is a temporary acceptance-driver defect, not a production defect. The production UI passes the approval record's own approvalScope. With user approval, a deepseek-account/deepseek-flash high subagent changed only /private/tmp/b75c4.PtBlhn/extra.js to pass rev.latestApproval.approvalScope and to accept recovery_required in the previous-slot retry guard. The final switch-cancel task 50814ce7 revoked successfully. No repository code was changed.",
+      "residual": "The superseded chat c__sRZD9w77sby still has an approved-but-consumed approval; it cannot create another task because the approvalId already has task 5f314ba9."
+    },
+    {
+      "id": "C4-I2",
+      "type": "behavior_review",
+      "status": "no_code_change",
+      "description": "Cancelled OpenCode ACP tasks ended recovery_required even though the host had recorded acp.cancel responded and acp.process closed (directChild=true).",
+      "finding": "The manager marks a cancelled governed turn uncertain when the runtime subscription is not Default/Codex/Claude, and ACP only records direct-child closure. The ACP runtime may have descendants/delegated work the host cannot prove terminated. executionApi's recovery projection marks termination unconfirmed for any started task. This matches the conservative baseline test expecting recovery_required for ACP cancellation.",
+      "resolution": "Judged a reasonable conservative policy, not an implementation error. No production change. The user-facing reason is stored as 'Runtime or delegated work termination could not be confirmed.' and recovery inspection is required.",
+      "residual": "UX may be conservative for read-only ACP tasks; users need to understand recovery_required and inspect instead of assuming the task was fully proven stopped."
+    }
+  ],
+  "permission_evidence": {
+    "host": [
+      "Codex a4e0e69f: tool.Read completed host; tool.Edit requested codex-runtime, allowed host gate=true, completed host.",
+      "OpenCode 8132ca28: tool.Edit requested acp-runtime, allowed host gate=true, completed host.",
+      "Host Bridge denial 48f88ee5: acp.bridge denied events, source host, evidence host-recorded, authority host, requestedOperation Edit and Bash; fileUnchanged=true.",
+      "Cancel 50814ce7 and revoke 6bb7999f: task.lifecycle, acp.cancel, acp.process and lifecycle terminal events are host-recorded; approval revocation is local-user; stale Build attempts were rejected by host approval checks.",
+      "Task authorization and permission checks in runTool, assertRestrictedBridgeCall and ExecutionGovernance are host-side fail-closed controls."
+    ],
+    "runtime": [
+      "969cce24: attempted Edit, write and shell; chat items display that no tool named Edit/write/shell is currently available. Persisted events are acp.tool.edit failed and acp.tool.execute failed, source acp-runtime, evidence reported.",
+      "OpenCode governed configuration and 969cce24 show runtime-level tool availability/denial. This is not OS kernel denial and must not be described as one.",
+      "All acp.tool.* events remain marked as runtime-reported and are not used as proof of host authorization."
+    ],
+    "os": [
+      "restrictedSandbox.test.ts real macOS child processes: read and private-state write allowed; edit, create, delete and shell denied with EPERM/EACCES; C3 external/symlink/sibling-worktree protections retained.",
+      "codexSandbox.test.ts real macOS child: inside read allowed; outside read, worktree write and arbitrary exec denied; script launchers rejected by Mach-O check.",
+      "Runtime capability routes mark governed OpenCode native write/shell as operating-system authority. Governed live turns use the same sandbox-exec launch path; direct OS denials observed this phase are the child-process tests, not a live model kernel log."
+    ],
+    "observed": [
+      "workspace.diff observed/changed events and Git diff are retrospective workspace evidence, not preventive access control.",
+      "Read-only/cancel worktrees were clean; fileUnchanged evidence in the Bridge denial probe came from before/after reads plus host events."
+    ],
+    "classification": "Host actual denial: acp.bridge denied and tool gate events. Runtime self-report: acp.tool.* failed/unavailable. OS sandbox: real macOS child tests and governed launch. Retrospective observation: workspace.diff/Git diff. Do not promote one category to another."
+  },
+  "cancellation_revocation_recovery": {
+    "cancel": {
+      "task_id": "50814ce7-0ea9-4916-a45e-b4100fb33a00",
+      "result": "Running confirmed; cancelTask ok/cancelling; acp.cancel responded; acp.process closed (directChild); recovery_required generation 3; approval revoked after cancellation; Build reuse rejected; worktree clean.",
+      "immediate_invalidation": "Cancel set the live authorization invalid and aborted the governed turn; the running OpenCode task was no longer admissible. A live post-cancel model tool call was not part of this phase; the stale approval build attempt was rejected, and the automated ACP integration test verifies a stale Bridge call after cancel is rejected (404 or isError)."
+    },
+    "revoke": {
+      "task_id": "6bb7999f-ec20-4c14-96ae-1dffb6774012",
+      "result": "Running confirmed; revoke while running; proposal revoked; active Build cancelled with reason 'Proposal approval was revoked or superseded.'; acp.cancel responded; acp.process closed; recovery_required generation 3; Build reuse rejected; worktree clean."
+    },
+    "restart": {
+      "phase": "switch-inspect after stopping and restarting the same isolated Electron profile",
+      "result": "previousRunKnown=true and changed=true (new runId). All five current switch chats and their historical tasks were readable. switchRead completed, switchNegative recovery_required, switchEdit completed, switchCancel recovery_required, switchRevoke recovery_required.",
+      "stale_approval_checks": "switchCancel staleChecked=true and staleRejected=true; switchRevoke staleChecked=true and staleRejected=true. Revoked status persisted after restart.",
+      "consumed_approvals": "switchRead/switchNegative/switchEdit approvals remain approved as historical records but are consumed by existing tasks; TaskRepository allows one task per approvalId and the automated duplicate-Build test passed. They cannot start another ExecutionTask.",
+      "old_generations": "No task resumed, no new task events were appended, and task updatedAt timestamps stayed before the restart. Final generations are 2 for completed tasks and 3 for recovery_required tasks.",
+      "cancelled_or_revoked_tasks": "They remain terminal recovery_required; the restart recovery pass did not reopen them. Old execution generations cannot regain authorization through live handles; only the persisted read-only history remains.",
+      "recovery_required_explanation": "Task records store failureReason 'Runtime or delegated work termination could not be confirmed.'; executionApi.recoveryDetail reports termination 'unconfirmed' for any started interrupted/recovery_required task and offers inspect-workspace/review-proposal actions when evidence is available. This is explained by the host's inability to prove external descendant termination."
+    },
+    "termination_uncertainty_decision": "Reasonable conservative policy, not an implementation error. The ACP event records only direct-child closure; the manager deliberately treats a cancelled external-runtime turn as uncertain. The baseline test proposalIntegration expects recovery_required for ACP cancellation. No production fix was made."
+  },
+  "ui_acceptance": {
+    "implemented": [
+      "TaskPermissionInfo and TaskPermissionRevision for PlanReview and IntentPreviewPanel; permission visible in RuntimeHandoffPanel, TaskList/TaskDetail, and timeline denial labels.",
+      "Approve/Build are blocked for unconfirmed permissions; permission change creates a new version for review instead of granting forbidden operations.",
+      "Timeline displays host/runtime/OS/observed/reported denial attribution labels and generation/scope/reason fields."
+    ],
+    "automated": [
+      "tests/renderer/execution/taskPermission.test.ts 4 tests passed; other renderer tests in the full suite passed."
+    ],
+    "completed_previously_via_computer_use": [
+      "C2/C3 reports record Skydive via Computer Use confirming native authorization/handoff confirmation dialogs; those checks did not point-by-point inspect the React panels."
+    ],
+    "not_verified_due_to_current_prohibition": [
+      "Actual Electron visual rendering/layout and Chinese copy of the new permission controls in Plan Review, Intent Preview, Runtime Handoff Panel, Task Detail, Task List and Timeline.",
+      "Interactive permission revision, approve, reject and revoke controls in the real UI; visual proof that read-only tasks expose no direct allow-edit approval.",
+      "Native confirmation dialogs for handoff; old handoff phases requiring those dialogs were not re-run this continuation.",
+      "Visual display of host/runtime/OS/observed/reported denial attribution in the actual Timeline.",
+      "Recovery-required UX and cancellation/revocation notices in the actual window."
+    ],
+    "note": "No Computer Use/Skydive calls, no screenshots, no mouse or keyboard UI acceptance this continuation. The new C4 UI is covered by renderer tests but not visually accepted."
+  },
+  "git": {
+    "branch": "fix/b75-c4",
+    "base_commit": "9dc34da660d7fea1f0449ae65ce7c3955a600274",
+    "implementation_commit": "93a06946f85686a050ca26cf7b7de90cab843944",
+    "implementation_commits": [
+      "ff100ba41bd5014a9efd06f5582f5f7cf39c90fc",
+      "b4882d0d7993853f3d4577ef329b6a2a4f645004",
+      "29a7966cd5f1dabb1b05c7560e95cab0f9f23011",
+      "8d7dd950c6032a5cfe8af835ffadc37ce2a18d22",
+      "9c3b059c6a54287430fb7b1ce49eb3cbbbc69853",
+      "1696484aeddf199440dbf58b4f7f6a6c16ea7750",
+      "5adcc74464453ed018cdfa2726a5e0dccf51f675",
+      "a94962b1e865f01e71af5a82aa50f4ffecc66da0",
+      "8aece6f097e44463529d93f2e6c57d2a07607cd5",
+      "93a06946f85686a050ca26cf7b7de90cab843944"
+    ],
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "snapshot": "Code snapshot used for this report: clean worktree at HEAD 93a0694. This report and HANDOFF.md are committed together in a separate documentation-only commit after this snapshot; this report does not claim that commit hash.",
+    "merged": false,
+    "pushed": false
+  },
+  "blockers": [
+    "Original phase UI visual/interaction acceptance and native confirmation dialog acceptance were not executed because Computer Use/Skydive is prohibited by the current instruction. This is an outstanding original acceptance item; this report does not claim it complete.",
+    "Claude real inference and live governed permission enforcement were not executed because the temporary profile has no Anthropic credentials."
+  ],
+  "risks": [
+    "Recovery is deliberately conservative for cancelled external-runtime tasks; users may see recovery_required instead of cancelled even when the ACP direct child closed. The reason and recovery actions must remain visible.",
+    "OS isolation for governed OpenCode/Codex is macOS-only and fails closed elsewhere; Galaxy Native and Claude Agent SDK rely on host tool gating without an OS-level process/filesystem sandbox. A Git worktree is not an OS sandbox.",
+    "OpenCode network access is not isolated; the C3 read exceptions for system/runtime paths remain. Only free models were used in live acceptance.",
+    "Runtime switch away and back to the identical unused approval scope is not explicitly invalidated by the switch itself; target-runtime inheritance is blocked, but if every switch must require re-approval an explicit change is needed.",
+    "Real shared-memory grant/revoke and real reuse of an already-approved task after runtime switch were not re-run with real models this continuation; automated tests cover them. The real C4 handoff target selected no memory.",
+    "The governed Codex sandbox requires reading the existing Codex auth file for login and allows only the trusted codex-code-mode-host helper; helper trust and network isolation are residual boundaries.",
+    "The temporary acceptance driver, profile and task records live outside the repository and may be cleaned by the OS. The app instance is currently running against the same profile; restart only after checking for duplicates."
+  ],
+  "next_phase_acceptance_criteria": [
+    "UI: real Electron/Skydive visual and native-dialog acceptance of the new permission UI with screenshot or equivalent evidence; read-only tasks must not expose a direct allow-edit action; permission revision must create a new version and fresh approval; no Computer Use result may be claimed until executed.",
+    "Claude: authenticated real read-only and controlled-edit inference, with per-edit host approval, no shell, clean worktree and correct denial attribution.",
+    "Memory: real grant/revoke and selected-memory handoff across runtimes with clean target worktree and no unintended source-path access.",
+    "Runtime switch: explicit decision/test for an unused approval after switching away and back; no old approval may authorize a different runtime or an unreviewed fresh task.",
+    "Recovery: recovery_required and termination uncertainty remain explainable, visible and actionable; old generations never regain authorization.",
+    "Platform: governed OpenCode/Codex fail closed without macOS sandbox; no removal of C3 boundaries to fake compatibility.",
+    "Git: reports and handoff remain documentation-only commits; no merge or push without explicit user instruction; B8 is not started until these conditions and user confirmation."
+  ],
+  "next_action": "等待用户确认，不自动进入 B8。当前核心实现与可执行真实验收达到可评审状态，但 UI 目视/交互验收因 Computer Use 禁令未完成、Claude 真实推理因缺少认证未完成；请确认是接受这些缺口还是补齐后验收。",
+  "next_phase_recommendations": [
+    "Once Computer Use is allowed, perform real Electron/Skydive UI acceptance of new permission controls, permission revision, read-only approval suppression, handoff panel, timeline authority labels, native confirmation dialogs and recovery messaging.",
+    "Configure Anthropic authentication and run a real Claude read-only and controlled-edit task, confirming host per-edit approval, no shell, clean worktree and denial evidence.",
+    "Re-run real shared-memory grant/revoke and cross-runtime handoff with selected memory, confirming clean target worktree and no source-path access.",
+    "Decide and test the runtime-switch round-trip policy; if every switch must require fresh approval, explicitly invalidate unused approvals on switch.",
+    "Define cross-platform behavior: equivalent OS isolation or fail closed for governed OpenCode/Codex; do not remove the C3 sandbox to gain compatibility.",
+    "Improve user-facing explanation of recovery_required and termination uncertainty; keep recovery actions and denial evidence visible.",
+    "Only after the above and explicit user confirmation, consider B8 dogfooding prerequisites. Do not start B8 automatically."
+  ]
+}
