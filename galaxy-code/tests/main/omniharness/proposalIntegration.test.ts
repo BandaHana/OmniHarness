@@ -667,6 +667,75 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(own.canBuild).toBe(false)
   })
 
+  it('delivers an independently approved handoff and selected memory to the restricted ACP fixture', async () => {
+    const source = createChat()
+    const sourceReview = await plan(source, 'Review the fixture file before continuing')
+    const sourceApproval = await approve(source, sourceReview)
+    await manager.send(build(source, latest(sourceReview), sourceApproval.approvalId))
+    await idle(source)
+    const [sourceTask] = await tasks(source)
+    const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
+    const args = agent.Args
+    const binary = store.settings.accounts.opencode.binaryPath
+    const original = await readFile(join(workspace, 'fixture.txt'), 'utf8')
+    agent.Args = ['-e', `
+      const rl = require('node:readline').createInterface({input:process.stdin})
+      const send = m => process.stdout.write(JSON.stringify({jsonrpc:'2.0',...m})+'\\n')
+      let cwd
+      rl.on('line',line=>{
+        const m=JSON.parse(line)
+        if(m.method==='initialize') send({id:m.id,result:{protocolVersion:1,agentCapabilities:{mcpCapabilities:{http:true}}}})
+        if(m.method==='session/new'){cwd=m.params.cwd;send({id:m.id,result:{sessionId:'handoff-fixture'}})}
+        if(m.method==='session/prompt'){
+          send({method:'session/update',params:{sessionId:'handoff-fixture',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:JSON.stringify({cwd,prompt:m.params.prompt})}}}})
+          send({id:m.id,result:{stopReason:'end_turn'}})
+        }
+      })
+    `]
+    store.settings.accounts.opencode.binaryPath = process.execPath
+    try {
+      const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
+      const target = manager.create({ projectId: 'fixture', modelKey: model.key, effort: null, ultra: false,
+        fast: false, permissionMode: 'ask', workspace: 'worktree' })
+      const edit = await projectMemory.prepare('fixture', source.id, { action: 'add', content: 'HANDOFF_MEMORY_FIXTURE_MARKER' })
+      await projectMemory.confirm('fixture', source.id, edit.token)
+      const memory = (await projectMemory.view('fixture')).entries.at(-1)!
+      await projectMemory.sharing('fixture', 'opencode-acp', true)
+      const request = { taskId: sourceTask.taskId, targetChatId: target.id, memory: [{ id: memory.id, revision: memory.revision }] }
+      await writeFile(join(workspace, 'fixture.txt'), 'uncommitted source content for handoff\n')
+      await manager.prepareHandoffWorkspace(source.id, request)
+      const tree = target.worktree!
+      expect(await readFile(join(tree.path, 'fixture.txt'), 'utf8')).toBe(original)
+      const preview = await manager.previewHandoff(source.id, request)
+      const handoff = await manager.confirmHandoff(source.id, preview.token)
+      const review = (await manager.reviewProposal(target.id, handoff.planPath))!
+      expect(review.latestApproval).toBeNull()
+      expect(latest(review).proposalId).not.toBe(sourceApproval.proposalId)
+      await expect(manager.send(build(target, latest(review), sourceApproval.approvalId))).rejects.toThrow()
+      expect(await tasks(target)).toHaveLength(0)
+      const approval = await approve(target, review)
+      expect(approval.approvalId).not.toBe(sourceApproval.approvalId)
+      await manager.send(build(target, latest(review), approval.approvalId))
+      await idle(target)
+      const [task] = await tasks(target)
+      expect(task).toMatchObject({ status: 'completed', runtimeId: 'opencode-acp' })
+      expect((await manager['governance'].repository.get(task.taskId)).proposal.approvalId).toBe(approval.approvalId)
+      const output = manager.items(target.id).findLast((entry) => entry.kind === 'assistant')
+      if (output?.kind !== 'assistant') throw new Error('Missing ACP response')
+      const reported = JSON.parse(output.text) as { cwd: string; prompt: { text: string }[] }
+      expect(reported.cwd).toBe(tree.path)
+      expect(reported.prompt[0].text).toContain('HANDOFF_MEMORY_FIXTURE_MARKER')
+      expect(reported.prompt.map((part) => part.text).join('\n')).toContain('Re-read the relevant files in your target workspace')
+      expect((await projectMemory.view('fixture')).audits.at(-1)).toMatchObject({ state: 'attached', taskId: task.taskId,
+        recipient: { chatId: target.id, runtimeId: 'opencode-acp' }, entries: [{ id: memory.id, revision: memory.revision }] })
+    } finally {
+      disposeAllAcp()
+      agent.Args = args
+      store.settings.accounts.opencode.binaryPath = binary
+      await writeFile(join(workspace, 'fixture.txt'), original)
+    }
+  }, 15_000)
+
   it('allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build', async () => {
     const ordinary = createChat()
     await manager.send({ chatId: ordinary.id, text: 'Ordinary work', attachments: [] })
