@@ -482,12 +482,16 @@ export function acpSystemPrompt(ctx: PromptContext, toolNames: string[]): string
   return `<galaxy_system_prompt>\n${buildSystemPrompt(ctx)}\n\n# Where the tools are\n\nThe tools this prompt names (${toolNames.join(', ')}) are on the "galaxy" MCP server. Use them instead of your own tools that do the same job.\n\n${BRIDGE_TASKS_AND_ARTIFACTS}\n</galaxy_system_prompt>`
 }
 
-export function restrictedAcpSystemPrompt(ctx: PromptContext, toolNames: string[]): string {
+export function restrictedAcpSystemPrompt(ctx: PromptContext, toolNames: string[], permission?: 'read-only' | 'controlled-edit'): string {
   return [
     '<galaxy_system_prompt>',
     CORE,
     PROGRESS_UPDATES,
-    `Work in the assigned Git worktree: ${ctx.cwd}. The Galaxy MCP server offers only ${toolNames.join(', ')}. Host direct writes, terminal services and other Galaxy tools are unavailable. Use your own tools only for the requested work within the worktree and respect user permission decisions. Your own tools are controlled by OpenCode. The worktree does not provide OS isolation. Never merge or remove the worktree automatically.`,
+    permission
+      ? `Work only in the assigned Git worktree: ${ctx.cwd}. ${permission === 'controlled-edit'
+        ? 'Use galaxy.Edit for each change. Supply a V4A patch in the patch argument, enclosed in *** Begin Patch and *** End Patch. The host requests approval for changes.'
+        : 'This task is read-only. Inspect files without creating, editing or deleting them.'} Native edits and shell commands are unavailable. Never merge or remove the worktree automatically.`
+      : `Work in the assigned Git worktree: ${ctx.cwd}. The Galaxy MCP server offers only ${toolNames.join(', ')}. Host direct writes, terminal services and other Galaxy tools are unavailable. Use your own tools only for the requested work within the worktree and respect user permission decisions. Your own tools are controlled by OpenCode. The worktree does not provide OS isolation. Never merge or remove the worktree automatically.`,
     projectInstructionsBlock(ctx),
     '</galaxy_system_prompt>'
   ].filter(Boolean).join('\n\n')

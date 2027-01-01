@@ -7,6 +7,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 import { runTool, type ToolDef, type ToolEnv } from '../tools'
 import { errorMessage } from '../util'
 import { assertRestrictedBridgeCall, restrictedBridgeTools, type RestrictedBridgePolicy } from '../omniharness/runtime/restrictedPolicy'
+import { hostExecutionEvent } from '../omniharness/governance/events'
 
 interface BridgeContext {
   tools: ToolDef[]
@@ -97,7 +98,7 @@ class Bridge {
     if (restricted) await assertRestrictedBridgeCall(restricted, env)
     await this.start()
     const token = randomBytes(24).toString('base64url')
-    const selected = restricted ? restrictedBridgeTools(tools) : tools
+    const selected = restricted ? restrictedBridgeTools(tools, restricted.permission) : tools
     const context: BridgeContext = {
       tools: env.session.agentId === 'main' ? selected : selected.filter((tool) => tool.kind !== 'ask'),
       env, restricted, disposed: false
@@ -137,7 +138,18 @@ class Bridge {
       try {
         if (context.disposed) throw new Error('Bridge connection disposed.')
         if (context.restricted) {
-          await assertRestrictedBridgeCall(context.restricted, context.env, request.params.name)
+          try {
+            await assertRestrictedBridgeCall(context.restricted, context.env, request.params.name)
+          } catch (error) {
+            const execution = context.env.execution
+            if (context.restricted.permission && execution) {
+              await execution.record(hostExecutionEvent('acp.bridge', 'denied', {
+                taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+                permissionScope: context.restricted.permission, reason: 'bridge-authorization', authority: 'host'
+              }), true).catch(() => {})
+            }
+            throw error
+          }
           if (context.disposed || !context.tools.some((tool) => tool.name === request.params.name)) {
             throw new Error('Restricted ACP Bridge tool is unavailable.')
           }

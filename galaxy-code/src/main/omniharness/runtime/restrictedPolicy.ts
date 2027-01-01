@@ -1,6 +1,24 @@
 import type { ToolDef, ToolEnv } from '../../tools'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { verifyReadBoundary } from './restrictedRead'
+import type { Turn } from '../../agent/session'
+
+export type RestrictedTaskPermission = 'read-only' | 'controlled-edit'
+
+/** A governed turn must carry the complete main-issued binding. Legacy turns remain separate. */
+export function restrictedTaskPermission(turn: Pick<Turn, 'execution' | 'proposalBinding' | 'proposalSignal'>): RestrictedTaskPermission | undefined {
+  if (!turn.execution && !turn.proposalBinding && !turn.proposalSignal) return undefined
+  const scope = turn.proposalBinding?.approvalScope as { runtimeId?: unknown; workspace?: unknown; permission?: unknown } | undefined
+  if (!turn.execution || !turn.proposalSignal || !turn.proposalBinding || scope?.runtimeId !== 'opencode-acp' ||
+      scope.workspace !== 'worktree' || (scope.permission !== 'read-only' && scope.permission !== 'controlled-edit') ||
+      !turn.proposalBinding.executionWorktreeId || !turn.execution.taskId ||
+      !Number.isSafeInteger(turn.execution.generation) || turn.execution.generation < 0) {
+    throw new Error('Restricted OpenCode requires a verified task permission and execution binding.')
+  }
+  turn.proposalSignal.throwIfAborted()
+  turn.execution.assertActive()
+  return scope.permission
+}
 
 /** Keep file-changing, process, browser, memory and recursive-agent tools closed until governed. */
 export const RESTRICTED_ACP_ALLOWLIST = Object.freeze(['Ask', 'TodoWrite'] as const)
@@ -15,6 +33,23 @@ export const RESTRICTED_OPENCODE_CONFIG = JSON.stringify({
     { action: 'external_directory', resource: '*', effect: 'deny' }
   ]
 })
+
+/** Native mutations and subprocesses are never approved for governed turns.
+ * Controlled edits use the independently gated host Bridge tool.
+ */
+export function governedOpenCodeConfig(permission: RestrictedTaskPermission): string {
+  return JSON.stringify({
+    update: 'disable', snapshots: false, formatter: false,
+    permissions: [
+      { action: '*', resource: '*', effect: 'deny' },
+      ...['read', 'glob', 'grep'].map((action) => ({ action, resource: '*', effect: 'allow' })),
+      ...(permission === 'controlled-edit' ? [{ action: 'galaxy_*', resource: '*', effect: 'allow' }] : []),
+      { action: 'edit', resource: '*', effect: 'deny' },
+      { action: 'shell', resource: '*', effect: 'deny' },
+      { action: 'external_directory', resource: '*', effect: 'deny' }
+    ]
+  })
+}
 
 /** Reject explicit external paths before presenting a permission prompt. */
 export function isRestrictedExternalPermission(call: Record<string, unknown>, root: string): boolean {
@@ -41,10 +76,12 @@ export interface RestrictedBridgePolicy {
   readonly taskId: string
   readonly workspaceId: string
   readonly execution?: { readonly taskId: string; readonly generation: number }
+  readonly permission?: RestrictedTaskPermission
   readonly isActive: () => boolean
 }
 
-export function restrictedBridgeTools(tools: readonly ToolDef[]): ToolDef[] {
+export function restrictedBridgeTools(tools: readonly ToolDef[], permission?: RestrictedTaskPermission): ToolDef[] {
+  if (permission) return permission === 'controlled-edit' ? tools.filter((tool) => tool.name === 'Edit' && tool.kind === 'edit') : []
   return tools.filter((tool) =>
     (tool.name === 'Ask' && tool.kind === 'ask') || (tool.name === 'TodoWrite' && tool.kind === 'task'))
 }
@@ -62,7 +99,11 @@ export async function assertRestrictedBridgeCall(policy: RestrictedBridgePolicy,
       env.cwd !== worktree.path || env.signal.aborted || session.removed) {
     throw new Error('Restricted ACP Bridge identity or worktree is invalid.')
   }
-  if (name !== undefined && (!policy.isActive() || !RESTRICTED_ACP_ALLOWLIST.some((tool) => tool === name))) {
+  const allowed = policy.permission ? policy.permission === 'controlled-edit' && name === 'Edit'
+    : RESTRICTED_ACP_ALLOWLIST.some((tool) => tool === name)
+  if (policy.permission && (!policy.execution || !env.execution || env.runtimeId !== 'opencode-acp' ||
+      !env.proposalSignal || env.permissionMode !== 'ask')) throw new Error('Restricted ACP task permission binding is invalid.')
+  if (name !== undefined && (!policy.isActive() || !allowed)) {
     throw new Error('Restricted ACP Bridge tool is not allowed in this active connection.')
   }
   await verifyReadBoundary({ root: worktree.path, device: binding.rootDevice, inode: binding.rootInode })

@@ -34,6 +34,7 @@ export function restrictedSandboxProfile(input: {
   executable: string
   source?: string
   worktreesParent?: string
+  governed?: boolean
 }): string {
   const { root, state, executable, source, worktreesParent } = input
   for (const path of [root, state, executable, source, worktreesParent]) if (path) quote(path)
@@ -68,6 +69,10 @@ export function restrictedSandboxProfile(input: {
     `(deny file-read* (require-not (require-any ${read.join(' ')})))`,
     `(deny file-read-data (require-any ${[...ancestors].filter((path) => path !== '/').map((path) => `(literal ${quote(path)})`).join(' ')}))`,
     `(deny file-write* (require-not (require-any ${write.join(' ')})))`,
+    ...(input.governed ? [
+      `(deny file-write* (subpath ${quote(root)}))`,
+      `(deny process-exec (require-not (literal ${quote(executable)})))`
+    ] : []),
     `(deny file-write* (require-any (subpath ${quote(join(state, 'config'))}) (subpath ${quote(join(state, 'home'))})))`,
     `(deny file-read* file-write* (require-any ${excludes.join(' ')}))`
   ].join('\n')
@@ -85,6 +90,7 @@ export async function prepareRestrictedLaunch(input: {
   source?: string
   worktreesParent?: string
   config: string
+  governed?: boolean
 }): Promise<{ command: string; args: string[]; env: NodeJS.ProcessEnv }> {
   if (!restrictedSandboxSupported) throw new Error('Restricted OpenCode requires the macOS process sandbox.')
   const root = await realpath(input.root)
@@ -94,7 +100,7 @@ export async function prepareRestrictedLaunch(input: {
   if (parent !== resolve(dirname(input.state))) throw new Error('Restricted runtime state parent changed.')
   const state = join(parent, input.state.split(sep).at(-1)!)
   // Validate the policy before creating any state.
-  const profile = restrictedSandboxProfile({ root, state, executable, source: input.source, worktreesParent: input.worktreesParent })
+  const profile = restrictedSandboxProfile({ root, state, executable, source: input.source, worktreesParent: input.worktreesParent, governed: input.governed })
   let created = false
   try {
     await mkdir(state, { mode: 0o700 })
