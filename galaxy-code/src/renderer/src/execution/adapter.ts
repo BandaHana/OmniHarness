@@ -40,6 +40,7 @@ function toSummary(detail: TaskDetail): TaskSummary {
     projectId: detail.projectId,
     chatId: detail.chatId,
     proposalVersion: detail.proposalVersion,
+    permission: detail.permission,
     runtimeId: detail.runtimeId,
     status: detail.status,
     progress: detail.progress,

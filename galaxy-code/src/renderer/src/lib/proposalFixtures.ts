@@ -90,6 +90,7 @@ export const FIXTURE_V2_MARKDOWN = `## 任务目标
 export const FIXTURE_PREVIEW_V1: IntentPreview = {
   version: {
     ...FIXTURE_V1_REF,
+    permission: 'controlled-edit',
     content: FIXTURE_V1_MARKDOWN,
     parentVersion: null,
     createdAt: '2026-12-25T08:00:00.000Z',
@@ -113,6 +114,7 @@ export const FIXTURE_PREVIEW_V1: IntentPreview = {
 export const FIXTURE_PREVIEW_V2: IntentPreview = {
   version: {
     ...FIXTURE_V2_REF,
+    permission: 'controlled-edit',
     content: FIXTURE_V2_MARKDOWN,
     parentVersion: 1,
     createdAt: '2026-12-25T08:05:00.000Z',
@@ -138,6 +140,8 @@ export const FIXTURE_PREVIEW_V2: IntentPreview = {
 export const FIXTURE_PREVIEW_LEGACY: IntentPreview = {
   version: {
     ...FIXTURE_LEGACY_REF,
+    permission: 'read-only',
+    permissionUnconfirmed: true,
     content: '# 旧版方案\n\n仅包含自由文本说明，缺少六个标准章节。',
     parentVersion: null,
     createdAt: '2026-12-20T08:00:00.000Z',

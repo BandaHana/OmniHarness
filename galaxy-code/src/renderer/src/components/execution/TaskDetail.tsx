@@ -27,6 +27,7 @@ import { Button, CopyButton, IconButton, Segmented, Spinner } from '../ui'
 import { ExecutionTimeline } from './ExecutionTimeline'
 import type { TaskEstimate, TaskEvidenceProjection } from '@shared/executionExperience'
 import { ProgressPanel } from './ProgressPanel'
+import { TaskPermissionInfo } from '../TaskPermissionControl'
 import { ProposalStatusCard } from './ProposalStatusCard'
 import { formatUtcShort, isAbnormalTone, toneBadgeClass, toneDotClass, toneTextClass } from './statusStyles'
 
@@ -296,6 +297,10 @@ export function TaskDetail({
                   <dd className="selectable break-all font-mono text-muted">{task.worktreePath ?? t('Project local workspace', '项目本地工作区')}</dd>
                 </div>
               </dl>
+
+              <div className="mt-3 border-t border-line pt-2.5">
+                <TaskPermissionInfo permission={task.permission} />
+              </div>
 
               <details className="mt-3 border-t border-line pt-2.5 text-[11.5px]">
                 <summary className="cursor-pointer select-none text-subtle hover:text-fg">

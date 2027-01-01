@@ -13,7 +13,8 @@ import type {
   TimelineDisplayRow,
   TimelineEventView
 } from '../../execution/viewModels'
-import { useT } from '../../lib/i18n'
+import { useT, useZhFirstT } from '../../lib/i18n'
+import { permissionName } from '../TaskPermissionControl'
 import { cn } from '../../lib/utils'
 import { Button, Segmented, Skeleton } from '../ui'
 import { formatUtcShort, isAbnormalTone, toneBadgeClass, toneTextClass } from './statusStyles'
@@ -33,6 +34,7 @@ function SourceIcon({ event }: { event: TimelineEventView }): ReactNode {
 
 function EventRow({ event }: { event: TimelineEventView }): ReactNode {
   const t = useT()
+  const tz = useZhFirstT()
   const [detailsOpen, setDetailsOpen] = useState(Boolean(event.errorDetail))
   const metadataEntries = Object.entries(event.metadata).filter(([, value]) => value !== null && value !== undefined)
   const hasRawOp = event.operationLabel !== event.operation
@@ -40,7 +42,7 @@ function EventRow({ event }: { event: TimelineEventView }): ReactNode {
   const abnormal = isAbnormalTone(event.statusTone)
   const showEvidenceLine = Boolean(event.filePath) || (event.evidenceLabel && event.evidenceLabel !== 'Host-recorded' && event.evidenceLabel !== 'Unverified self-report')
   const sourceLabel = event.sourceCategory === 'host'
-    ? t(event.sourceLabel, 'Host 已验证')
+    ? t(event.sourceLabel, '宿主记录')
     : event.sourceCategory === 'workspace'
       ? t(event.sourceLabel, 'Workspace 观测')
       : t(event.sourceLabel, 'Agent 自报')
@@ -75,8 +77,36 @@ function EventRow({ event }: { event: TimelineEventView }): ReactNode {
     </div>
   )
 
+  const denialLabels = {
+    host: tz('宿主实际拒绝', 'Host enforced denial'),
+    runtime: tz('Runtime 自身拒绝', 'Runtime enforced denial'),
+    os: tz('操作系统沙箱拒绝', 'OS sandbox denial'),
+    observed: tz('事后观测', 'Retrospective observation'),
+    reported: tz('自报拒绝，未验证', 'Reported denial, unverified')
+  }
+  const permission = event.metadata.permission ?? event.metadata.permissionScope
+  const scope = permission === 'read-only' || permission === 'controlled-edit'
+    ? tz(permissionName(permission, true), permissionName(permission, false)) : permission
+  const generation = event.metadata.generation ?? event.metadata.executionGeneration
+  const reason = event.metadata.reason
+  const reasonLabels: Record<string, string> = {
+    'bridge-authorization': tz('交接授权无效或已失效', 'Bridge authorization invalid or expired'),
+    'task-permission': tz('任务权限不允许此操作', 'Operation outside task permission'),
+    'task-authorization': tz('任务授权无效或已失效', 'Task authorization invalid or expired'),
+    'native-operation-denied': tz('原生操作被拒绝', 'Native operation denied'),
+    gate: tz('执行权限校验未通过', 'Execution permission gate rejected the operation')
+  }
+
   const rowBody = (
     <>
+      {event.denialAuthority && <div className="mt-1 space-y-0.5 rounded border border-warn/30 bg-warn/8 p-2 text-[11.5px] text-fg">
+        <div className="font-medium text-warn">{denialLabels[event.denialAuthority]}</div>
+        <div>{tz('任务', 'Task')} · {event.taskId} · {event.runtimeId}</div>
+        <div>{tz('操作', 'Operation')} · {event.operation}</div>
+        {generation != null && <div>{tz('执行代际', 'Generation')} · {String(generation)}</div>}
+        {scope != null && <div>{tz('权限范围', 'Permission scope')} · {String(scope)}</div>}
+        {reason != null && <div>{tz('拒绝原因', 'Denial reason')} · {reasonLabels[String(reason)] ?? String(reason)}</div>}
+      </div>}
       {showEvidenceLine && (
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
           {event.evidenceLabel && event.evidenceLabel !== 'Host-recorded' && event.evidenceLabel !== 'Unverified self-report' && <span>{evidenceLabel}</span>}
@@ -180,7 +210,7 @@ export function ExecutionTimeline({
           onChange={onSourceFilterChange}
           options={[
             { value: 'all', label: t('All sources', '全部来源') },
-            { value: 'host', label: t('Host', 'Host 已验证') },
+            { value: 'host', label: t('Host', '宿主记录') },
             { value: 'workspace', label: t('Workspace', 'Workspace 观测') },
             { value: 'agent', label: t('Agent', 'Agent 自报') }
           ]}
