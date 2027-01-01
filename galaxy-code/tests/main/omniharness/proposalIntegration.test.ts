@@ -885,4 +885,114 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     }
   }, 20_000)
 
+  it.runIf(process.platform === 'darwin')('enforces controlled Edit and a later read-only revision through the real ACP bridge', async () => {
+    const chat = createChat()
+    await plan(chat)
+    const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
+    const originalArgs = agent.Args
+    const originalBinary = store.settings.accounts.opencode.binaryPath
+    agent.Args = ['-e', `
+      const fs = require('node:fs')
+      const path = require('node:path')
+      const rl = require('node:readline').createInterface({ input: process.stdin })
+      const send = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\\n')
+      const marker = path.join(process.env.TMPDIR, '${chat.id}')
+      let bridge
+      rl.on('line', line => {
+        const m = JSON.parse(line)
+        if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } } } })
+        if (m.method === 'session/new') {
+          bridge = m.params.mcpServers[0].url
+          send({ id: m.id, result: { sessionId: 'edit-fixture' } })
+        }
+        if (m.method === 'session/prompt') {
+          fs.writeFileSync(marker + '.url', bridge)
+          let sent = false
+          const timer = setInterval(() => {
+            if (!sent && fs.existsSync(marker + '.request')) {
+              sent = true
+              const patch = fs.readFileSync(marker + '.request', 'utf8')
+              void fetch(bridge, {
+                method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+                body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'Edit', arguments: { patch } } })
+              }).then(r => r.text()).then(text => fs.writeFileSync(marker + '.response', text))
+                .catch(() => fs.writeFileSync(marker + '.response', 'fixture request failed'))
+            }
+            if (!fs.existsSync(marker + '.done')) return
+            clearInterval(timer)
+            send({ id: m.id, result: { stopReason: 'end_turn' } })
+          }, 25)
+        }
+      })
+    `]
+    store.settings.accounts.opencode.binaryPath = process.execPath
+    const stateRoot = join(store.dataDir, 'omniharness', 'runtime-state')
+    const marker = async (previous = ''): Promise<{ url: string; done: string }> => {
+      for (const state of await readdir(stateRoot)) {
+        const path = join(stateRoot, state, 'tmp', chat.id)
+        const url = await readFile(path + '.url', 'utf8').catch(() => '')
+        if (url.startsWith('http:') && url !== previous) return { url, done: path + '.done' }
+      }
+      throw new Error('ACP fixture bridge not yet available.')
+    }
+    const call = async (fixture: { done: string }, patch: string): Promise<string> => {
+      const base = fixture.done.slice(0, -'.done'.length)
+      await writeFile(base + '.request', patch)
+      let response = ''
+      await vi.waitFor(async () => {
+        response = await readFile(base + '.response', 'utf8')
+        expect(response).toContain('isError')
+      }, { timeout: 10000 })
+      return response
+    }
+    try {
+      manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
+      const initial = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
+      const editable = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
+      const approval = await approve(chat, editable)
+      await manager.send(build(chat, latest(editable), approval.approvalId))
+      let first!: { url: string; done: string }
+      await vi.waitFor(async () => { first = await marker() }, { timeout: 10000 })
+      const patch = '*** Begin Patch\n*** Add File: acp-governed-edit.txt\n+approved ACP edit\n*** End Patch'
+      const response = call(first, patch)
+      await vi.waitFor(() => expect(chat.status).toBe('awaiting'), { timeout: 7000 })
+      const item = manager.items(chat.id).findLast((entry): entry is ToolItem => entry.kind === 'tool' && entry.name === 'Edit' && entry.status === 'awaiting')
+      if (!item?.approval) throw new Error('Missing ACP host Edit approval.')
+      await expect(readFile(join(chat.worktree!.path, 'acp-governed-edit.txt'))).rejects.toThrow('ENOENT')
+      manager.approve(chat.id, item.approval.id, 'allow')
+      expect(await response).toContain('"isError":false')
+      expect(await readFile(join(chat.worktree!.path, 'acp-governed-edit.txt'), 'utf8')).toContain('approved ACP edit')
+      await writeFile(first.done, '')
+      await idle(chat)
+      const [editTask] = await tasks(chat)
+      expect(editTask).toMatchObject({ status: 'completed', permission: 'controlled-edit' })
+      expect(await taskEvents(editTask.taskId)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'allowed' }),
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'completed' })
+      ]))
+
+      const readonly = (await manager.reviseProposalPermission(chat.id, latest(editable), 'read-only'))!
+      const readonlyApproval = await approve(chat, readonly)
+      await expect(manager.send(build(chat, latest(readonly), approval.approvalId))).rejects.toThrow()
+      await manager.send(build(chat, latest(readonly), readonlyApproval.approvalId))
+      let second!: { url: string; done: string }
+      await vi.waitFor(async () => { second = await marker(first.url) }, { timeout: 10000 })
+      const denied = await call(second, '*** Begin Patch\n*** Add File: forbidden-acp.txt\n+forbidden\n*** End Patch')
+      expect(denied).toContain('"isError":true')
+      expect(chat.status).not.toBe('awaiting')
+      await expect(readFile(join(chat.worktree!.path, 'forbidden-acp.txt'))).rejects.toThrow('ENOENT')
+      await writeFile(second.done, '')
+      await idle(chat)
+      const readTask = (await tasks(chat)).find((task) => task.proposalVersion === latest(readonly).version)!
+      expect(readTask).toMatchObject({ status: 'completed', permission: 'read-only' })
+      expect(await taskEvents(readTask.taskId)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.bridge', status: 'denied' })
+      ]))
+    } finally {
+      disposeAllAcp()
+      agent.Args = originalArgs
+      store.settings.accounts.opencode.binaryPath = originalBinary
+    }
+  }, 30000)
+
 })
