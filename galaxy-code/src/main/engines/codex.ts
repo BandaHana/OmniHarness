@@ -120,7 +120,9 @@ async function activeServers(rpc: RpcProcess, cwd: string): Promise<string[]> {
 }
 
 async function readOnlyProcess(cwd: string, signal: AbortSignal, governed = false): Promise<RpcProcess> {
-  let rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal, governed)
+  const launchArgs = governed ? [...READ_ONLY_ARGS, '--disable', 'code_mode_host', '--disable', 'shell_tool',
+    '--disable', 'unified_exec', '--disable', 'shell_snapshot'] : READ_ONLY_ARGS
+  let rpc = await startCodexProcess(launchArgs, cwd, signal, governed)
   const stop = (): void => rpc.kill()
   signal.addEventListener('abort', stop, { once: true })
   try {
@@ -130,7 +132,7 @@ async function readOnlyProcess(cwd: string, signal: AbortSignal, governed = fals
       rpc.kill()
       if (!await rpc.waitForClose(2500)) throw new Error('无法确认 Codex 配置检查进程已退出。')
       const overrides = names.flatMap((name) => ['-c', 'mcp_servers.' + name + '.enabled=false'])
-      rpc = await startCodexProcess([...READ_ONLY_ARGS, ...overrides], cwd, signal, governed)
+      rpc = await startCodexProcess([...launchArgs, ...overrides], cwd, signal, governed)
       if ((await activeServers(rpc, cwd)).length) throw new Error('Codex MCP 服务仍在启用，已停止只读会话。')
     }
     signal.throwIfAborted()
