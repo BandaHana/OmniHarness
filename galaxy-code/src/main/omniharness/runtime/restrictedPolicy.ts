@@ -2,8 +2,9 @@ import type { ToolDef, ToolEnv } from '../../tools'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { verifyReadBoundary } from './restrictedRead'
 import type { Turn } from '../../agent/session'
+import type { TaskPermission } from '@shared/proposals'
 
-export type RestrictedTaskPermission = 'read-only' | 'controlled-edit'
+export type RestrictedTaskPermission = TaskPermission
 
 /** A governed turn must carry the complete main-issued binding. Legacy turns remain separate. */
 export function restrictedTaskPermission(turn: Pick<Turn, 'execution' | 'proposalBinding' | 'proposalSignal'>): RestrictedTaskPermission | undefined {
@@ -12,7 +13,8 @@ export function restrictedTaskPermission(turn: Pick<Turn, 'execution' | 'proposa
   if (!turn.execution || !turn.proposalSignal || !turn.proposalBinding || scope?.runtimeId !== 'opencode-acp' ||
       scope.workspace !== 'worktree' || (scope.permission !== 'read-only' && scope.permission !== 'controlled-edit') ||
       !turn.proposalBinding.executionWorktreeId || !turn.execution.taskId ||
-      !Number.isSafeInteger(turn.execution.generation) || turn.execution.generation < 0) {
+      !Number.isSafeInteger(turn.execution.generation) || turn.execution.generation < 1 ||
+      turn.execution.permission !== scope.permission) {
     throw new Error('Restricted OpenCode requires a verified task permission and execution binding.')
   }
   turn.proposalSignal.throwIfAborted()

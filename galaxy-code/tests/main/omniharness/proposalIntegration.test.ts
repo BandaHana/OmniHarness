@@ -10,7 +10,7 @@ import { AcpAgents } from '@shared/acp-registry'
 import { manager } from '../../../src/main/agent/manager'
 import { store } from '../../../src/main/store'
 import { disposeAllAcp } from '../../../src/main/engines/acp'
-import { bridge } from '../../../src/main/services/bridge'
+import { auditBridgeOperation, bridge } from '../../../src/main/services/bridge'
 import { planDraftPath } from '../../../src/main/omniharness/collaboration/planDraft'
 import { ProposalRepository } from '../../../src/main/omniharness/collaboration/proposalRepository'
 import { ProposalManager } from '../../../src/main/omniharness/collaboration/proposalManager'
@@ -900,6 +900,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       let bridge
       rl.on('line', line => {
         const m = JSON.parse(line)
+        if (m.id === 9001 && m.error) fs.writeFileSync(marker + '.native-denied', JSON.stringify(m.error))
         if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true } } } })
         if (m.method === 'session/new') {
           bridge = m.params.mcpServers[0].url
@@ -907,6 +908,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
         }
         if (m.method === 'session/prompt') {
           fs.writeFileSync(marker + '.url', bridge)
+          send({ id: 9001, method: 'fs/write_text_file', params: { sessionId: 'edit-fixture', path: 'forbidden-native.txt', content: 'forbidden' } })
           let sent = false
           const timer = setInterval(() => {
             if (!sent && fs.existsSync(marker + '.request')) {
@@ -953,6 +955,13 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       await manager.send(build(chat, latest(editable), approval.approvalId))
       let first!: { url: string; done: string }
       await vi.waitFor(async () => { first = await marker() }, { timeout: 10000 })
+      await vi.waitFor(async () => {
+        expect(await readFile(first.done.slice(0, -'.done'.length) + '.native-denied', 'utf8')).toContain('Method not supported')
+      }, { timeout: 10000 })
+      await expect(readFile(join(chat.worktree!.path, 'forbidden-native.txt'))).rejects.toThrow('ENOENT')
+      expect(runtimeCapabilityRegistry.latest('opencode-acp')?.hostApprovalCapability).toEqual(expect.arrayContaining([
+        expect.objectContaining({ route: 'acp.bridge.gate', availability: 'enabled', enforcement: 'pre-operation' })
+      ]))
       const patch = '*** Begin Patch\n*** Add File: acp-governed-edit.txt\n+approved ACP edit\n*** End Patch'
       const response = call(first, patch)
       await vi.waitFor(() => expect(chat.status).toBe('awaiting'), { timeout: 7000 })
@@ -968,7 +977,10 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       expect(editTask).toMatchObject({ status: 'completed', permission: 'controlled-edit' })
       expect(await taskEvents(editTask.taskId)).toEqual(expect.arrayContaining([
         expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'allowed' }),
-        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'completed' })
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'tool.Edit', status: 'completed' }),
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.fs.write_text_file', status: 'denied',
+          metadata: expect.objectContaining({ taskId: editTask.taskId, generation: expect.any(Number),
+            permissionScope: 'controlled-edit', authority: 'host', reason: 'native-write-disabled' }) })
       ]))
 
       const readonly = (await manager.reviseProposalPermission(chat.id, latest(editable), 'read-only'))!
@@ -986,8 +998,12 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const readTask = (await tasks(chat)).find((task) => task.proposalVersion === latest(readonly).version)!
       expect(readTask).toMatchObject({ status: 'completed', permission: 'read-only' })
       expect(await taskEvents(readTask.taskId)).toEqual(expect.arrayContaining([
-        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.bridge', status: 'denied' })
+        expect.objectContaining({ eventType: 'HostExecutionEvent', operation: 'acp.bridge', status: 'denied',
+          metadata: expect.objectContaining({ taskId: readTask.taskId, generation: expect.any(Number),
+            permissionScope: 'read-only', authority: 'host', reason: 'bridge-authorization', requestedOperation: 'Edit' }) })
       ]))
+      expect(auditBridgeOperation('Bash')).toBe('Bash')
+      expect(auditBridgeOperation('/private/secret')).toBe('unknown')
     } finally {
       disposeAllAcp()
       agent.Args = originalArgs

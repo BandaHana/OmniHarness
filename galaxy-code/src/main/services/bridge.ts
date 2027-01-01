@@ -31,6 +31,12 @@ export interface BridgeHandle {
 
 export const BRIDGE_SERVER_NAME = 'galaxy'
 
+// Audit only known tool names. Untrusted names may contain paths or secrets.
+const AUDIT_TOOL_NAMES = new Set(['Edit', 'Bash', 'Read', 'List', 'Grep', 'Glob', 'Delete', 'Ask', 'TodoWrite'])
+export function auditBridgeOperation(name: string): string {
+  return AUDIT_TOOL_NAMES.has(name) ? name : 'unknown'
+}
+
 /**
  * Relays MCP between stdio and the bridge's HTTP endpoint, for clients that only start stdio servers. Each line on
  * stdin is posted as is; a JSON reply, or each event of a streamed one, goes back as a line on stdout.
@@ -145,7 +151,8 @@ class Bridge {
             if (context.restricted.permission && execution) {
               await execution.record(hostExecutionEvent('acp.bridge', 'denied', {
                 taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
-                permissionScope: context.restricted.permission, reason: 'bridge-authorization', authority: 'host'
+                permissionScope: context.restricted.permission, reason: 'bridge-authorization', authority: 'host',
+                requestedOperation: auditBridgeOperation(request.params.name)
               }), true).catch(() => {})
             }
             throw error

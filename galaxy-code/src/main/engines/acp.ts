@@ -905,7 +905,13 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
       case 'fs/write_text_file': {
         if (restricted) {
           if (execution) {
-            try { await assertActive(params); await execution.record(hostExecutionEvent('acp.fs.write_text_file', 'denied')) }
+            try {
+              await assertActive(params)
+              await execution.record(hostExecutionEvent('acp.fs.write_text_file', 'denied', {
+                taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+                permissionScope: restricted.permission ?? 'legacy', reason: 'native-write-disabled', authority: 'host'
+              }), true)
+            }
             catch { /* The hard denial also applies to stale or unauditable requests. */ }
           }
           throw new RpcError(`Method not supported: ${method}`, -32601)

@@ -22,6 +22,30 @@ describe('restricted OpenCode launch policy', () => {
     expect(() => restrictedTaskPermission({ execution: {} } as never)).toThrow()
   })
 
+  it('requires the execution permission and positive generation to match the approved scope', () => {
+    const assertActive = vi.fn()
+    const turn = {
+      execution: { taskId: 'task', generation: 1, permission: 'read-only', assertActive },
+      proposalSignal: new AbortController().signal,
+      proposalBinding: { executionWorktreeId: 'workspace', approvalScope: {
+        runtimeId: 'opencode-acp', workspace: 'worktree', permission: 'read-only'
+      } }
+    }
+    expect(restrictedTaskPermission(turn as never)).toBe('read-only')
+    expect(assertActive).toHaveBeenCalledOnce()
+    for (const execution of [
+      { ...turn.execution, permission: 'controlled-edit' },
+      { ...turn.execution, generation: 0 },
+      { ...turn.execution, generation: -1 },
+      { ...turn.execution, generation: NaN }
+    ]) {
+      expect(() => restrictedTaskPermission({ ...turn, execution } as never)).toThrow('verified task permission')
+    }
+    const cancelled = new AbortController()
+    cancelled.abort()
+    expect(() => restrictedTaskPermission({ ...turn, proposalSignal: cancelled.signal } as never)).toThrow()
+  })
+
   it.runIf(process.platform === 'darwin').each(['read-only', 'controlled-edit'] as const)(
     'denies child writes, deletion, creation and shell for %s while allowing private state and worktree reads', async (permission) => {
     const base = await realpath(await mkdtemp(join(tmpdir(), 'governed-boundary-')))

@@ -142,8 +142,13 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
       ['Desktop actions can affect files outside the workspace.']),
     delegated('externalToolControl', 'Browser', 'main/tools/galaxy.ts#browserTool.execute',
       ['Browser effects are not covered by file-level approval.']),
-    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host', config.acp?.restrictedPolicy ? 'disabled' : 'enabled', 'pre-operation',
-      'main/tools/index.ts#runTool; main/agent/approval.ts#gate', gateLimits),
+    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host',
+      config.acp?.restrictedPolicy ? (config.acp.restrictedPolicy.active &&
+        config.acp.restrictedPolicy.taskPermission === 'controlled-edit' && config.acp.restrictedPolicy.hostEditOnly &&
+        config.acp.restrictedPolicy.bridgeAllowlist.includes('Edit') ? 'enabled' : 'disabled') : 'enabled', 'pre-operation',
+      'main/tools/index.ts#runTool; main/agent/approval.ts#gate',
+      config.acp?.restrictedPolicy?.taskPermission === 'controlled-edit' && config.acp.restrictedPolicy.hostEditOnly
+        ? ['Controlled Edit requires a fresh host approval for each operation.'] : gateLimits),
     route('externalToolControl', `${prefix}.catalog`, 'restricted', 'host', config.tools === null ? 'unknown' : 'enabled',
       'pre-operation', bridge ? 'main/services/bridge.ts#register' : 'main/tools/index.ts#toolsForMode',
       [config.acp?.restrictedPolicy ? 'Restricted Bridge validates the active connection, task, worktree and tool name before runTool.' :
