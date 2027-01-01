@@ -5,6 +5,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { runTool, type ToolDef, type ToolEnv } from '../tools'
+import type { ToolKind } from '@shared/types'
 import { errorMessage } from '../util'
 import { assertRestrictedBridgeCall, restrictedBridgeTools, type RestrictedBridgePolicy } from '../omniharness/runtime/restrictedPolicy'
 
@@ -29,6 +30,26 @@ export interface BridgeHandle {
 }
 
 export const BRIDGE_SERVER_NAME = 'galaxy'
+
+const READ_ONLY_BRIDGE_KINDS = new Set<ToolKind>(['read', 'grep', 'glob', 'list', 'lint', 'websearch', 'webfetch'])
+
+export function bridgeToolDescriptor(tool: Pick<ToolDef, 'name' | 'kind' | 'description' | 'parameters'>) {
+  return {
+    name: tool.name,
+    description: tool.description,
+    inputSchema: tool.parameters as { type: 'object'; properties?: Record<string, unknown> },
+    ...(READ_ONLY_BRIDGE_KINDS.has(tool.kind)
+      ? {
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: tool.kind === 'websearch' || tool.kind === 'webfetch'
+          }
+        }
+      : {})
+  }
+}
 
 /**
  * Relays MCP between stdio and the bridge's HTTP endpoint, for clients that only start stdio servers. Each line on
@@ -126,11 +147,7 @@ class Bridge {
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       if (context.disposed) throw new Error('Bridge connection disposed.')
       if (context.restricted) await assertRestrictedBridgeCall(context.restricted, context.env)
-      return { tools: context.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.parameters as { type: 'object'; properties?: Record<string, unknown> }
-      })) }
+      return { tools: context.tools.map(bridgeToolDescriptor) }
     })
 
     server.setRequestHandler(CallToolRequestSchema, async (request) => {

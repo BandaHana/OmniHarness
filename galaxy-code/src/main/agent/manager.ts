@@ -697,6 +697,17 @@ class ChatManager {
       // Another agent's options mean nothing here.
       allowed.acpConfig = patch.acpConfig ?? {}
       allowed.acpOptions = []
+      allowed.usage = { ...session.chat.usage, contextWindow: undefined }
+    } else if (patch.acpConfig !== undefined) {
+      const prev = session.chat.acpConfig ?? {}
+      const modelOptionIds = new Set(
+        (session.chat.acpOptions ?? []).filter((o) => o.category === 'model' || o.id === 'model').map((o) => o.id)
+      )
+      modelOptionIds.add('model')
+      const changedModel = [...modelOptionIds].some(
+        (id) => Object.prototype.hasOwnProperty.call(patch.acpConfig!, id) && patch.acpConfig![id] !== prev[id]
+      )
+      if (changedModel) allowed.usage = { ...session.chat.usage, contextWindow: undefined }
     }
     session.patchChat(allowed)
     return session.chat

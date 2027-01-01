@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Maximize2, Minus } from 'lucide-react'
-import type { Item, ToolItem } from '@shared/types'
+import type { Item } from '@shared/types'
 import type { ProposalReview, ProposalDecisionInput } from '@shared/proposals'
 import { PLAN_ARTIFACT, artifactName } from '@shared/artifacts'
 import { buildPlan, planInfo } from '../lib/plan'
@@ -135,7 +135,16 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
   )
 }
 
-const isPlanWrite = (item: Item): item is ToolItem => item.kind === 'tool' && (item.tool === 'edit' || item.tool === 'create') && item.status === 'done' && !!item.meta?.diffs?.some((diff) => artifactName(diff.path)?.toLowerCase() === PLAN_ARTIFACT)
+export function planWritePath(item: Item): string | null {
+  if (item.kind !== 'tool' || item.status !== 'done') return null
+  if (item.tool === 'edit' || item.tool === 'create') {
+    return item.meta?.diffs?.find((diff) => artifactName(diff.path)?.toLowerCase() === PLAN_ARTIFACT)?.path ?? null
+  }
+  if (item.tool === 'present') {
+    return item.meta?.files?.find((file) => artifactName(file.path)?.toLowerCase() === PLAN_ARTIFACT)?.path ?? null
+  }
+  return null
+}
 
 /** Above the message box once a plan is written and not yet built: its name, its overview, and Build. */
 export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | null }): ReactNode {
@@ -146,7 +155,8 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
     for (let index = items.length - 1; index >= 0; index--) {
       const item = items[index]
       if (item.kind === 'user' && item.plan && !managed) return null
-      if (isPlanWrite(item)) return { item, path: item.meta!.diffs!.find((diff) => artifactName(diff.path)?.toLowerCase() === PLAN_ARTIFACT)!.path }
+      const path = planWritePath(item)
+      if (path) return { item, path }
     }
     return null
   }, [items, managed])
@@ -166,9 +176,9 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
   const summary = info ?? { name: t('Saved Proposal', '已保存方案'), overview: '' }
   if (collapsed) {
     return (
-      <div className="plan-review pop-in mb-2 flex items-center gap-3 rounded-2xl border border-line bg-elev py-2 pl-5 pr-2.5 text-[15px]">
+      <div className="plan-review pop-in mb-2 flex items-center gap-3 rounded-2xl border border-accent/40 bg-elev py-2 pl-5 pr-2.5 text-[15px]">
         <button type="button" onClick={() => useStore.getState().openFile(latest.path)} className="min-w-0 flex-1 truncate text-left">
-          <span className="text-muted">{t('Review Plan', '审阅方案')}</span>
+          <span className="font-medium text-accent">{t('Pre-work Alignment · Review Plan', '工作前对齐 · 待审阅方案')}</span>
           <span className="ml-2 text-fg">{summary.name === 'Plan' ? t('Plan', '实施方案') : summary.name}</span>
         </button>
         <BuildButton path={latest.path} root={root} size="sm" />
@@ -179,15 +189,18 @@ export function ReviewPlanCard({ items, root }: { items: Item[]; root: string | 
     )
   }
   return (
-    <div className="plan-review pop-in mb-2 rounded-xl border border-line-strong/75 bg-elev px-4 pb-3 pt-3 text-[13.5px] text-fg">
+    <div className="plan-review pop-in mb-2 rounded-xl border border-accent/40 bg-elev px-4 pb-3 pt-3 text-[13.5px] text-fg">
       <div className="flex items-center gap-2">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-fg" aria-hidden="true" />
-        <span className="shrink-0 text-[11.5px] font-medium text-muted">{t('Review Plan', '审阅方案')}</span>
+        <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        <span className="shrink-0 text-[11.5px] font-semibold text-accent">{t('Pre-work Alignment · Review Plan', '工作前对齐 · 待审阅方案')}</span>
         <span className="text-subtle">·</span>
         <span className="min-w-0 flex-1 truncate font-medium text-fg">{summary.name === 'Plan' ? t('Plan', '实施方案') : summary.name}</span>
         <button type="button" aria-label={t('Minimize plan', '收起方案')} title={t('Minimize', '收起')} onClick={() => setCollapsed(true)} className="ml-auto flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg">
           <Minus size={14} />
         </button>
+      </div>
+      <div className="mt-1.5 text-[12px] text-muted">
+        {t('Review the goal, scope, and assumptions, then approve before Build.', '核对目标、修改范围与假设，审阅批准后再执行。')}
       </div>
       {summary.overview && (
         <button type="button" onClick={() => useStore.getState().openFile(latest.path)} title={t('Open the plan', '打开方案')} className="mt-1.5 block w-full cursor-pointer text-left">

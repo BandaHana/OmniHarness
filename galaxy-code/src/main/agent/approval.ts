@@ -145,6 +145,56 @@ function specialRead(path: string): boolean {
   ].some((root) => inside(root, path)) || /[/\\]\.claude[/\\]projects[/\\][^/\\]+[/\\]memory([/\\]|$)/.test(path)
 }
 
+const READ_PATH_KEYS = ['path', 'file_path', 'filePath', 'file', 'target_file', 'absolute_path', 'AbsolutePath', 'directory', 'dir', 'notebook_path'] as const
+
+/** Collects candidate target paths from a read/search tool action or ACP locations list. */
+export function extractReadPaths(action: Record<string, unknown>, locations?: readonly { path?: unknown }[]): string[] {
+  const paths: string[] = []
+  const push = (value: unknown): void => {
+    if (typeof value === 'string' && value.trim()) paths.push(value.trim())
+  }
+  if (Array.isArray(locations)) {
+    for (const loc of locations) push(loc?.path)
+  }
+  const collect = (value: Record<string, unknown>): void => {
+    for (const key of READ_PATH_KEYS) push(value[key])
+  }
+  collect(action)
+  if (action.input && typeof action.input === 'object' && !Array.isArray(action.input)) {
+    collect(action.input as Record<string, unknown>)
+  }
+  return [...new Set(paths)]
+}
+
+/** True when `rawPath` resolves strictly inside `cwd` or an internal Galaxy Code read directory (symlinks checked). */
+export async function isPathInsideWorkspaceOrSpecial(cwd: string, rawPath: string): Promise<boolean> {
+  if (!rawPath || !rawPath.trim()) return false
+  try {
+    const abs = resolvePath(cwd, rawPath)
+    const phys = await physicalPath(abs)
+    const root = await realpath(cwd)
+    if (inside(cwd, abs) && inside(root, phys)) return true
+    return specialRead(abs) && specialRead(phys)
+  } catch {
+    return false
+  }
+}
+
+async function workspaceRead(session: Session, request: GateRequest): Promise<boolean> {
+  if (request.kind !== 'read' && request.kind !== 'grep' && request.kind !== 'glob' && request.kind !== 'list') return false
+  try {
+    const cwd = await session.cwd()
+    const paths = extractReadPaths(request.action)
+    if (request.kind === 'read' && paths.length === 0) return false
+    for (const path of paths) {
+      if (!await isPathInsideWorkspaceOrSpecial(cwd, path)) return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Reads, searches and listings outside the working directory go through the gate, except the special places above. */
 export function outsideReadApproval(cwd: string, rawPath: unknown, tool: string, input: Record<string, unknown>): Omit<GateRequest, 'itemId' | 'kind'> | null {
   if (typeof rawPath !== 'string' || !rawPath.trim()) return null
@@ -184,6 +234,7 @@ export async function gate(session: Session, mode: PermissionMode, request: Gate
   if (mode === 'full') return { allowed: true }
   // Looking at files inside the project is never worth a question, whatever the mode.
   if (request.kind === 'bash' && typeof request.action.command === 'string' && await readsOnlyInProject(request.action.command, await session.cwd()).catch(() => false)) return { allowed: true }
+  if (await workspaceRead(session, request)) return { allowed: true }
   if (mode === 'accept-edits' && await workspaceEdit(session, request)) return { allowed: true }
   if (session.isSessionAllowed(request.sessionKey)) return { allowed: true }
 

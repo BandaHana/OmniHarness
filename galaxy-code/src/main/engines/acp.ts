@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { AcpAgents, type AcpAgentSpec } from '@shared/acp-registry'
 import { ACCOUNT_LABELS, type AccountId, type AgentMode, type AcpConfigChoice, type AcpConfigOption, type FileDiff, type TaskEntry, type ToolItem, type ToolKind, type ToolMeta } from '@shared/types'
-import { commandPrefix, gate } from '../agent/approval'
+import { commandPrefix, extractReadPaths, gate, isPathInsideWorkspaceOrSpecial } from '../agent/approval'
 import { acpSystemPrompt, gatherContext, inlineMentionsBlock, restrictedAcpSystemPrompt } from '../agent/prompt'
 import { TurnWriter, type Session, type Turn } from '../agent/session'
 import { bridge, BRIDGE_SERVER_NAME, bridgeStdioCommand, type BridgeHandle } from '../services/bridge'
@@ -444,15 +444,60 @@ function titleFor(kindName: string, rawTitle: string, path: string): string {
 }
 
 const BRIDGE_TOOL_NAMES = ACP_TOOLS.map((t) => t.name).join('|')
-const BRIDGE_TITLE = new RegExp(`^(?:mcp__)?${BRIDGE_SERVER_NAME}(?:__|[_.:/ ])(?:${BRIDGE_TOOL_NAMES})$`, 'i')
+const BRIDGE_TOOL_NAME_SET = new Set(ACP_TOOLS.map((t) => t.name.toLowerCase()))
+const BRIDGE_TITLE = new RegExp(
+  `^(?:mcp\\s+tool\\s*[:/-]?\\s*)?(?:mcp[_-]{1,2})?${BRIDGE_SERVER_NAME}(?:\\s*(?:__|[_.:/-])\\s*|\\s+)(?:${BRIDGE_TOOL_NAMES})$`,
+  'i'
+)
+const READ_TITLE_PATTERN = /^(?:mcp\s+tool(?:\s*[:/-]\s*|\s+))?(read|grep|glob|list)$/i
 
 /**
  * True for calls to Galaxy Code's own bridge tools, which draw their own
- * timeline items. Matches the tool name exactly: titles are often file paths,
- * and a loose match would wave real edits through without approval.
+ * timeline items. Matches the server and tool name strictly: titles are often
+ * file paths, and a loose match would wave real edits through without approval.
  */
-function isBridgeCall(update: Json): boolean {
-  return BRIDGE_TITLE.test(String(update.title ?? '').trim())
+export function isBridgeCall(update: Json): boolean {
+  if (BRIDGE_TITLE.test(String(update.title ?? '').trim())) return true
+  const meta = update._meta
+  if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+    const m = meta as Json
+    const toolName = String(m.toolName ?? m.tool ?? m.name ?? '').trim()
+    if (toolName && BRIDGE_TITLE.test(toolName)) return true
+    const server = String(m.serverName ?? m.mcpServer ?? m.server ?? '').trim().toLowerCase()
+    if (server === BRIDGE_SERVER_NAME && toolName && BRIDGE_TOOL_NAME_SET.has(toolName.toLowerCase())) return true
+  }
+  return false
+}
+
+export function inferredReadKind(call: Json): 'read' | 'grep' | 'glob' | 'list' | null {
+  if (call.kind === 'read') return 'read'
+  if (call.kind === 'search') return 'grep'
+  if (!call.kind || call.kind === 'other') {
+    const match = READ_TITLE_PATTERN.exec(String(call.title ?? '').trim())
+    if (match) return match[1].toLowerCase() as 'read' | 'grep' | 'glob' | 'list'
+  }
+  return null
+}
+
+export async function isWorkspaceReadCall(call: Json, cwd: string): Promise<boolean> {
+  const readKind = inferredReadKind(call)
+  if (!readKind) return false
+  const locations = Array.isArray(call.locations) ? (call.locations as { path?: unknown }[]) : undefined
+  const paths = extractReadPaths({ input: call.rawInput }, locations)
+  if (readKind === 'read' && paths.length === 0) return false
+  for (const path of paths) {
+    if (!await isPathInsideWorkspaceOrSpecial(cwd, path)) return false
+  }
+  return true
+}
+
+export function parseAcpUsageUpdate(update: Json): { used?: number; size?: number } {
+  const rawUsed = Number(update.used ?? 0)
+  const rawSize = Number(update.size ?? update.contextWindow ?? update.context_window ?? update.limit ?? 0)
+  return {
+    ...(Number.isFinite(rawUsed) && rawUsed > 0 ? { used: Math.round(rawUsed) } : {}),
+    ...(Number.isFinite(rawSize) && rawSize > 0 ? { size: Math.round(rawSize) } : {})
+  }
 }
 
 /** A call's input in a fixed key order, to match an agent's report of a call with the bridge's; empty for no input. */
@@ -497,7 +542,7 @@ const MODE_PATTERNS: Record<'ask' | 'plan', RegExp> = {
 const MODE_NOTES: Record<AgentMode, string> = {
   multitask: '<mode>Multitask: split this request into independent tasks and give each to its own subagent with the galaxy Agent tool, all in one turn so they run in parallel. Then collect their reports with the galaxy Message tool (action wait) and answer from them.</mode>',
   ask: '<mode>Ask: answer with read-only actions. Do not create, edit or delete files, and do not run commands that change anything.</mode>',
-  plan: '<mode>Plan: research and write a plan for this request before building it. Do not change project files; give the plan in your reply.</mode>'
+  plan: '<mode>Plan: research read-only and write a complete plan for this request before building it. Do not change project files; if galaxy.Edit is available, save the structured plan to plan.md in the chat artifacts folder, and give a concise summary in your reply for user review and approval.</mode>'
 }
 
 /** The agent's own session mode that matches Galaxy Code's Ask or Plan, if it has one. */
@@ -533,7 +578,7 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
     turn = { ...turn, permissionMode: 'ask' }
   }
   const ctx = await gatherContext(session, {
-    permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode,
+    permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode, mode: turn.mode,
     ...(restricted ? { restrictedRead: (path: string) => readRestrictedText(restricted!.boundary, path) } : {})
   })
   const cwd = ctx.cwd
@@ -755,8 +800,8 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
         break
       }
       case 'usage_update': {
-        const used = Number(update.used ?? 0)
-        if (used > 0) session.addUsage(0, 0, 0, used)
+        const { used, size } = parseAcpUsageUpdate(update)
+        if (used !== undefined || size !== undefined) session.addUsage(0, 0, 0, used, true, size)
         break
       }
       default:
@@ -807,10 +852,16 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
         applyToolCall({ ...call, status: 'pending' })
         const itemId = items.get(String(call.toolCallId ?? ''))
         if (!itemId) return select(turn.permissionMode === 'full' ? allow : reject)
+        const readKind = inferredReadKind(call)
+        if (readKind && await isWorkspaceReadCall(call, cwd)) {
+          session.update<ToolItem>(itemId, { status: 'running' })
+          return select(allow)
+        }
         const item = session.item<ToolItem>(itemId)
         const command = item?.meta?.command ?? ''
-        const kind = item?.tool ?? 'other'
+        const kind = readKind ?? item?.tool ?? 'other'
         const prefix = kind === 'bash' ? commandPrefix(command) : ''
+        const locations = Array.isArray(call.locations) ? (call.locations as Json[]) : undefined
         const verdict = await gate(session, turn.permissionMode, {
           itemId,
           kind,
@@ -818,13 +869,15 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
             tool: String(call.kind ?? 'other'),
             title: String(call.title ?? item?.title ?? ''),
             working_directory: cwd,
+            ...(locations ? { locations } : {}),
             ...(command ? { command } : {}),
             ...(item?.meta?.diffs ? { files: item.meta.diffs.map((d) => ({ path: d.path, patch: d.patch.slice(0, 1500) })) } : {}),
             input: call.rawInput ?? null
           },
-          sessionKey: kind === 'bash' ? (prefix ? `bash:${prefix}` : undefined) : kind === 'edit' || kind === 'create' ? 'edit' : `tool:${kind}`,
-          sessionLabel:
-            kind === 'bash'
+          sessionKey: readKind ? 'read-outside' : kind === 'bash' ? (prefix ? `bash:${prefix}` : undefined) : kind === 'edit' || kind === 'create' ? 'edit' : `tool:${kind}`,
+          sessionLabel: readKind
+            ? 'Allow reads outside the project in this chat'
+            : kind === 'bash'
               ? prefix
                 ? `Always allow \`${prefix}\` in this chat`
                 : undefined
