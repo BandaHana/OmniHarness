@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Maximize2, Minus } from 'lucide-react'
 import type { Item, ToolItem } from '@shared/types'
-import type { ProposalReview, ProposalDecisionInput } from '@shared/proposals'
+import type { ProposalReview, ProposalDecisionInput, TaskPermission } from '@shared/proposals'
 import { PLAN_ARTIFACT, artifactName } from '@shared/artifacts'
 import { buildPlan, planInfo } from '../lib/plan'
 import { useT } from '../lib/i18n'
@@ -10,6 +10,7 @@ import { useRequestLifetime } from '../lib/requestLifetime'
 import { cn } from '../lib/utils'
 import { Popover } from './ui'
 import { ChatMenuRow } from './ChatMenu'
+import { TaskPermissionInfo, TaskPermissionRevision } from './TaskPermissionControl'
 
 /** Build as an orange split button: the main part builds, the arrow offers the other actions on the plan. */
 interface BuildButtonProps { path: string; root: string | null; size?: 'sm' | 'md'; openable?: boolean; square?: boolean }
@@ -77,7 +78,7 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
     void run().catch((err: unknown) => { if (current()) setError(String(err)) }).finally(() => { if (current()) setBusy(false) })
   }
   const decide = (decision: ProposalDecisionInput['decision']): void => {
-    if (!chatId || !version || !review || !latest) return
+    if (!chatId || !version || !review || !latest || (decision === 'approve' && version.permissionUnconfirmed)) return
     const scope = decision === 'revoke' ? record?.approvalScope : review.scope
     if (!scope) return
     action(async () => {
@@ -86,6 +87,14 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
         proposal: { proposalId: version.proposalId, version: version.version, contentHash: version.contentHash },
         decision, scope, expectedApprovalId: record?.approvalId ?? null
       })
+      if (current()) await load()
+    })
+  }
+  const revisePermission = (permission: TaskPermission): void => {
+    if (!chatId || !version || !latest || running) return
+    action(async () => {
+      const current = lifetime.capture()
+      await window.galaxy.proposals.revisePermission(chatId, version, permission)
       if (current()) await load()
     })
   }
@@ -120,11 +129,17 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
           {latest && record?.status === 'approved' && !review.canBuild && review.draftMatches && <div className="mt-2 text-[12px] text-muted">{t('This approval was used or the runtime or workspace changed. Review and approve again.', '该审批已使用，或运行环境、工作区已变化。请重新审阅并批准。')}</div>}
           {version.parentVersion && <button className="mt-2 text-[12px] text-subtle hover:text-fg" type="button" onClick={() => setShowDiff(!showDiff)}>{showDiff ? t('Show full proposal', '查看完整方案') : t(`Compare v${version.parentVersion} → v${version.version}`, `比较 v${version.parentVersion} → v${version.version}`)}</button>}
           <pre className="mt-2 max-h-[38vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-line bg-elev p-2 text-[12px] leading-relaxed text-fg">{showDiff ? diff.map((part, i) => <span key={i} className={part.type === 'added' ? 'omni-diff-add' : part.type === 'removed' ? 'omni-diff-del line-through' : undefined}>{part.text}</span>) : version.content}</pre>
+          <div className="mt-2 space-y-2 rounded-md border border-line p-2">
+            <TaskPermissionInfo permission={version.permission} unconfirmed={version.permissionUnconfirmed} />
+            {latest && <TaskPermissionRevision key={version.contentHash + ':' + version.version}
+              permission={version.permission} unconfirmed={version.permissionUnconfirmed}
+              disabled={busy || running} onRevise={revisePermission} />}
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
             {latest && record?.status === 'approved' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('revoke')}>{t('Revoke approval', '撤销审批')}</button>}
-            {latest && !running && review.scope && review.draftMatches && status !== 'rejected' && !review.canBuild && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('approve')}>{t(`Approve v${version.version}`, `批准 v${version.version}`)}</button>}
+            {latest && !running && !version.permissionUnconfirmed && review.scope && review.draftMatches && status !== 'rejected' && !review.canBuild && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('approve')}>{t(`Approve v${version.version}`, `批准 v${version.version}`)}</button>}
             {latest && !running && review.scope && review.draftMatches && status !== 'rejected' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('reject')}>{t(`Reject v${version.version}`, `拒绝 v${version.version}`)}</button>}
-            {latest && <button type="button" disabled={busy || !review.canBuild || !chatId} className="plan-build ml-auto rounded-md px-3 py-1 font-medium disabled:opacity-40" onClick={() => action(async () => { const current = lifetime.capture(); await buildPlan(chatId!, path, review); if (current()) setOpen(false) })}>{running ? t('Queue', '排队') : t('Build', '执行')} v{version.version}</button>}
+            {latest && <button type="button" disabled={busy || !review.canBuild || !!version.permissionUnconfirmed || !chatId} className="plan-build ml-auto rounded-md px-3 py-1 font-medium disabled:opacity-40" onClick={() => action(async () => { const current = lifetime.capture(); await buildPlan(chatId!, path, review); if (current()) setOpen(false) })}>{running ? t('Queue', '排队') : t('Build', '执行')} v{version.version}</button>}
           </div>
           {latest && status === 'rejected' && <div className="mt-1 text-[12px] text-muted">{t('Revise in Plan mode to create a new version.', '请在方案对齐模式下修订以生成新版本。')}</div>}
           <ChatMenuRow label={t(`Copy v${version.version}`, `复制 v${version.version}`)} onClick={() => { void navigator.clipboard.writeText(version.content).then(() => notify(t('Copied the proposal.', '已复制方案内容。'))) }} />

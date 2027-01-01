@@ -1,5 +1,5 @@
 import type { CapabilityClass, CapabilityRoute, CapabilityRoutes, EnforcementAuthority, RuntimeId, Verification } from '@shared/omniharness'
-import type { ProposalStatus } from '@shared/proposals'
+import type { ProposalStatus, TaskPermission } from '@shared/proposals'
 import {
   TERMINAL_TASK_STATUSES,
   type ExecutionEventDTO,
@@ -24,6 +24,7 @@ export interface TaskSummaryView {
   projectId: string | null
   chatId: string
   proposalVersion: number
+  permission: TaskPermission | null
   runtimeId: RuntimeId
   runtimeLabel: string
   status: TaskStatus
@@ -81,6 +82,7 @@ export interface TimelineEventView {
   result: string | null
   errorDetail: string | null
   metadata: Readonly<Record<string, string | number | boolean | null>>
+  denialAuthority: 'host' | 'runtime' | 'os' | 'observed' | 'reported' | null
 }
 
 export type TimelineDisplayRow =
@@ -342,6 +344,7 @@ export function mapTaskSummary(
     projectId: task.projectId,
     chatId: task.chatId,
     proposalVersion: task.proposalVersion,
+    permission: task.permission ?? null,
     runtimeId: task.runtimeId,
     runtimeLabel: runtimeLabel(task.runtimeId),
     status: task.status,
@@ -437,6 +440,16 @@ export function mapTimelineEvent(event: ExecutionEventDTO): TimelineEventView {
         ? event.result
         : null
 
+  const denied = statusNormalized === 'denied' || event.operation === 'permission.deny'
+  // Only a host-recorded event can establish host or OS enforcement.
+  const authority = event.metadata.authority
+  const denialAuthority = !denied ? null
+    : sourceCategory === 'workspace' ? 'observed'
+      : sourceCategory === 'agent' ? 'reported'
+        : authority === 'host' ? 'host'
+          : authority === 'os' ? 'os'
+            : authority === 'runtime' ? 'runtime' : 'reported'
+
   return {
     eventId: event.eventId,
     sequence: event.sequence,
@@ -453,12 +466,14 @@ export function mapTimelineEvent(event: ExecutionEventDTO): TimelineEventView {
     isFoldable,
     timestamp: event.timestamp,
     operation: event.operation,
-    operationLabel: OPERATION_LABELS[event.operation] ?? event.operation,
+    operationLabel: event.operation === 'permission.deny' && sourceCategory !== 'host'
+      ? 'Reported denial' : OPERATION_LABELS[event.operation] ?? event.operation,
     filePath: event.filePath,
     status: event.status,
     statusTone: eventStatusTone(event.status),
     result: event.result,
     errorDetail,
+    denialAuthority,
     metadata: event.metadata
   }
 }

@@ -1,3 +1,4 @@
+import { permissionName } from '../TaskPermissionControl'
 import { MessageSquare, RotateCw, Search, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type {
@@ -5,7 +6,7 @@ import type {
   TaskStatusFilter,
   TaskSummaryView
 } from '../../execution/viewModels'
-import { useT } from '../../lib/i18n'
+import { useT, useZhFirstT } from '../../lib/i18n'
 import { cn, relativeTime } from '../../lib/utils'
 import { Button, Dropdown, IconButton, Skeleton, Spinner } from '../ui'
 import { isAbnormalTone, toneBadgeClass, toneDotClass, toneTextClass } from './statusStyles'
@@ -83,6 +84,7 @@ export function TaskList({
 }): ReactNode {
   const now = Date.now()
   const t = useT()
+  const tz = useZhFirstT()
   const filtered = statusFilter !== 'all' || runtimeFilter !== 'all' || searchQuery.trim() !== ''
   const localizedStatusOptions = STATUS_FILTER_OPTIONS.map((opt) => ({
     ...opt,
@@ -220,7 +222,7 @@ export function TaskList({
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted">
-                        <span className="truncate">{task.runtimeLabel} · v{task.proposalVersion}</span>
+                        <span className="truncate">{task.runtimeLabel} · v{task.proposalVersion} · {tz(permissionName(task.permission, true), permissionName(task.permission, false))}</span>
                         {task.needsRecovery ? (
                           <span className="inline-flex items-center gap-0.5 rounded border border-warn/30 bg-warn/8 px-1 py-0 text-[10.5px] font-medium text-warn">
                             <Wrench size={10} />

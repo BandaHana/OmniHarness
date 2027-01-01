@@ -19,7 +19,7 @@ import type {
   ProposalReviewState,
   ProposalVersionSummary
 } from '@shared/b7C01'
-import type { ProposalDecisionInput, ProposalRef, ProposalReview } from '@shared/proposals'
+import type { ProposalDecisionInput, ProposalRef, ProposalReview, TaskPermission } from '@shared/proposals'
 import { buildPlan } from '../lib/plan'
 import { useLocale, useZhFirstT } from '../lib/i18n'
 import {
@@ -45,6 +45,7 @@ import { stripYamlFrontmatter } from '../lib/textFormat'
 import { cn } from '../lib/utils'
 import { useStore } from '../store'
 import { Markdown } from './Markdown'
+import { TaskPermissionInfo, TaskPermissionRevision } from './TaskPermissionControl'
 import { Skeleton } from './ui'
 
 export type { CorrectionDraftState, RevisionPhase }
@@ -133,6 +134,7 @@ export interface IntentPreviewViewProps {
   readonly onSubmitCorrection: () => void
   readonly onResubmitOnLatest?: (latestRef: ProposalRef) => void
   readonly onStopGeneration: () => void
+  readonly onRevisePermission?: (permission: TaskPermission) => void
   readonly onApprove: () => void
   readonly onReject: () => void
   readonly onRevoke: () => void
@@ -174,6 +176,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
     onSubmitCorrection,
     onResubmitOnLatest,
     onStopGeneration,
+    onRevisePermission,
     onApprove,
     onReject,
     onRevoke,
@@ -218,6 +221,7 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
     !actionBusy &&
     !!freshReview?.scope &&
     freshReview.draftMatches &&
+    !preview?.version.permissionUnconfirmed &&
     !freshReview.canBuild &&
     freshReview.latestApproval?.status !== 'rejected' &&
     refsEqual(freshReview.document.versions.find((v) => v.version === freshReview.document.proposal.latestVersion), preview?.version)
@@ -512,6 +516,14 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
             {/* Cohesive 6-item structured summary (no 6 repetitive heavy cards) */}
             {!showCompare && (
               <>
+                <section className="mb-3 space-y-2 rounded-lg border border-line bg-elev p-3">
+                  <TaskPermissionInfo permission={preview.version.permission} unconfirmed={preview.version.permissionUnconfirmed} />
+                  {isLatest && onRevisePermission && <TaskPermissionRevision
+                    key={preview.version.contentHash + ':' + preview.version.version}
+                    permission={preview.version.permission} unconfirmed={preview.version.permissionUnconfirmed}
+                    disabled={actionBusy || chatRunning || freshReviewBusy || source !== 'ipc'}
+                    onRevise={onRevisePermission} />}
+                </section>
                 <section aria-label={tz('方案要点', 'Proposal summary')} className="rounded-lg border border-line bg-elev px-3.5 py-1.5">
                   <dl>
                     <SummaryFieldRow label={tz('任务目标', 'Goal')}>
@@ -1131,6 +1143,22 @@ export function IntentPreviewPanel({
     void refreshState(false)
   }, [refreshState])
 
+  const revisePermission = useCallback(async (permission: TaskPermission) => {
+    if (!chatId || !preview || !freshReview || actionBusy || chatRunning || adapter.source !== 'ipc') return
+    const latest = freshReview.document.versions.find((v) => v.version === freshReview.document.proposal.latestVersion)
+    if (!latest || !refsEqual(latest, preview.version)) return
+    setActionBusy(true)
+    setActionError(null)
+    try {
+      await window.galaxy.proposals.revisePermission(chatId, latest, permission)
+      await refreshState(false)
+    } catch (err) {
+      if (mountedRef.current) setActionError(String(err))
+    } finally {
+      if (mountedRef.current) setActionBusy(false)
+    }
+  }, [chatId, preview, freshReview, actionBusy, chatRunning, adapter.source, refreshState])
+
   const runDecision = useCallback(
     async (decision: ProposalDecisionInput['decision']) => {
       if (!chatId || !freshReview || !preview || actionBusy || adapter.source !== 'ipc') return
@@ -1141,6 +1169,7 @@ export function IntentPreviewPanel({
         setActionError('当前展示版本与宿主最新方案不一致，请刷新后再操作。')
         return
       }
+      if (decision === 'approve' && latestVersion.permissionUnconfirmed) return
       const record = freshReview.latestApproval
       const scope = decision === 'revoke' ? record?.approvalScope : freshReview.scope
       if (!scope) return
@@ -1241,6 +1270,7 @@ export function IntentPreviewPanel({
       onSubmitCorrection={() => void handleSubmitCorrection()}
       onResubmitOnLatest={(latestRef) => void handleResubmitOnLatest(latestRef)}
       onStopGeneration={handleStopGeneration}
+      onRevisePermission={(permission) => void revisePermission(permission)}
       onApprove={() => void runDecision('approve')}
       onReject={() => void runDecision('reject')}
       onRevoke={() => void runDecision('revoke')}

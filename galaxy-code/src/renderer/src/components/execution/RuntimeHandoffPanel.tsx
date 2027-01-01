@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react'
 import type { HandoffTarget, HandoffBrief } from '@shared/runtimeHandoff'
+import type { TaskPermission } from '@shared/proposals'
 import type { MemoryRef } from '@shared/projectMemory'
 import { useT, useZhFirstT } from '../../lib/i18n'
 import { formatRelativeDisplayPath, stripYamlFrontmatter } from '../../lib/textFormat'
@@ -8,6 +9,7 @@ import { useStore } from '../../store'
 import { settleCurrent, useRequestLifetime } from '../../lib/requestLifetime'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui'
+import { TaskPermissionInfo } from '../TaskPermissionControl'
 
 function formatRuntimeName(runtimeId: string): string {
   if (runtimeId === 'galaxy-native') return 'Galaxy Native'
@@ -115,6 +117,15 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
           </dd>
         </div>
       </dl>
+
+      <div className="space-y-2 rounded-lg border border-line bg-bg p-3">
+        <div className="text-[12px] font-medium text-fg">{tz('目标任务', 'Target task')}</div>
+        <p className="selectable whitespace-pre-wrap break-words text-[12px] text-fg">{brief.targetTask}</p>
+        <div className="text-[12px] font-medium text-fg">{tz('预期交付结果', 'Expected result')}</div>
+        <p className="selectable whitespace-pre-wrap break-words text-[12px] text-fg">{brief.expectedResult}</p>
+        <TaskPermissionInfo permission={brief.permission} />
+        <p className="text-[11px] text-subtle">{tz('源任务仅供参考，目标权限需独立批准。', 'The source task is historical context. Target permission requires independent approval.')}</p>
+      </div>
 
       {/* 2. Actual source conversation context / handoff goal */}
       <div className="space-y-1 rounded-lg border border-line bg-bg p-3">
@@ -240,6 +251,9 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
   const lifetime = useRequestLifetime(chatId + ':' + taskId)
   const [targets, setTargets] = useState<HandoffTarget[]>([])
   const [target, setTarget] = useState('')
+  const [permission, setPermission] = useState<TaskPermission>('read-only')
+  const [targetTask, setTargetTask] = useState('')
+  const [expectedResult, setExpectedResult] = useState('')
   const [entries, setEntries] = useState<{ id: string; revision: number; content: string }[]>([])
   const [selected, setSelected] = useState<MemoryRef[]>([])
   const [brief, setBrief] = useState<{ token: string; brief: HandoffBrief } | null>(null)
@@ -258,12 +272,18 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
   }, [chatId, runtimeId, expanded])
   useEffect(() => () => { if (brief) void window.galaxy.handoff.cancel(chatId, brief.token).catch(() => {}) }, [chatId, brief])
   const clear = () => { setBrief(null); setError('') }
+  const changeInput = (change: () => void) => {
+    lifetime.invalidate()
+    clear()
+    change()
+  }
+  const request = { taskId, targetChatId: target, memory: selected, permission, targetTask: targetTask.trim(), expectedResult: expectedResult.trim() }
   const needsWorkspace = !!selected.length && targets.find((item) => item.chatId === target)?.needsWorkspacePreparation
   const prepareWorkspace = async () => {
     const current = lifetime.capture()
     setBusy(true); clear()
     try {
-      const prepared = await settleCurrent(window.galaxy.handoff.prepareWorkspace(chatId, { taskId, targetChatId: target, memory: selected }), current)
+      const prepared = await settleCurrent(window.galaxy.handoff.prepareWorkspace(chatId, request), current)
       if (prepared && current()) setTargets((list) => list.map((item) => item.chatId === prepared.chatId ? prepared : item))
     } catch (err) { if (current()) setError(String(err)) }
     finally { if (current()) setBusy(false) }
@@ -272,7 +292,7 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
     const current = lifetime.capture()
     setBusy(true); clear()
     try {
-      const result = await settleCurrent(window.galaxy.handoff.preview(chatId, { taskId, targetChatId: target, memory: selected }),
+      const result = await settleCurrent(window.galaxy.handoff.preview(chatId, request),
         current, (late) => { void window.galaxy.handoff.cancel(chatId, late.token).catch(() => {}) })
       if (result && current()) setBrief(result)
       else if (result) void window.galaxy.handoff.cancel(chatId, result.token).catch(() => {})
@@ -300,7 +320,7 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
         type="button"
         aria-expanded={expanded}
         onClick={() => {
-          lifetime.invalidate(); setBusy(false); setExpanded(!expanded); clear(); setSelected([]); setTarget('')
+          lifetime.invalidate(); setBusy(false); setExpanded(!expanded); clear(); setSelected([]); setTarget(''); setPermission('read-only'); setTargetTask(''); setExpectedResult('')
         }}
         className="flex w-full cursor-pointer items-center gap-2 text-left"
       >
@@ -336,7 +356,7 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
                 aria-label={tz('目标会话', 'Target session')}
                 value={target}
                 disabled={busy}
-                onChange={(e) => { clear(); setTarget(e.target.value); setSelected([]) }}
+                onChange={(e) => changeInput(() => { setTarget(e.target.value); setSelected([]); setPermission('read-only') })}
                 className="mt-1 h-7.5 w-full rounded-md border border-line-strong bg-elev px-2 text-[12px] text-fg"
               >
                 <option value="">{tz('选择目标会话', 'Select target session')}</option>
@@ -355,6 +375,30 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
             </p>
           )}
 
+          {target && <div className="space-y-2 rounded-lg border border-line bg-bg p-3">
+            <label className="block space-y-1 text-[12px] text-fg">
+              <span>{tz('当前目标任务', 'Current target task')}</span>
+              <textarea value={targetTask} disabled={busy} onChange={(e) => changeInput(() => setTargetTask(e.target.value))}
+                placeholder={tz('说明目标 Runtime 需要完成的任务', 'Describe the target runtime task')}
+                className="min-h-16 w-full rounded-md border border-line bg-elev p-2" />
+            </label>
+            <label className="block space-y-1 text-[12px] text-fg">
+              <span>{tz('预期交付结果', 'Expected result')}</span>
+              <textarea value={expectedResult} disabled={busy} onChange={(e) => changeInput(() => setExpectedResult(e.target.value))}
+                placeholder={tz('说明需要交付的结果', 'Describe the expected deliverable')}
+                className="min-h-14 w-full rounded-md border border-line bg-elev p-2" />
+            </label>
+            <label className="flex items-center gap-2 text-[12px] text-fg">
+              <span>{tz('目标任务权限', 'Target task permission')}</span>
+              <select value={permission} disabled={busy} onChange={(e) => changeInput(() => setPermission(e.target.value as TaskPermission))}
+                className="rounded-md border border-line bg-elev px-2 py-1">
+                <option value="read-only">{tz('只读', 'Read only')}</option>
+                <option value="controlled-edit">{tz('受控编辑', 'Controlled edit')}</option>
+              </select>
+            </label>
+            <TaskPermissionInfo permission={permission} />
+          </div>}
+
           {target && (
             <details className="rounded-lg border border-line bg-bg px-3 py-2">
               <summary className="cursor-pointer select-none text-[12px] font-medium text-fg">
@@ -371,8 +415,7 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
                       className="mt-0.5"
                       checked={selected.some((r) => r.id === e.id)}
                       onChange={(event) => {
-                        clear()
-                        setSelected(event.target.checked ? [...selected, { id: e.id, revision: e.revision }] : selected.filter((r) => r.id !== e.id))
+                        changeInput(() => setSelected(event.target.checked ? [...selected, { id: e.id, revision: e.revision }] : selected.filter((r) => r.id !== e.id)))
                       }}
                     />
                     <span className="rounded-full border border-ok/30 bg-ok/8 px-1.5 py-0 text-[10.5px] tabular-nums text-ok">r{e.revision}</span>
@@ -387,10 +430,10 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
           )}
 
           <div className="flex items-center justify-end gap-2">
-            {needsWorkspace && <Button size="sm" variant="secondary" disabled={busy} onClick={() => void prepareWorkspace()}>
+            {needsWorkspace && <Button size="sm" variant="secondary" disabled={busy || !targetTask.trim() || !expectedResult.trim()} onClick={() => void prepareWorkspace()}>
               {tz('准备目标工作树', 'Prepare target worktree')}
             </Button>}
-            <Button size="sm" variant="secondary" disabled={!target || busy || needsWorkspace} onClick={() => void preview()}>
+            <Button size="sm" variant="secondary" disabled={!target || !targetTask.trim() || !expectedResult.trim() || busy || needsWorkspace} onClick={() => void preview()}>
               {busy && !brief ? tz('正在生成预览…', 'Generating preview…') : tz('预览交接', 'Preview handoff')}
             </Button>
           </div>

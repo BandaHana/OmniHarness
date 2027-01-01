@@ -55,13 +55,13 @@ export function canBuildDisplayedVersion(params: {
 }): boolean {
   const { source, isLatest, preview, freshReview, freshReviewBusy, actionBusy } = params
   if (source !== 'ipc' || !isLatest || !preview || !freshReview) return false
-  if (freshReviewBusy || actionBusy) return false
+  if (freshReviewBusy || actionBusy || preview.version.permissionUnconfirmed) return false
   if (!freshReview.canBuild || !freshReview.latestApproval) return false
   if (!refsEqual(freshReview.latestApproval, preview.version)) return false
   const latestDocVersion = freshReview.document.versions.find(
     (entry) => entry.version === freshReview.document.proposal.latestVersion
   )
-  if (!latestDocVersion || !refsEqual(latestDocVersion, preview.version)) return false
+  if (!latestDocVersion || latestDocVersion.permissionUnconfirmed || !refsEqual(latestDocVersion, preview.version)) return false
   return true
 }
 
