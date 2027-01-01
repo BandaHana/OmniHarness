@@ -1,5 +1,10 @@
 import type { RuntimeId } from './omniharness'
 
+export type TaskPermission = 'read-only' | 'controlled-edit'
+export function isTaskPermission(value: unknown): value is TaskPermission {
+  return value === 'read-only' || value === 'controlled-edit'
+}
+
 export type ApprovalStatus = 'approved' | 'rejected' | 'revoked' | 'superseded'
 export type ProposalStatus = 'awaiting-approval' | ApprovalStatus
 
@@ -20,6 +25,9 @@ export interface IntentProposal {
 
 export interface ProposalVersion extends ProposalRef {
   readonly content: string
+  readonly permission: TaskPermission
+  /** Legacy records require a new explicit permission review. */
+  readonly permissionUnconfirmed?: true
   readonly parentVersion: number | null
   readonly createdAt: string
   readonly createdByRuntime: RuntimeId | 'user' | 'legacy'
@@ -32,6 +40,8 @@ export interface ProposalVersion extends ProposalRef {
 /** B3 authorizes this complete proposal for a selected runtime/workspace policy.
  * File and operation scopes are additionally governed in later batches. */
 export interface ApprovalScope {
+  readonly permission: TaskPermission
+  readonly permissionUnconfirmed?: true
   readonly projectId: string | null
   readonly chatId: string
   readonly runtimeId: RuntimeId

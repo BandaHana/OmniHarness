@@ -1,10 +1,13 @@
 import type { MemoryRef } from './projectMemory'
 import type { RuntimeId } from './omniharness'
-import type { ProposalRef } from './proposals'
+import type { ProposalRef, TaskPermission } from './proposals'
 
-export interface HandoffRequest { taskId: string; targetChatId: string; memory: MemoryRef[] }
+export interface HandoffRequest { taskId: string; targetChatId: string; memory: MemoryRef[]; permission: TaskPermission; targetTask: string; expectedResult: string }
 export interface HandoffTarget { chatId: string; runtimeId: RuntimeId; workspace: string; label: string; needsWorkspacePreparation: boolean }
 export interface HandoffBrief {
+  permission: TaskPermission
+  targetTask: string
+  expectedResult: string
   source: { taskId: string; chatId: string; projectId: string; runtimeId: RuntimeId; status: string; proposal: ProposalRef; workspace: string }
   target: HandoffTarget & { configuration: string }
   proposalContent: string

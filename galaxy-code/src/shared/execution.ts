@@ -1,7 +1,7 @@
 import type { FileDiff } from './types'
 import type { TaskReviewEvidence } from './review'
 import type { RuntimeId, RuntimeType } from './omniharness'
-import type { ProposalBuildBinding } from './proposals'
+import type { ProposalBuildBinding, TaskPermission } from './proposals'
 
 export type TaskStatus = 'created' | 'validating' | 'queued' | 'starting' | 'running' | 'cancelling' |
   'cancelled' | 'completed' | 'failed' | 'interrupted' | 'recovery_required'
@@ -11,6 +11,7 @@ export interface TaskSummary {
   projectId: string | null
   chatId: string
   proposalVersion: number
+  permission: TaskPermission | null
   runtimeId: RuntimeId
   status: TaskStatus
   progress: number | null

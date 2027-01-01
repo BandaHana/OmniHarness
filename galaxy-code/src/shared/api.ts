@@ -169,6 +169,7 @@ export interface GalaxyApi {
   }
   proposals: {
     review(chatId: string, path: string): Promise<ProposalReview | null>
+    revisePermission(chatId: string, ref: import('./proposals').ProposalRef, permission: import('./proposals').TaskPermission): Promise<ProposalReview | null>
     decide(chatId: string, input: ProposalDecisionInput): Promise<ApprovalRecord>
     compare(chatId: string, from: number, to: number): Promise<{ type: 'added' | 'removed' | 'unchanged'; text: string }[]>
     getPreview(chatId: string, proposal: import('./proposals').ProposalRef): Promise<C01Result<IntentPreview>>

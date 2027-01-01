@@ -409,6 +409,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'execution.cancelTask': manager.execution.cancelTask,
     'proposals.review': (chatId: string, path: string) => manager.reviewProposal(chatId, path),
     'proposals.decide': (chatId: string, input: ProposalDecisionInput) => manager.decideProposal(chatId, input),
+    'proposals.revisePermission': (chatId: string, ref: import('@shared/proposals').ProposalRef, permission: import('@shared/proposals').TaskPermission) => manager.reviseProposalPermission(chatId, ref, permission),
     'proposals.compare': (chatId: string, from: number, to: number) => manager.compareProposal(chatId, from, to),
     'proposals.getPreview': async (chatId: string, ref: import('@shared/proposals').ProposalRef) => {
       try { const data = await manager.getProposalPreview(chatId, ref); return data ? { ok: true as const, data } : { ok: false as const, error: { code: 'NOT_FOUND' as const, message: 'Proposal version not found.' } } }
