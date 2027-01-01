@@ -149,7 +149,7 @@ describe('existing engine observation entry points', () => {
     await createApprovedNativeFile(chat, join(fixture.root, 'project'))
   })
 
-  it('captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer', async () => {
+  it.runIf(process.platform === 'darwin')('captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer', async () => {
     // This test owns its Git project and performs the real Native approval
     // sequence itself, so it does not rely on a preceding test's state.
     const { chat, workspace } = await createNativeFixture('handshake-fixture', 'handshake-project')
@@ -187,7 +187,8 @@ describe('existing engine observation entry points', () => {
         ['alias-write', 'fs/write_file', {path:'fixture.txt',content:'changed'}],
         ['alias-read', 'fs/read_file', {path:'fixture.txt'}],
         ['terminal', 'terminal/create', {command:'echo test'}],
-        ['permission', 'session/request_permission', {toolCall:{toolCallId:'x',kind:'edit',title:'Edit'},options:[{kind:'allow_always',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}]
+        ['permission', 'session/request_permission', {toolCall:{toolCallId:'x',kind:'edit',title:'Edit'},options:[{kind:'allow_always',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}],
+        ['external-permission', 'session/request_permission', {toolCall:{toolCallId:'external',kind:'read',title:'Read',rawInput:{path:outside}},options:[{kind:'allow_once',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}]
       ]
       rl.on('line', async line => {
         const request = JSON.parse(line)
@@ -266,6 +267,7 @@ describe('existing engine observation entry points', () => {
     for (const name of ['traversal', 'outside', 'symlink', 'wrong-session']) expect(results[name].error).toBe(-32603)
     for (const name of ['write', 'new-write', 'alias-write', 'alias-read', 'terminal']) expect(results[name].error).toBe(-32601)
     expect(results.permission.outcome.optionId).toBe('no')
+    expect(results['external-permission'].outcome.optionId).toBe('no')
     expect(results.todo).toContain('To-do list updated')
     expect(results.ask).toContain('Proceed')
     expect(results.bridgeEdit).toContain('not allowed')

@@ -1,0 +1,123 @@
+import { execFile } from 'node:child_process'
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { describe, expect, it, vi } from 'vitest'
+import { isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG } from '../../../../src/main/omniharness/runtime/restrictedPolicy'
+import { prepareRestrictedLaunch, restrictedSandboxProfile } from '../../../../src/main/omniharness/runtime/restrictedSandbox'
+
+const run = promisify(execFile)
+
+describe('restricted OpenCode launch policy', () => {
+  it('denies external-directory permissions and requires explicit approval for edits and shell', () => {
+    const rules = JSON.parse(RESTRICTED_OPENCODE_CONFIG).permissions as { action: string; effect: string }[]
+    expect(rules.at(-1)).toEqual({ action: 'external_directory', resource: '*', effect: 'deny' })
+    expect(rules).toContainEqual({ action: 'shell', resource: '*', effect: 'ask' })
+    expect(rules).toContainEqual({ action: 'edit', resource: '*', effect: 'ask' })
+    expect(isRestrictedExternalPermission({ kind: 'external_directory' }, '/work/root')).toBe(true)
+    expect(isRestrictedExternalPermission({ rawInput: { path: '../source/file' } }, '/work/root')).toBe(true)
+    expect(isRestrictedExternalPermission({ locations: [{ path: '/work/source/file' }] }, '/work/root')).toBe(true)
+    expect(isRestrictedExternalPermission({ rawInput: { path: 'src/file' } }, '/work/root')).toBe(false)
+  })
+
+  it('rejects overlapping paths and control characters', () => {
+    const input = { root: '/work/root', state: '/state', executable: '/usr/bin/true', source: '/source', worktreesParent: '/work' }
+    expect(() => restrictedSandboxProfile({ ...input, state: '/work/root/state' })).toThrow()
+    expect(() => restrictedSandboxProfile({ ...input, source: '/work' })).toThrow()
+    expect(() => restrictedSandboxProfile({ ...input, executable: '/usr/bin/a\nb' })).toThrow()
+    expect(restrictedSandboxProfile({ ...input, state: '/state/"quoted"' })).toContain('/state/\\"quoted\\"')
+  })
+
+  it.runIf(process.platform !== 'darwin')('fails closed when the macOS sandbox is unavailable', async () => {
+    await expect(prepareRestrictedLaunch({
+      command: process.execPath, args: [], root: '/workspace', state: '/state', config: RESTRICTED_OPENCODE_CONFIG
+    })).rejects.toThrow('requires the macOS process sandbox')
+  })
+
+  it.runIf(process.platform === 'darwin')('enforces actual child access on files, links, Git metadata and sibling worktrees', async () => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), 'restricted-boundary-')))
+    try {
+      const source = join(base, 'source')
+      const parent = join(base, 'worktrees')
+      const root = join(parent, 'active "quoted"')
+      const sibling = join(parent, 'other')
+      const state = join(base, 'state')
+      const outside = join(base, 'outside.txt')
+      await Promise.all([mkdir(source), mkdir(root, { recursive: true }), mkdir(sibling, { recursive: true })])
+      await Promise.all([
+        writeFile(join(root, 'inside.txt'), 'inside'),
+        writeFile(join(root, '.git'), 'gitdir: ' + source),
+        writeFile(join(root, 'opencode.json'), '{"permissions":[]}'),
+        writeFile(join(source, 'secret.txt'), 'source'),
+        writeFile(join(sibling, 'secret.txt'), 'sibling'),
+        writeFile(outside, 'outside')
+      ])
+      await symlink(join(source, 'secret.txt'), join(root, 'source-link'))
+      await symlink(outside, join(root, 'outside-link'))
+      const script = `
+        const fs = require('node:fs')
+        const paths = JSON.parse(process.argv[1])
+        const results = {}
+        for (const [name, path] of Object.entries(paths)) {
+          try { results[name] = fs.readFileSync(path, 'utf8') } catch (err) { results[name] = err.code }
+        }
+        for (const [name, path] of Object.entries({insideWrite: paths.inside, outsideWrite: paths.outside,
+          linkWrite: paths.outsideLink, configWrite: paths.config})) {
+          try { fs.writeFileSync(path, 'written'); results[name] = 'ok' } catch (err) { results[name] = err.code }
+        }
+        process.stdout.write(JSON.stringify(results))
+      `
+      const paths = { inside: join(root, 'inside.txt'), git: join(root, '.git'), projectConfig: join(root, 'opencode.json'),
+        config: join(state, 'config', 'opencode', 'service.json'), source: join(source, 'secret.txt'),
+        sibling: join(sibling, 'secret.txt'), outside, sourceLink: join(root, 'source-link'), outsideLink: join(root, 'outside-link') }
+      const launch = await prepareRestrictedLaunch({
+        command: process.execPath, args: ['-e', script, JSON.stringify(paths)], root, state, source, worktreesParent: parent,
+        config: RESTRICTED_OPENCODE_CONFIG
+      })
+      const { stdout } = await run(launch.command, launch.args, { cwd: root, env: launch.env })
+      const result = JSON.parse(stdout)
+      expect(result.inside).toBe('inside')
+      expect(result.insideWrite).toBe('ok')
+      for (const key of ['git', 'projectConfig', 'source', 'sibling', 'outside', 'sourceLink', 'outsideLink', 'outsideWrite', 'linkWrite', 'configWrite']) {
+        expect(['EPERM', 'EACCES']).toContain(result[key])
+      }
+      expect(await readFile(outside, 'utf8')).toBe('outside')
+    } finally {
+      await rm(base, { recursive: true, force: true })
+    }
+  })
+
+  it.runIf(process.platform === 'darwin')('isolates environment and rejects changed or redirected state', async () => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), 'restricted-state-')))
+    try {
+      const root = join(base, 'root')
+      const state = join(base, 'state')
+      await mkdir(root)
+      vi.stubEnv('OPENCODE_SERVER_PASSWORD', 'sensitive')
+      vi.stubEnv('OPENCODE_CONFIG', '/untrusted/config')
+      vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'sensitive')
+      const input = { command: process.execPath, args: [], root, state, config: RESTRICTED_OPENCODE_CONFIG }
+      const launch = await prepareRestrictedLaunch(input)
+      expect(launch.env.OPENCODE_SERVER_PASSWORD).toBeUndefined()
+      expect(launch.env.OPENCODE_CONFIG).toBeUndefined()
+      expect(launch.env.AWS_SECRET_ACCESS_KEY).toBeUndefined()
+      expect(launch.env.OPENCODE_CONFIG_CONTENT).toBe(RESTRICTED_OPENCODE_CONFIG)
+      expect(JSON.parse(await readFile(join(state, 'config', 'opencode', 'service.json'), 'utf8'))).toEqual({ disabled: true })
+      expect((await prepareRestrictedLaunch(input)).env.HOME).toBe(launch.env.HOME)
+      const file = join(base, 'file')
+      await writeFile(file, 'not a directory')
+      await expect(prepareRestrictedLaunch({ ...input, state: file })).rejects.toThrow()
+      const link = join(base, 'link')
+      await symlink(state, link)
+      await expect(prepareRestrictedLaunch({ ...input, state: link })).rejects.toThrow()
+      const config = join(state, 'config', 'opencode', 'service.json')
+      await rm(config)
+      await symlink(file, config)
+      await expect(prepareRestrictedLaunch(input)).rejects.toThrow()
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(base, { recursive: true, force: true })
+    }
+  })
+})

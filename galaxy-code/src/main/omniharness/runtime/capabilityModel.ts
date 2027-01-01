@@ -54,7 +54,17 @@ export function sanitizeProtocolReport(input: unknown, agentVersion?: unknown, o
 export function readAcpLaunchPermissions(input: string | undefined): AcpLaunchPermissions {
   let permissions: Record<string, unknown> = {}
   try {
-    permissions = record(record(JSON.parse(input ?? '{}')).permission)
+    const config = record(JSON.parse(input ?? '{}'))
+    permissions = { ...record(config.permission) }
+    if (Array.isArray(config.permissions)) {
+      for (const entry of config.permissions) {
+        const rule = record(entry)
+        if (rule.resource !== '*') continue
+        if (rule.action === 'edit') permissions.edit = rule.effect
+        if (rule.action === 'shell') permissions.bash = rule.effect
+        if (rule.action === 'webfetch') permissions.webfetch = rule.effect
+      }
+    }
   } catch {
     // Missing or malformed configuration leaves each policy value unknown.
   }

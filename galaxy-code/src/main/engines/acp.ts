@@ -18,7 +18,9 @@ import { hostExecutionEvent } from '../omniharness/governance/events'
 import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import { opaqueFingerprint, readAcpLaunchPermissions } from '../omniharness/runtime/capabilityModel'
 import { readRestrictedText, restrictedReadSupported, verifyReadBoundary, type ReadBoundary } from '../omniharness/runtime/restrictedRead'
-import { RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools } from '../omniharness/runtime/restrictedPolicy'
+import { isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools } from '../omniharness/runtime/restrictedPolicy'
+import { prepareRestrictedLaunch } from '../omniharness/runtime/restrictedSandbox'
+import { realpath } from 'node:fs/promises'
 import { verifyRestrictedWorktree } from '../services/git'
 import type { AcpLaunchPermissions } from '@shared/omniharness'
 
@@ -89,6 +91,15 @@ export async function acpLaunch(id: AccountId, mode: Turn['permissionMode']): Pr
   const found = await acpCommand(id)
   if (!found) throw new Error(`${agent.DisplayName} CLI was not found. Install it${agent.Runner ? ` or ${agent.Runner.Command}` : ''}, or set its path in Settings → ACP agents.`)
   return { command: found.command, args: [...found.prefix, ...launch.args], env: launch.env }
+}
+
+/** Restricted launches use an installed executable and never install or run a package runner. */
+async function restrictedOpenCodeLaunch(): Promise<{ command: string; args: string[] }> {
+  const found = await acpCommand('opencode')
+  if (!found) throw new Error('Install the OpenCode CLI before using Restricted OpenCode.')
+  const command = await which(found.command)
+  if (!command) throw new Error('Restricted OpenCode requires an installed executable.')
+  return { command, args: [...found.prefix, ...requireAgent('opencode').Args] }
 }
 
 // Session config options
@@ -225,12 +236,15 @@ export function probeAcpOptions(id: AccountId, cwd: string, fresh = false): Prom
   const probe = (async () => {
     // Metadata discovery has no task or host services. Do not start OpenCode in a user's
     // project (or home folder) just to populate the model picker.
-    const scratch = id === 'opencode' ? await mkdtemp(join(tmpdir(), 'omni-acp-options-')) : null
+    const scratch = id === 'opencode' ? await realpath(await mkdtemp(join(tmpdir(), 'omni-acp-options-'))) : null
     let rpc: RpcProcess | undefined
     try {
-      const launch = await acpLaunch(id, 'ask')
-      if (scratch) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
-      const probeCwd = scratch ?? cwd
+      const probeCwd = scratch ? join(scratch, 'workspace') : cwd
+      if (scratch) await mkdir(probeCwd)
+      const launch = scratch
+        ? await prepareRestrictedLaunch({ ...await restrictedOpenCodeLaunch(), root: probeCwd,
+          state: join(scratch, 'state'), config: RESTRICTED_OPENCODE_CONFIG })
+        : await acpLaunch(id, 'ask')
       rpc = new RpcProcess({ ...launch, cwd: probeCwd, strict: true })
       await rpc.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'galaxy-code', title: 'Galaxy Code', version: '2.0.0' } }, 30000)
       const opened = await rpc.request<Json>('session/new', { cwd: probeCwd, mcpServers: [] }, 60000)
@@ -339,8 +353,14 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
   if (existing) disposeAcp(session.id)
 
   const label = ACCOUNT_LABELS[account]
-  const launch = await acpLaunch(account, mode)
-  if (restricted) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
+  const launch = restricted
+    ? await prepareRestrictedLaunch({
+      ...await restrictedOpenCodeLaunch(), root: restricted.boundary.root,
+      state: join(await realpath(store.dataDir), 'omniharness', 'runtime-state', restricted.workspaceId),
+      source: session.chat.worktree!.restricted!.repoRoot,
+      worktreesParent: dirname(restricted.boundary.root), config: RESTRICTED_OPENCODE_CONFIG
+    })
+    : await acpLaunch(account, mode)
   const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS) : ACP_TOOLS, env, restricted ? {
     runtimeId: 'opencode-acp', taskId: session.id, workspaceId: restricted.workspaceId,
     execution: env.execution ? { taskId: env.execution.taskId, generation: env.execution.generation } : undefined,
@@ -780,6 +800,10 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
           await assertActive(params)
           const once = options.find((option) => option?.kind === 'allow_once' && typeof option.optionId === 'string')
           const denied = options.find((option) => (option?.kind === 'reject_once' || option?.kind === 'reject_always') && typeof option.optionId === 'string')
+          if (isRestrictedExternalPermission(call, restricted.boundary.root)) {
+            await execution?.record(hostExecutionEvent('acp.permission', 'denied'), true)
+            return select(denied)
+          }
           if (!once) {
             await execution?.record(hostExecutionEvent('acp.permission', 'denied'), true)
             return select(denied)

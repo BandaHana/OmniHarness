@@ -674,7 +674,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     expect(own.canBuild).toBe(false)
   })
 
-  it('delivers an independently approved handoff and selected memory to the restricted ACP fixture', async () => {
+  it.runIf(process.platform === 'darwin')('delivers an independently approved handoff and selected memory to the restricted ACP fixture', async () => {
     const source = createChat()
     const sourceReview = await plan(source, 'Review the fixture file before continuing')
     const sourceApproval = await approve(source, sourceReview)
@@ -759,7 +759,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     }
   }, 15_000)
 
-  it('allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build', async () => {
+  it.runIf(process.platform === 'darwin')('allows unrelated Native work without a proposal, and enforces Restricted ACP for an approved Build', async () => {
     const ordinary = createChat()
     await manager.send({ chatId: ordinary.id, text: 'Ordinary work', attachments: [] })
     await idle(ordinary)
@@ -810,14 +810,12 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       store.settings.accounts.opencode.binaryPath = binary
     }
   }, 15_000)
-  it('revokes a governed ACP Bridge connection and records uncertainty after a cancellation timeout', async () => {
+  it.runIf(process.platform === 'darwin')('revokes a governed ACP Bridge connection and records uncertainty after a cancellation timeout', async () => {
     const chat = createChat()
     await plan(chat)
     const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
     const originalArgs = agent.Args
     const originalBinary = store.settings.accounts.opencode.binaryPath
-    const urlFile = join(fixture.root, 'task-bridge-fixture.txt')
-    const cancelFile = join(fixture.root, 'task-cancel-fixture.txt')
     agent.Args = ['-e', `
       const fs = require('node:fs')
       const rl = require('node:readline').createInterface({input: process.stdin})
@@ -831,10 +829,10 @@ describe('Plan / Build through actual ChatManager and engines', () => {
           reply({id:m.id,result:{sessionId:'cancel-fixture'}})
         }
         if (m.method === 'session/prompt') {
-          fs.writeFileSync(${JSON.stringify(urlFile)}, bridge)
+          fs.writeFileSync('task-bridge-fixture.txt', bridge)
           reply({method:'session/update',params:{sessionId:'cancel-fixture',update:{sessionUpdate:'tool_call',toolCallId:'reported-1',kind:'edit',status:'completed'}}})
         }
-        if (m.method === 'session/cancel') fs.writeFileSync(${JSON.stringify(cancelFile)}, 'cancel observed')
+        if (m.method === 'session/cancel') fs.writeFileSync('task-cancel-fixture.txt', 'cancel observed')
       })
     `]
     store.settings.accounts.opencode.binaryPath = process.execPath
@@ -843,6 +841,9 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       const review = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
       const approved = await approve(chat, review)
       await manager.send(build(chat, latest(review), approved.approvalId))
+      await vi.waitFor(() => expect(chat.worktree).not.toBeNull(), { timeout: 10_000 })
+      const urlFile = join(chat.worktree!.path, 'task-bridge-fixture.txt')
+      const cancelFile = join(chat.worktree!.path, 'task-cancel-fixture.txt')
       let url = ''
       await vi.waitFor(async () => {
         url = await readFile(urlFile, 'utf8')
