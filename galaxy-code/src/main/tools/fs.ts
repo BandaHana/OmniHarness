@@ -312,7 +312,7 @@ async function prepareEdit(input: Record<string, unknown>, ctx: ToolContext, mod
   const patch = str(input, 'patch', true)
   const parsed = parseEditPatch(patch, cwd)
   const paths = patchFiles(parsed, cwd)
-  const workspaceOnly = isHostEditRuntime(ctx.runtimeId)
+  const workspaceOnly = isHostEditRuntime(ctx.runtimeId) || ctx.runtimeId === 'opencode-acp' || !!ctx.execution
   const ownArtifact = (path: string) => dirname(path) === root
   const freeArtifact = (path: string) => ownArtifact(path) && (mode ? /\.md$/i : /\.(md|html?)$/i).test(path)
   const onlyArtifacts = paths.length > 0 && paths.every(freeArtifact)

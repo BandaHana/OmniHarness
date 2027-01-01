@@ -51,7 +51,7 @@ import type { PendingEvent } from '../tools/events'
 import { AgentTeam } from './team'
 import { observeRuntimeCapabilities, runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import { isHostEditRuntime, type RuntimeId } from '@shared/omniharness'
-import type { ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput } from '@shared/proposals'
+import type { ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput, ProposalRef, TaskPermission } from '@shared/proposals'
 import type { CorrectionRequest, ProposalComparisonRequest, ProposalReviewState } from '@shared/b7C01'
 import { ProposalManager, type ApprovedBuild, type ProposalContext } from '../omniharness/collaboration/proposalManager'
 import { ProposalRepository } from '../omniharness/collaboration/proposalRepository'
@@ -174,7 +174,8 @@ class ChatManager {
   }
 
   private admissionContext(session: Session, binding: ProposalBuildBinding): ProposalContext {
-    const context = this.proposalContext(session)
+    const base = this.proposalContext(session)
+    const context = { ...base, scope: base.scope ? { ...base.scope, permission: binding.approvalScope.permission } : null }
     const approved = binding.approvalScope
     const actual = context.scope
     return approved.worktreeId === null && actual?.worktreeId && approved.workspace === 'worktree' &&
@@ -223,7 +224,7 @@ class ChatManager {
       try {
         const context = this.proposalContext(session)
         const approved = task.proposal.approvalScope
-        if (!context.scope || !sameScope(approved, { ...context.scope,
+        if (!context.scope || !sameScope(approved, { ...context.scope, permission: approved.permission,
           worktreeId: approved.worktreeId ?? null, configurationFingerprint: approved.configurationFingerprint })) throw new Error('Scope changed.')
         // Check the historical approval against its saved scope for diagnosis only.
         await this.proposals.withApproved({ ...context, scope: approved }, task.proposal, () => {})
@@ -284,7 +285,7 @@ class ChatManager {
     return {
       chatId: chat.id, projectId: chat.projectId, knownProposalId: chat.proposalId,
       scope: runtimeId ? {
-        runtimeId, chatId: chat.id, projectId: chat.projectId,
+        permission: 'read-only', runtimeId, chatId: chat.id, projectId: chat.projectId,
         workspace: runtimeId === 'opencode-acp' || chat.worktree || chat.workspace === 'worktree' ? 'worktree' : 'local',
         worktreeId: chat.worktree?.restricted?.workspaceId ?? chat.worktree?.branch ?? null,
         configurationFingerprint: hostEditFingerprint ?? this.configurationFingerprint(session, runtimeId)
@@ -377,7 +378,7 @@ class ChatManager {
       }
       memory = entries.map(({ id, revision, content }) => ({ id, revision, content }))
     }
-    return { source: { taskId: task.taskId, chatId, projectId, runtimeId: task.runtimeId, status: task.status,
+    return { permission: request.permission, targetTask: request.targetTask, expectedResult: request.expectedResult, source: { taskId: task.taskId, chatId, projectId, runtimeId: task.runtimeId, status: task.status,
       proposal: { proposalId: bound.version.proposalId, version: bound.version.version, contentHash: bound.version.contentHash },
       workspace: task.workspace.worktreePath }, target: destination, proposalContent: bound.version.content, context,
       observations: observation.rows.map((r) => ({ path: r.path, classification: r.classification, eventId: r.evidence?.eventId ?? null })),
@@ -410,7 +411,7 @@ class ChatManager {
     let granted: MemoryRecipient | null = null
     try {
       const fresh = await this.readHandoff(brief.source.chatId, { taskId: brief.source.taskId, targetChatId: chatId,
-        memory: brief.memory.map(({ id, revision }) => ({ id, revision })) })
+        memory: brief.memory.map(({ id, revision }) => ({ id, revision })), permission: brief.permission, targetTask: brief.targetTask, expectedResult: brief.expectedResult })
       if (JSON.stringify(fresh) !== JSON.stringify(brief)) throw new Error('交接内容已变化，请重新预览。')
       const destination = await this.handoffTarget(chatId)
       if (destination.configuration !== brief.target.configuration) throw new Error('目标配置已变化。')
@@ -424,16 +425,23 @@ class ChatManager {
       const targetScope = this.proposalContext(session).scope
       const workspaceLabel = !refs.length && targetScope?.workspace === 'worktree' && !targetScope.worktreeId
         ? 'worktree (prepared at Build)' : brief.target.workspace
-      const content = brief.proposalContent + '\n\n## 交接来源与待核对事项\n' +
+      const content = `## 当前目标任务
+${brief.targetTask}
+
+## 预期交付结果
+${brief.expectedResult}
+
+## 来源方案（仅供历史参考）
+${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
         JSON.stringify({ source: { taskId: brief.source.taskId, chatId: brief.source.chatId, projectId: brief.source.projectId,
           runtimeId: brief.source.runtimeId, status: brief.source.status, proposal: brief.source.proposal },
           instructions: handoffInstructions(brief.target.runtimeId),
-          target: { runtimeId: brief.target.runtimeId, workspace: workspaceLabel, configuration: brief.target.configuration },
+          target: { runtimeId: brief.target.runtimeId, workspace: workspaceLabel, configuration: brief.target.configuration, task: brief.targetTask, permission: brief.permission, expectedResult: brief.expectedResult, allowed: brief.permission === 'read-only' ? ['read workspace files'] : ['read workspace files', 'request approved workspace edits'], prohibited: ['shell', 'external tools', 'outside workspace access', ...(brief.permission === 'read-only' ? ['file changes'] : [])] },
           context: brief.context, observations: brief.observations, coverage: brief.coverage,
           selectedMemory: brief.memory.map(({ id, revision, content }) => ({ id, revision, digest: createHash('sha256').update(content).digest('hex') })),
           limitations: brief.limitations }, null, 2)
       const ref = await this.proposals.createHandoff(this.proposalContext(session), content,
-        'Review the transferred proposal in the target runtime.', () => createHandoffDraft(chatId, content))
+        brief.targetTask, () => createHandoffDraft(chatId, content), brief.permission)
       session.patchChat({ proposalId: ref.proposalId, requiresOwnProposal: true })
       return ref
     } catch (error) {
@@ -452,7 +460,8 @@ class ChatManager {
     try {
       const session = this.session(task.chatId)
       if (session.chat.projectId !== task.projectId) return null
-      return this.proposalContext(session).scope
+      const scope = this.proposalContext(session).scope
+      return scope && !task.proposal.approvalScope.permissionUnconfirmed ? { ...scope, permission: task.proposal.approvalScope.permission } : null
     } catch { return null }
   }
 
@@ -497,6 +506,13 @@ class ChatManager {
     return review
   }
 
+  async reviseProposalPermission(chatId: string, ref: ProposalRef, permission: TaskPermission) {
+    const session = this.session(chatId)
+    if (session.running || session.chat.queued.length || this.activeBuilds.has(chatId)) throw new Error('Stop the current task before revising permission.')
+    await this.proposals.revisePermission(this.proposalContext(session), ref, permission)
+    return this.reviewProposal(chatId, planDraftPath(chatId))
+  }
+
   async decideProposal(chatId: string, input: ProposalDecisionInput) {
     const session = this.session(chatId)
     if (session.running && input.decision !== 'revoke') throw new Error('Wait for the current turn to finish before deciding on a proposal.')
@@ -537,7 +553,7 @@ class ChatManager {
     else if (approval.status === 'rejected') buildBlocker = 'rejected'
     else if (approval.status === 'revoked') buildBlocker = 'revoked'
     else if (approval.status === 'superseded') buildBlocker = 'superseded'
-    else if (!context.scope || !sameScope(approval.approvalScope, context.scope)) buildBlocker = 'scope-changed'
+    else if (latest.permissionUnconfirmed || !context.scope || !sameScope(approval.approvalScope, { ...context.scope, permission: latest.permission })) buildBlocker = 'scope-changed'
     else {
       try { if (!await this.proposals.draftMatches(chatId, latest)) buildBlocker = 'draft-changed' }
       catch { buildBlocker = 'unknown' }
@@ -603,9 +619,19 @@ class ChatManager {
     if (handoff) {
       const runtimeId = build.binding.approvalScope.runtimeId
       const target = `${runtimeName(runtimeId)} (${runtimeId})`
-      return `${target} is the current target Runtime. The source proposal below is historical context. Independent approval for this target authorizes only steps clearly assigned to ${target}. Other runtimes' steps remain historical reference.\n\nFrozen proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}):\n\n${build.content}\n\nTarget Runtime: ${target}. Re-read relevant files only in your target workspace. For read-only tasks, use the read tool directly on the specified files. Do not use shell, edit files, or perform extra exploration for read-only tasks. Do not read the source workspace or external directories. If the assignment is unclear, stop and ask the user. Answer according to the target task requirements.`
+      return `${target} is the current target Runtime.
+Current target task: ${handoff.targetTask}
+Expected result: ${handoff.expectedResult}
+Approved permission: ${build.binding.approvalScope.permission}.
+The source proposal is historical context. Only the current target task and expected result define this execution.
+
+Frozen proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}):
+
+${build.content}
+
+Use only the target workspace and the permitted host tools. Do not use shell or external tools. If the assignment is unclear, stop and ask the user.`
     }
-    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.\n\n${build.content}`
+    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Permission: ${build.binding.approvalScope.permission}. Use the permitted workspace tools and verify the result. Do not use shell or external tools.\n\n${build.content}`
   }
 
   create(input: NewChatInput): Chat {

@@ -12,6 +12,7 @@ import { ExecutionTaskRepository, isTerminalTask, TaskConflictError, type NewExe
 export interface TaskExecution {
   readonly taskId: string
   readonly generation: number
+  readonly permission: import('@shared/proposals').TaskPermission
   /** The engine calls this immediately before the model loop or ACP prompt. */
   start(snapshot: CapabilitySnapshot, sessionId: string, cwd: string): Promise<void>
   validate(session: Session, cwd: string, runtimeId: RuntimeId): Promise<void>
@@ -55,7 +56,8 @@ export class ExecutionGovernance {
 
   async createTask(proposal: ProposalBuildBinding, snapshot: CapabilitySnapshot): Promise<ExecutionTask> {
     const { projectId, chatId, runtimeId } = proposal.approvalScope
-    if (snapshot.runtimeId !== runtimeId) throw new Error('Task runtime capability mismatch.')
+    if (snapshot.runtimeId !== runtimeId || proposal.approvalScope.permissionUnconfirmed ||
+        !['read-only', 'controlled-edit'].includes(proposal.approvalScope.permission)) throw new Error('Task runtime or permission capability mismatch.')
     await this.capabilities.persist(snapshot)
     return this.repository.create({ proposal, projectId, chatId, runtimeId, runtimeType: snapshot.runtimeType,
       capabilitySnapshotId: snapshot.capabilitySnapshotId, capabilityFingerprint: snapshot.configurationFingerprint })
@@ -78,7 +80,7 @@ export class ExecutionGovernance {
 
   async prepare(id: string, workspace: TaskWorkspace, scope: ProposalBuildBinding): Promise<ExecutionTask> {
     const task = await this.repository.get(id)
-    if (this.cancellations.has(id) || task.status !== 'validating' || task.proposal.approvalId !== scope.approvalId ||
+    if (task.proposal.approvalScope.permissionUnconfirmed || this.cancellations.has(id) || task.status !== 'validating' || task.proposal.approvalId !== scope.approvalId ||
         task.proposal.proposalId !== scope.proposalId || task.proposal.version !== scope.version ||
         task.proposal.contentHash !== scope.contentHash || !sameScope(task.proposal.approvalScope, scope.approvalScope) ||
         task.runtimeId !== scope.approvalScope.runtimeId ||
@@ -89,7 +91,7 @@ export class ExecutionGovernance {
   }
 
   open(task: ExecutionTask, signal: AbortSignal, revalidate: () => Promise<void>, invalidate?: () => void): TaskExecution {
-    if (task.status !== 'starting' || this.active.has(task.taskId) || this.cancellations.has(task.taskId)) throw new Error('Execution task cannot start twice.')
+    if (task.proposal.approvalScope.permissionUnconfirmed || !['read-only', 'controlled-edit'].includes(task.proposal.approvalScope.permission) || task.status !== 'starting' || this.active.has(task.taskId) || this.cancellations.has(task.taskId)) throw new Error('Execution task cannot start twice.')
     const live: LiveTask = { valid: true }
     this.active.set(task.taskId, live)
     const assertActive = () => {
@@ -121,25 +123,38 @@ export class ExecutionGovernance {
           // Generation revocation discards late activity. Failed storage blocks subsequent host operations.
         })
       },
-      taskId: task.taskId, generation: task.executionGeneration, assertActive,
+      taskId: task.taskId, generation: task.executionGeneration, permission: task.proposal.approvalScope.permission, assertActive,
       start: async (snapshot: CapabilitySnapshot, sessionId: string, cwd: string) => {
         const current = await check('starting')
         if (snapshot.runtimeId !== task.runtimeId || !current.workspace) throw new Error('Runtime startup identity mismatch.')
+        const permission = task.proposal.approvalScope.permission
+        const controlled = permission === 'controlled-edit'
+        if (permission !== 'read-only' && !controlled) throw new Error('Task permission is missing.')
+        const host = snapshot.hostConfiguration
+        if (task.runtimeId === 'galaxy-native') {
+          const expected = controlled ? ['Read', 'List', 'Edit'] : ['Read', 'List']
+          if (!host.tools || host.externalMcpCount !== 0 || host.tools.length !== expected.length ||
+              host.tools.some((tool) => !expected.includes(tool))) throw new Error('Native task tool scope is invalid.')
+        }
         if (isHostEditRuntime(task.runtimeId)) {
-          const host = snapshot.hostConfiguration
           const scopedRuntime = task.runtimeId === 'codex-app-server' ? host.codex?.threadReadOnly : host.claude?.hostToolsOnly
-          if (!scopedRuntime || host.externalMcpCount !== 0 || !host.tools?.includes('Edit') ||
-              host.tools.some((tool) => !['Edit', 'Read', 'List'].includes(tool)) || host.permissionMode !== 'ask') {
-            throw new Error('Task requires a scoped runtime and the approved host Edit tool.')
+          const allowed = controlled ? ['Edit', 'Read', 'List'] : ['Read', 'List']
+          if (!scopedRuntime || host.externalMcpCount !== 0 || !host.tools ||
+              (controlled && !host.tools.includes('Edit')) || (!controlled && host.tools.includes('Edit')) ||
+              host.tools.some((tool) => !allowed.includes(tool)) || host.permissionMode !== 'ask') {
+            throw new Error('Task requires a scoped runtime and matching host tools.')
           }
         }
         if (task.runtimeId === 'opencode-acp') {
-          const acp = snapshot.hostConfiguration.acp
+          const acp = host.acp
           const policy = acp?.restrictedPolicy
+          const allowed = controlled ? ['Edit'] : []
           if (snapshot.policyStatus !== 'restricted' || !acp?.connected || !acp.sessionEstablished || acp.writeTextFile ||
               acp.terminal || !policy?.active || !policy.worktreeVerified || policy.writeHandlerEnabled ||
-              policy.workspaceId !== current.workspace.workspaceId || policy.bridgeAllowlist.some((tool) => tool !== 'Ask' && tool !== 'TodoWrite')) {
-            throw new Error('Restricted ACP capability binding is not active for this workspace.')
+              policy.workspaceId !== current.workspace.workspaceId || policy.taskPermission !== permission || !policy.hostEditOnly ||
+              host.externalMcpCount !== 0 || policy.bridgeAllowlist.length !== allowed.length ||
+              policy.bridgeAllowlist.some((tool) => !allowed.includes(tool))) {
+            throw new Error('Restricted ACP capability binding is not active for this workspace and permission.')
           }
         }
         await this.capabilities.persist(snapshot)

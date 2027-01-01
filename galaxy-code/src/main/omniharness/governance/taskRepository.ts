@@ -17,7 +17,7 @@ const schema = z.strictObject({
   taskId: uuid, projectId: id.nullable(), chatId: id,
   proposal: z.strictObject({
     proposalId: id, version: z.number().int().positive(), contentHash: hash, approvalId: id,
-    approvalScope: z.strictObject({ projectId: id.nullable(), chatId: id, runtimeId, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable(), configurationFingerprint: hash.optional() }),
+    approvalScope: z.strictObject({ permission: z.enum(['read-only', 'controlled-edit']).optional(), permissionUnconfirmed: z.literal(true).optional(), projectId: id.nullable(), chatId: id, runtimeId, workspace: z.enum(['local', 'worktree']), worktreeId: id.nullable(), configurationFingerprint: hash.optional() }).transform((scope) => ({ ...scope, permission: scope.permission ?? 'read-only' as const, ...(!scope.permission ? { permissionUnconfirmed: true as const } : {}) })),
     executionWorktreeId: id.nullable().optional()
   }),
   runtimeId, runtimeType: z.enum(['native', 'acp', 'app-server', 'agent-sdk']),
@@ -67,10 +67,13 @@ export type NewExecutionEvent = ExecutionEventDTO extends infer Event
 interface TaskRecord { task: ExecutionTask; events: readonly ExecutionEventDTO[] }
 
 function parseRecord(value: unknown, taskId: string): TaskRecord {
-  const { checksum, task, events } = z.strictObject({
-    schemaVersion: z.literal(1), checksum: hash, task: schema, events: z.array(eventSchema)
+  const raw = z.strictObject({
+    schemaVersion: z.literal(1), checksum: hash, task: z.unknown(), events: z.array(eventSchema)
   }).parse(value)
-  if (task.taskId !== taskId || fingerprint({ task, events }) !== checksum ||
+  if (fingerprint({ task: raw.task, events: raw.events }) !== raw.checksum) throw new Error('Execution task checksum is invalid.')
+  const task = schema.parse(raw.task)
+  const events = raw.events
+  if (task.taskId !== taskId ||
       task.proposal.approvalScope.chatId !== task.chatId || task.proposal.approvalScope.projectId !== task.projectId ||
       task.proposal.approvalScope.runtimeId !== task.runtimeId || RUNTIME_TYPES[task.runtimeId] !== task.runtimeType ||
       task.revision !== task.history.length || task.history[0].status !== 'created' ||

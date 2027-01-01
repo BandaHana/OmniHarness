@@ -11,6 +11,8 @@ import { editTool } from '../tools/fs'
 import { diffFromUnified } from '../tools/diff'
 import { displayPath, errorMessage, isImagePath, oneLine, truncateEnd, which } from '../util'
 import { RpcProcess } from './jsonrpc'
+import { governedNativeTools } from '../omniharness/runtime/taskTools'
+import { prepareCodexSandbox } from '../omniharness/runtime/codexSandbox'
 
 type Json = Record<string, unknown>
 
@@ -42,6 +44,16 @@ const SAVE_PLAN = {
   description: 'Submit the complete Markdown proposal to OmniHarness for review and approval.',
   inputSchema: { type: 'object', properties: { markdown: { type: 'string' } }, required: ['markdown'], additionalProperties: false }
 }
+const READ = {
+  type: 'function', name: 'omniharness_read', deferLoading: false,
+  description: 'Read a workspace file through the host.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false }
+}
+const LIST = {
+  type: 'function', name: 'omniharness_list', deferLoading: false,
+  description: 'List a workspace directory through the host.',
+  inputSchema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false }
+}
 const EDIT = {
   type: 'function', name: 'omniharness_edit', deferLoading: false,
   description: 'Submit a V4A (apply_patch) patch for manual review. Use workspace-relative paths and bare @@ or context anchors.',
@@ -57,12 +69,16 @@ export async function codexBinary(): Promise<string | null> {
   return which(configured || 'codex')
 }
 
-export async function startCodexProcess(extraArgs: string[] = [], cwd?: string, signal?: AbortSignal): Promise<RpcProcess> {
+export async function startCodexProcess(extraArgs: string[] = [], cwd?: string, signal?: AbortSignal, governed = false): Promise<RpcProcess> {
   signal?.throwIfAborted()
   const binary = await codexBinary()
   signal?.throwIfAborted()
   if (!binary) throw new Error('Codex CLI was not found. Install it or set its path in Settings → Accounts.')
-  const rpc = new RpcProcess({ command: binary, args: ['app-server', ...extraArgs], cwd })
+  if (governed && !cwd) throw new Error('Governed Codex requires a workspace.')
+  const sandbox = governed ? await prepareCodexSandbox(binary, cwd!, ['app-server', ...extraArgs]) : null
+  const rpc = new RpcProcess(sandbox ? { command: sandbox.command, args: sandbox.args, env: sandbox.env, cwd } :
+    { command: binary, args: ['app-server', ...extraArgs], cwd })
+  if (sandbox) rpc.onExit(() => { void sandbox.cleanup().catch(() => {}) })
   const stop = (): void => rpc.kill()
   signal?.addEventListener('abort', stop, { once: true })
   try {
@@ -103,8 +119,8 @@ async function activeServers(rpc: RpcProcess, cwd: string): Promise<string[]> {
   return active
 }
 
-async function readOnlyProcess(cwd: string, signal: AbortSignal): Promise<RpcProcess> {
-  let rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal)
+async function readOnlyProcess(cwd: string, signal: AbortSignal, governed = false): Promise<RpcProcess> {
+  let rpc = await startCodexProcess(READ_ONLY_ARGS, cwd, signal, governed)
   const stop = (): void => rpc.kill()
   signal.addEventListener('abort', stop, { once: true })
   try {
@@ -114,7 +130,7 @@ async function readOnlyProcess(cwd: string, signal: AbortSignal): Promise<RpcPro
       rpc.kill()
       if (!await rpc.waitForClose(2500)) throw new Error('无法确认 Codex 配置检查进程已退出。')
       const overrides = names.flatMap((name) => ['-c', 'mcp_servers.' + name + '.enabled=false'])
-      rpc = await startCodexProcess([...READ_ONLY_ARGS, ...overrides], cwd, signal)
+      rpc = await startCodexProcess([...READ_ONLY_ARGS, ...overrides], cwd, signal, governed)
       if ((await activeServers(rpc, cwd)).length) throw new Error('Codex MCP 服务仍在启用，已停止只读会话。')
     }
     signal.throwIfAborted()
@@ -127,12 +143,12 @@ async function readOnlyProcess(cwd: string, signal: AbortSignal): Promise<RpcPro
   }
 }
 
-async function connect(chatId: string, cwd: string, signal: AbortSignal): Promise<Connection> {
+async function connect(chatId: string, cwd: string, signal: AbortSignal, governed = false): Promise<Connection> {
   const existing = connections.get(chatId)
   if (existing?.rpc.alive && existing.cwd === cwd) return existing
   if (existing) disposeCodex(chatId)
 
-  const rpc = await readOnlyProcess(cwd, signal)
+  const rpc = await readOnlyProcess(cwd, signal, governed)
   const connection: Connection = { rpc, cwd, threadId: null, idleTimer: null }
   connections.set(chatId, connection)
   rpc.onExit(() => {
@@ -266,13 +282,16 @@ async function openThread(connection: Connection, session: Session, turn: Turn, 
     modelProvider: 'openai',
     approvalPolicy: 'never',
     sandbox: 'read-only',
-    developerInstructions: !tool
+    developerInstructions: turn.execution
+      ? 'Use omniharness_read and omniharness_list for workspace inspection. Shell and external tools are unavailable. ' +
+        (turn.execution.permission === 'controlled-edit' ? 'Use omniharness_edit for each edit and wait for the user decision. Never work around a denial.' : 'This task is read-only. Do not change files.')
+      : !tool
       ? 'Answer the user in read-only mode. Inspect files when needed and explain proposed changes in the chat.'
       : tool === SAVE_PLAN
         ? 'Inspect the project in read-only mode. Use omniharness_save_plan to submit the full proposal in Markdown, using these exact second-level headings in order: ## 任务目标, ## 预期结果, ## 主要步骤, ## 预计文件或模块, ## 技术假设, ## 不确定性. Under ## 预计文件或模块 put each confirmed workspace-relative file path alone on a separate bullet without descriptions. Use 未知 when uncertain. Add a separate bullet 范围完整：是 only if the list is exhaustive. Do not edit project files.'
-        : 'Follow the frozen approved proposal. Use omniharness_edit for every project edit and wait for the user decision. Your built-in shell and tools are read-only. Never work around a denied edit.',
+        : 'Follow the frozen approved proposal. Use omniharness_edit for every project edit and wait for the user decision. Use the host read and list tools for inspection. Never work around a denied edit.',
     ...(ephemeral ? { ephemeral: true } : {}),
-    ...(tool ? { dynamicTools: [tool] } : {})
+    ...(turn.execution ? { dynamicTools: [READ, LIST, ...(tool ? [tool] : [])] } : tool ? { dynamicTools: [tool] } : {})
   }
   const saved = ephemeral ? undefined : session.doc.engine.codexThreadId
   const result = saved
@@ -294,15 +313,16 @@ async function openThread(connection: Connection, session: Session, turn: Turn, 
 export async function runCodex(session: Session, turn: Turn): Promise<void> {
   const cwd = await session.cwd()
   const { signal, execution, proposalSignal } = turn
-  const tool = execution ? EDIT : turn.mode === 'plan' ? SAVE_PLAN : undefined
-  const ephemeral = !!tool || !!turn.ephemeralMemory
+  const hostTools = execution ? await governedNativeTools(cwd, execution.permission) : []
+  const tool = execution?.permission === 'controlled-edit' ? EDIT : turn.mode === 'plan' ? SAVE_PLAN : undefined
+  const ephemeral = !!execution || !!tool || !!turn.ephemeralMemory
   if (ephemeral) disposeCodex(session.id)
   if (turn.ephemeralMemory) {
     delete session.doc.engine.codexThreadId
     session.doc.engine.replay = true
     store.touchDoc(session.id)
   }
-  const connection = await connect(session.id, cwd, signal)
+  const connection = await connect(session.id, cwd, signal, !!execution)
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
   const { rpc } = connection
   const stopStarting = (): void => disposeCodex(session.id)
@@ -315,7 +335,7 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
     proposalSignal?.throwIfAborted()
     if (execution) {
       const snapshot = runtimeCapabilityRegistry.observe('codex-app-server', {
-        session, cwd, turn: { permissionMode: 'ask' }, tools: [editTool], codex: { threadReadOnly: true }
+        session, cwd, turn: { permissionMode: 'ask' }, tools: hostTools, codex: { threadReadOnly: true }
       })
       await execution.start(snapshot, threadId, cwd)
     }
@@ -492,13 +512,15 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
       case 'item/tool/call': {
         const params = (rawParams ?? {}) as Json
         const { callId } = params
-        if (!tool || params.tool !== tool.name || params.namespace || !turnId || params.threadId !== threadId || params.turnId !== turnId ||
+        const requested = execution ? [READ, LIST, ...(tool ? [tool] : [])].find((entry) => entry.name === params.tool) :
+          tool?.name === params.tool ? tool : undefined
+        if (!requested || params.namespace || !turnId || params.threadId !== threadId || params.turnId !== turnId ||
             typeof callId !== 'string' || !callId || callIds.has(callId) || signal.aborted || proposalSignal?.aborted || toolLifetime.signal.aborted) {
           return toolResponse('The tool call does not belong to an active authorized Codex turn.', false)
         }
         callIds.add(callId)
         const args = params.arguments as Json | null
-        if (tool === SAVE_PLAN) {
+        if (requested === SAVE_PLAN) {
           if (typeof args?.markdown !== 'string' || !args.markdown.trim() || Buffer.byteLength(args.markdown) > 256 * 1024) {
             return toolResponse('Submit complete nonempty Markdown up to 256 KiB.', false)
           }
@@ -507,6 +529,12 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
           }
           planMarkdown = args.markdown
           return toolResponse('Proposal received for the user to review when this turn completes.', true)
+        }
+        if (execution && (requested === READ || requested === LIST)) {
+          const name = requested === READ ? 'Read' : 'List'
+          const { result } = await runTool(hostTools, { session, cwd, signal: AbortSignal.any([signal, toolLifetime.signal]),
+            proposalSignal, execution, runtimeId: 'codex-app-server', permissionMode: 'ask', skills: [] }, name, args)
+          return toolResponse(result.text, !result.isError)
         }
         if (!execution || !proposalSignal || pendingEdit || typeof args?.patch !== 'string' || Buffer.byteLength(args.patch) > 256 * 1024) {
           return toolResponse('Send one patch of up to 256 KiB at a time during an approved Build.', false)

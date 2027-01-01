@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { lstat, readdir, realpath } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep, win32 } from 'node:path'
 import { createSdkMcpServer, query, tool, type Options } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { formatAuthorizedMemory } from '@shared/projectMemory'
@@ -8,6 +6,7 @@ import { inlineMentionsBlock } from '../agent/prompt'
 import { TurnWriter, type Session, type Turn } from '../agent/session'
 import { saveExternalPlanDraft } from '../omniharness/collaboration/planDraft'
 import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
+import { safePath, listDirectory } from '../omniharness/runtime/restrictedTaskFiles'
 import { captureReadBoundary, readRestrictedText, verifyReadBoundary } from '../omniharness/runtime/restrictedRead'
 import { claudeSdkEnv } from '../services/claudeAuth'
 import { store } from '../store'
@@ -15,44 +14,10 @@ import { runTool } from '../tools'
 import { editTool } from '../tools/fs'
 
 const MAX_PATCH = 256 * 1024
-const MAX_ENTRIES = 300
 const result = (text: string, error = false) => ({
   content: [{ type: 'text' as const, text }],
   ...(error ? { isError: true } : {})
 })
-
-function safePath(root: string, input: string): string {
-  if (!input || input.includes('\0') || input.includes('\\') || win32.isAbsolute(input) && !isAbsolute(input) ||
-      /^[a-z]:/i.test(input) || input.split('/').some((part) =>
-        part === '..' || /^(?:\.git|\.ssh|\.aws|\.env(?:\..*)?|\.npmrc|\.netrc|\.claude|\.codex)$/i.test(part))) {
-    throw new Error('Path is outside the permitted project files.')
-  }
-  const target = resolve(root, input)
-  const tail = relative(root, target)
-  if (tail === '..' || tail.startsWith('..' + sep) || isAbsolute(tail)) throw new Error('Path is outside the project.')
-  return target
-}
-
-async function listDirectory(root: string, input: string): Promise<string> {
-  const target = safePath(root, input)
-  const parts = relative(root, target).split(sep).filter(Boolean)
-  let current = root
-  for (const part of parts) {
-    current = join(current, part)
-    const stat = await lstat(current)
-    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Directory is unavailable.')
-  }
-  if (await realpath(target) !== target) throw new Error('Directory is unavailable.')
-  const before = await lstat(target, { bigint: true })
-  const entries = await readdir(target, { withFileTypes: true })
-  const after = await lstat(target, { bigint: true })
-  if (before.dev !== after.dev || before.ino !== after.ino || await realpath(target) !== target) {
-    throw new Error('Directory changed during inspection.')
-  }
-  return entries.filter((entry) => {
-    try { safePath(root, join(target, entry.name)); return entry.isDirectory() || entry.isFile() } catch { return false }
-  }).slice(0, MAX_ENTRIES).map((entry) => entry.name + (entry.isDirectory() ? '/' : '')).join('\n')
-}
 
 /** Fresh SDK query with only host-owned tools for Ask, Plan or an approved Build. */
 export async function runGovernedClaude(session: Session, turn: Turn): Promise<void> {
@@ -103,7 +68,7 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
     })),
     tool('list', 'List files in a project directory. Use . for the root.', { path: z.string() }, ({ path }) => guarded(async () =>
       result(await listDirectory(boundary.root, path)))),
-    execution
+    execution && execution.permission === 'controlled-edit'
       ? tool('edit', 'Request one V4A patch for user approval in the bound workspace.', { patch: z.string() }, ({ patch }) => guarded(async () => {
           if (!proposalSignal || pendingEdit || !patch.trim() || Buffer.byteLength(patch) > MAX_PATCH) {
             return result('Provide one patch up to 256 KiB during an approved Build.', true)
@@ -118,7 +83,7 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
           })
           try { return await pendingEdit } finally { pendingEdit = undefined }
         }))
-      : turn.mode === 'plan' ? tool('save_plan', 'Submit the complete Markdown proposal for review.', { markdown: z.string() }, ({ markdown }) => guarded(async () => {
+      : !execution && turn.mode === 'plan' ? tool('save_plan', 'Submit the complete Markdown proposal for review.', { markdown: z.string() }, ({ markdown }) => guarded(async () => {
           if (!markdown.trim() || Buffer.byteLength(markdown) > MAX_PATCH) return result('Submit nonempty Markdown up to 256 KiB.', true)
           plan = markdown
           return result('Proposal received for review when the turn completes.')
@@ -136,7 +101,7 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
     if (execution) {
       const snapshot = runtimeCapabilityRegistry.observe('claude-agent-sdk', {
         session, cwd, turn: { permissionMode: 'ask' },
-        tools: [{ name: 'Read', kind: 'read' }, { name: 'List', kind: 'list' }, editTool],
+        tools: [{ name: 'Read', kind: 'read' }, { name: 'List', kind: 'list' }, ...(execution.permission === 'controlled-edit' ? [editTool] : [])],
         claude: { hostToolsOnly: true }
       })
       await execution.start(snapshot, invocationId, cwd)
@@ -176,7 +141,7 @@ export async function runGovernedClaude(session: Session, turn: Turn): Promise<v
     }
     await (turn.ephemeralMemory && turn.dispatchMemory ? turn.dispatchMemory(send) : send(''))
     if (pendingEdit) await pendingEdit
-    if (execution && !editSucceeded) throw new Error('Claude finished without applying an approved edit.')
+    if (execution?.permission === 'controlled-edit' && !editSucceeded) throw new Error('Claude finished without applying an approved edit.')
     if (turn.mode === 'plan') {
       if (!plan) throw new Error('Claude finished without submitting a proposal.')
       await saveExternalPlanDraft(session.id, plan, activeSignal)

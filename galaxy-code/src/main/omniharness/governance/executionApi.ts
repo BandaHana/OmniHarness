@@ -30,7 +30,7 @@ function page<T>(items: readonly T[], query: z.output<typeof pageQuery>, key: (i
 function summary(task: ExecutionTask): TaskSummary {
   const { taskId, projectId, chatId, runtimeId, status, createdAt, updatedAt, startedAt, completedAt, failureReason } = task
   return { taskId, projectId, chatId, runtimeId, status, createdAt, updatedAt, startedAt, completedAt, failureReason,
-    proposalVersion: task.proposal.version, progress: null }
+    proposalVersion: task.proposal.version, permission: task.proposal.approvalScope.permissionUnconfirmed ? null : task.proposal.approvalScope.permission, progress: null }
 }
 
 function detail(task: ExecutionTask): TaskDetail {

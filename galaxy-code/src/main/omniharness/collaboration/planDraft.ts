@@ -3,7 +3,7 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { PLAN_ARTIFACT } from '@shared/artifacts'
-import { commitEditChanges, inspectEditTarget } from '../../tools/editPaths'
+import { commitEditChanges, inspectEditTarget, readEditTarget } from '../../tools/editPaths'
 import { normalizeProposalContent } from './proposalModel'
 
 export function planDraftPath(chatId: string): string {
@@ -83,4 +83,13 @@ export async function createHandoffDraft(chatId: string, content: string): Promi
     const current = await lstat(path).catch(() => null)
     if (current?.isFile() && current.ino === identity.ino && current.dev === identity.dev) await unlink(path)
   }
+}
+
+/** Replace only the exact reviewed draft when changing a handoff's permission. */
+export async function replaceReviewedDraft(chatId: string, expected: string, content: string): Promise<void> {
+  const path = planDraftPath(chatId)
+  const target = await inspectEditTarget(path, dirname(path))
+  const before = await readEditTarget(target)
+  if (before === null || normalizeProposalContent(before) !== expected) throw new Error('Plan draft changed. Review the new version first.')
+  await commitEditChanges([{ target, content }], () => {})
 }

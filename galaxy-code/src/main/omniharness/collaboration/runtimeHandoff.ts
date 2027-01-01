@@ -2,9 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { HandoffBrief, HandoffRequest } from '@shared/runtimeHandoff'
 import { planDraftPath } from './planDraft'
-import type { ProposalRef } from '@shared/proposals'
+import type { ProposalRef, TaskPermission } from '@shared/proposals'
 
 const requestSchema = z.strictObject({ taskId: z.uuid(), targetChatId: z.string().min(1).max(200),
+  permission: z.enum(['read-only', 'controlled-edit']), targetTask: z.string().trim().min(1).max(4000), expectedResult: z.string().trim().min(1).max(4000),
   memory: z.array(z.strictObject({ id: z.uuid(), revision: z.number().int().positive() })).max(20) })
 export const parseHandoffRequest = (raw: HandoffRequest): HandoffRequest => requestSchema.parse(raw)
 const digest = (brief: HandoffBrief) => createHash('sha256').update(JSON.stringify(brief)).digest('hex')
@@ -41,12 +42,35 @@ export class RuntimeHandoffService {
 }
 
 /** The appended section is part of the newly frozen proposal, never a grant itself. */
-export function handoffBindings(content: string): { configuration: string; memory: { id: string; revision: number; digest: string }[] } | null {
+export function handoffBindings(content: string): { configuration: string; targetTask: string; expectedResult: string; memory: { id: string; revision: number; digest: string }[] } | null {
   const marker = '\n\n## 交接来源与待核对事项\n'
   const index = content.lastIndexOf(marker)
   if (index < 0) return null
-  const data = JSON.parse(content.slice(index + marker.length)) as { target?: { configuration?: unknown }; selectedMemory?: unknown }
+  const data = JSON.parse(content.slice(index + marker.length)) as { target?: { configuration?: unknown; task?: unknown; expectedResult?: unknown }; selectedMemory?: unknown }
   return { configuration: z.string().regex(/^[a-f0-9]{64}$/).parse(data.target?.configuration),
+    targetTask: z.string().trim().min(1).max(4000).parse(data.target?.task),
+    expectedResult: z.string().trim().min(1).max(4000).parse(data.target?.expectedResult),
     memory: z.array(z.strictObject({ id: z.uuid(), revision: z.number().int().positive(),
       digest: z.string().regex(/^[a-f0-9]{64}$/) })).max(20).parse(data.selectedMemory) }
+}
+
+/** The target's scope is reviewed independently of the historical source proposal. */
+export function reviseHandoffPermission(content: string, permission: TaskPermission): string {
+  const marker = '\n\n## 交接来源与待核对事项\n'
+  const index = content.lastIndexOf(marker)
+  if (index < 0) return content
+  const data = JSON.parse(content.slice(index + marker.length)) as { target?: Record<string, unknown> }
+  if (!data.target || typeof data.target !== 'object') throw new Error('交接目标范围无效。')
+  const allowed = permission === 'read-only' ? ['read workspace files'] : ['read workspace files', 'request approved workspace edits']
+  const prohibited = ['shell', 'external tools', 'outside workspace access', ...(permission === 'read-only' ? ['file changes'] : [])]
+  data.target = { ...data.target, permission, allowed, prohibited }
+  return content.slice(0, index + marker.length) + JSON.stringify(data, null, 2)
+}
+
+export function assertHandoffPermission(content: string, permission: TaskPermission): void {
+  const marker = '\n\n## 交接来源与待核对事项\n'
+  const index = content.lastIndexOf(marker)
+  if (index < 0) return
+  const data = JSON.parse(content.slice(index + marker.length)) as { target?: { permission?: unknown } }
+  if (data.target?.permission !== permission) throw new Error('交接权限与当前方案不一致，请修订权限。')
 }

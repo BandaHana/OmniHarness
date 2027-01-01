@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { diffLines } from 'diff'
 import type {
   ApprovalRecord, ApprovalScope, ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput,
-  ProposalDocument, ProposalRef, ProposalReview, ProposalVersion
+  ProposalDocument, ProposalRef, ProposalReview, ProposalVersion, TaskPermission
 } from '@shared/proposals'
+import { isTaskPermission } from '@shared/proposals'
 import { freezeSnapshot } from '../runtime/capabilityModel'
 import { latestApproval, latestVersion, normalizeProposalContent, proposalContentHash, sameRef, sameScope } from './proposalModel'
 import { ProposalRepository } from './proposalRepository'
-import { readPlanDraft } from './planDraft'
+import { readPlanDraft, replaceReviewedDraft } from './planDraft'
+import { assertHandoffPermission, reviseHandoffPermission } from './runtimeHandoff'
 import type { ProposalComparisonRequest, IntentPreview } from '@shared/b7C01'
 
 export interface ProposalContext {
@@ -54,14 +56,14 @@ function approval(
   }
 }
 
-function appendVersion(current: ProposalDocument | null, context: ProposalContext, draft: string, origin: VersionContext): ProposalDocument {
+function appendVersion(current: ProposalDocument | null, context: ProposalContext, draft: string, origin: VersionContext, permission: TaskPermission = 'read-only'): ProposalDocument {
   const content = normalizeProposalContent(draft)
   if (!content.trim()) throw new Error('The plan draft is empty.')
   const proposalId = current?.proposal.proposalId ?? randomUUID()
   const version = (current?.proposal.latestVersion ?? 0) + 1
   const now = new Date().toISOString()
   const entry: ProposalVersion = {
-    proposalId, version, content, contentHash: proposalContentHash(content), parentVersion: version === 1 ? null : version - 1,
+    proposalId, version, content, permission, contentHash: proposalContentHash(content), parentVersion: version === 1 ? null : version - 1,
     createdAt: now, ...origin
   }
   const approvals = [...(current?.approvals ?? [])]
@@ -106,8 +108,8 @@ export class ProposalManager {
       const record = latestApproval(document)
       const draftMatches = draft !== null && proposalContentHash(draft) === latestVersion(document).contentHash
       return freezeSnapshot({
-        document, scope: context.scope, draftMatches, ...(draftError ? { draftError } : {}), latestApproval: record,
-        canBuild: draftMatches && !!context.scope && record?.status === 'approved' && sameScope(record.approvalScope, context.scope)
+        document, scope: context.scope ? { ...context.scope, permission: latestVersion(document).permission } : null, draftMatches, ...(draftError ? { draftError } : {}), latestApproval: record,
+        canBuild: draftMatches && !latestVersion(document).permissionUnconfirmed && !!context.scope && record?.status === 'approved' && sameScope(record.approvalScope, { ...context.scope, permission: latestVersion(document).permission })
       })
     })
   }
@@ -147,14 +149,15 @@ export class ProposalManager {
 
   /** A handoff creates a new unapproved proposal in an empty target chat. */
   async createHandoff(context: ProposalContext, content: string, userGoal: string,
-    writeDraft: () => Promise<() => Promise<void>>): Promise<ProposalRef> {
+    writeDraft: () => Promise<() => Promise<void>>, permission: TaskPermission = 'read-only'): Promise<ProposalRef> {
     return this.repository.transaction(context.chatId, async (current, save) => {
       if (current || context.knownProposalId || !context.scope || await this.readDraft(context.chatId) !== null) {
         throw new Error('交接目标已有方案或草稿。')
       }
+      if (!isTaskPermission(permission)) throw new Error('Invalid task permission.')
       const next = appendVersion(null, context, normalizeProposalContent(content), {
         createdByRuntime: 'user', taskContext: { sourceUserItemId: null, userGoal }
-      })
+      }, permission)
       const cleanup = await writeDraft()
       try {
         const version = latestVersion(await save(next))
@@ -163,18 +166,40 @@ export class ProposalManager {
     })
   }
 
+  async revisePermission(context: ProposalContext, ref: ProposalRef, permission: TaskPermission): Promise<ProposalVersion> {
+    if (!isTaskPermission(permission)) throw new Error('Invalid task permission.')
+    return this.repository.transaction(context.chatId, async (current, save) => {
+      if (!current) throw new Error('Proposal not found.')
+      assertOwner(current, context)
+      assertLatest(current, ref)
+      const latest = latestVersion(current)
+      const draft = await this.readDraft(context.chatId)
+      if (draft === null || proposalContentHash(draft) !== latest.contentHash) throw new Error('Plan draft changed. Review the new version first.')
+      const content = reviseHandoffPermission(latest.content, permission)
+      if (content !== latest.content) await replaceReviewedDraft(context.chatId, latest.content, content)
+      const next = await save(appendVersion(current, context, content, {
+        createdByRuntime: 'user', taskContext: latest.taskContext
+      }, permission))
+      await this.invalidated(context.chatId)
+      return latestVersion(next)
+    })
+  }
+
   async decide(context: ProposalContext, input: ProposalDecisionInput): Promise<ApprovalRecord> {
     return this.repository.transaction(context.chatId, async (current, save) => {
       if (!current) throw new Error('Review a saved proposal before approval.')
       assertOwner(current, context)
       assertLatest(current, input.proposal)
+      const version = latestVersion(current)
+      if (input.decision !== 'revoke' && (version.permissionUnconfirmed || !isTaskPermission(version.permission))) throw new Error('Review the task permission in a new version first.')
+      if (input.decision === 'approve') assertHandoffPermission(version.content, version.permission)
       const prior = latestApproval(current)
       if ((prior?.approvalId ?? null) !== input.expectedApprovalId) throw new Error('Approval changed. Refresh the proposal review.')
       if (!['approve', 'reject', 'revoke'].includes(input.decision)) throw new Error('Invalid approval decision.')
       if (input.decision === 'revoke') {
         if (prior?.status !== 'approved' || !sameScope(prior.approvalScope, input.scope)) throw new Error('No matching active approval to revoke.')
       } else {
-        if (!context.scope || !sameScope(context.scope, input.scope)) throw new Error('Runtime or workspace selection changed. Review the proposal again.')
+        if (!context.scope || !sameScope({ ...context.scope, permission: version.permission }, input.scope)) throw new Error('Runtime or workspace selection changed. Review the proposal again.')
         const draft = await this.readDraft(context.chatId)
         if (draft === null || proposalContentHash(draft) !== input.proposal.contentHash) throw new Error('Plan draft changed. Review the new version first.')
         if (input.decision === 'approve' && prior?.status === 'rejected') throw new Error('Rejected proposals require a new version.')
@@ -282,10 +307,12 @@ export class ProposalManager {
       if (!current) throw new Error('Build requires a saved proposal and approval.')
       assertOwner(current, context)
       assertLatest(current, request)
+      const version = latestVersion(current)
+      if (version.permissionUnconfirmed || !isTaskPermission(version.permission)) throw new Error('Task permission requires a new review.')
+      assertHandoffPermission(version.content, version.permission)
       const record = latestApproval(current)
       if (!record || record.status !== 'approved' || record.approvalId !== request.approvalId ||
-          !context.scope || !sameScope(record.approvalScope, context.scope)) throw new Error('Build requires an active approval for this version and runtime.')
-      const version = latestVersion(current)
+          !context.scope || !sameScope(record.approvalScope, { ...context.scope, permission: version.permission })) throw new Error('Build requires an active approval for this version and runtime.')
       const draft = await this.readDraft(context.chatId)
       if (draft === null || proposalContentHash(draft) !== version.contentHash || proposalContentHash(version.content) !== request.contentHash) {
         throw new Error('Plan content changed after review. Build was refused.')

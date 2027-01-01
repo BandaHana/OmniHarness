@@ -259,6 +259,11 @@ export async function runTool(
   const input = rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput) ? (rawInput as Record<string, unknown>) : {}
 
   if (!tool) {
+    if (env.execution) {
+      await env.execution.record(hostExecutionEvent('tool.unknown', 'denied', {
+        generation: env.execution.generation, permission: env.execution.permission, authority: 'host', reason: 'tool-not-in-task-catalog'
+      }), true).catch(() => {})
+    }
     const item = session.add<ToolItem>({
       kind: 'tool',
       tool: 'other',
@@ -311,7 +316,7 @@ export async function runTool(
 
   const execution = env.execution
   const operation = tool.kind === 'mcp' ? 'tool.mcp' : `tool.${tool.name}`
-  const metadata = { itemId: item.id, agentId: session.agentId }
+  const metadata = { itemId: item.id, agentId: session.agentId, ...(execution ? { generation: execution.generation, permission: execution.permission } : {}) }
   let invoked = false
   const authorize = async (): Promise<boolean> => {
     try {
@@ -324,14 +329,20 @@ export async function runTool(
       }
       return true
     } catch {
-      await execution?.record(hostExecutionEvent(operation, 'denied', { ...metadata, reason: 'task-authorization' }), true).catch(() => {})
+      await execution?.record(hostExecutionEvent(operation, 'denied', { ...metadata, reason: 'task-authorization', generation: execution.generation, permission: execution.permission, authority: 'host' }), true).catch(() => {})
       return false
     }
   }
   try {
     if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
-    if (execution && (env.runtimeId === 'galaxy-native' || isHostEditRuntime(env.runtimeId))) {
-      await execution.record({ eventType: 'AgentActivity', source: env.runtimeId === 'galaxy-native' ? 'native-agent' : env.runtimeId === 'codex-app-server' ? 'codex-runtime' : 'claude-runtime', evidence: 'reported',
+    if (execution && !((env.runtimeId === 'galaxy-native' || env.runtimeId === 'codex-app-server') ? (tool.kind === 'read' && tool.name === 'Read' || tool.kind === 'list' && tool.name === 'List') : false) &&
+        !(tool === editTool && execution.permission === 'controlled-edit') &&
+        !(env.runtimeId === 'opencode-acp' && ((tool === askTool && tool.kind === 'ask') || (tool === todoTool && tool.kind === 'task')))) {
+      await execution.record(hostExecutionEvent(operation, 'denied', { ...metadata, reason: 'task-permission', permission: execution.permission, authority: 'host' }), true).catch(() => {})
+      return fail('Task permission prohibits this operation.', 'denied')
+    }
+    if (execution && (env.runtimeId === 'galaxy-native' || isHostEditRuntime(env.runtimeId) || env.runtimeId === 'opencode-acp')) {
+      await execution.record({ eventType: 'AgentActivity', source: env.runtimeId === 'galaxy-native' ? 'native-agent' : env.runtimeId === 'codex-app-server' ? 'codex-runtime' : env.runtimeId === 'opencode-acp' ? 'acp-runtime' : 'claude-runtime', evidence: 'reported',
         operation, status: 'requested', result: null, filePath: null, metadata })
     }
     if (session.agentId !== 'main' && tool.kind === 'ask') return fail('Subagents cannot ask the user. Use Message to contact the parent agent.')
@@ -347,7 +358,7 @@ export async function runTool(
     const { approval } = prepared
     if (approval) {
       if (execution && !await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
-      const verdict = await gate(session, env.permissionMode, { ...approval, itemId: item.id, kind: tool.kind })
+      const verdict = await gate(session, env.permissionMode, { ...approval, ...(execution && tool.name === 'Edit' ? { requireUser: true, sessionKey: undefined, sessionLabel: undefined } : {}), itemId: item.id, kind: tool.kind })
       await execution?.record(hostExecutionEvent(operation, verdict.allowed ? 'allowed' : 'denied', { ...metadata, gate: true }), true)
       if (!verdict.allowed) return fail(verdict.message, 'denied')
       if (env.signal.aborted) return fail('Stopped')

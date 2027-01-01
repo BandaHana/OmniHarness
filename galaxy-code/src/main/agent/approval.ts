@@ -26,6 +26,8 @@ export interface GateRequest {
   fullAccess?: boolean
   /** The host has already prepared a preview of the exact operation it will apply. */
   filePreviewPrepared?: boolean
+  /** A governed operation must receive a fresh user decision. */
+  requireUser?: boolean
 }
 
 export type GateResult = { allowed: true } | { allowed: false; message: string }
@@ -181,11 +183,12 @@ export function commandPrefix(command: string): string {
  * only asked when its deny probability is at least 50%. Full access: everything runs.
  */
 export async function gate(session: Session, mode: PermissionMode, request: GateRequest): Promise<GateResult> {
-  if (mode === 'full') return { allowed: true }
+  if (request.requireUser) mode = 'ask'
+  if (!request.requireUser && mode === 'full') return { allowed: true }
   // Looking at files inside the project is never worth a question, whatever the mode.
   if (request.kind === 'bash' && typeof request.action.command === 'string' && await readsOnlyInProject(request.action.command, await session.cwd()).catch(() => false)) return { allowed: true }
   if (mode === 'accept-edits' && await workspaceEdit(session, request)) return { allowed: true }
-  if (session.isSessionAllowed(request.sessionKey)) return { allowed: true }
+  if (!request.requireUser && session.isSessionAllowed(request.sessionKey)) return { allowed: true }
 
   let source: 'ask' | 'auto' = 'ask'
   let reason = request.reason

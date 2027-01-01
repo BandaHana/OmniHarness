@@ -1005,6 +1005,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   let expire!: () => void
   const cancelled = new Promise<null>((resolve) => { expire = () => resolve(null) })
   const onAbort = (): void => {
+    if (cancelDeadline) return
     rpc.notify('session/cancel', { sessionId })
     cancelDeadline = setTimeout(expire, 5000)
   }
@@ -1023,7 +1024,9 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
     }
     if (turn.signal.aborted) throw new Error('ACP prompt cancelled before launch.')
     turn.signal.removeEventListener('abort', abortSetup)
+    turn.proposalSignal?.removeEventListener('abort', abortSetup)
     turn.signal.addEventListener('abort', onAbort, { once: true })
+    turn.proposalSignal?.addEventListener('abort', onAbort, { once: true })
     const send = (memory: string) => rpc.request<{ stopReason?: string }>('session/prompt', {
       sessionId, prompt: memory ? [{ type: 'text', text: 'Authorized project memory for this turn:\n' + memory }, ...prompt] : prompt
     })
@@ -1041,6 +1044,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
     }
   } finally {
     turn.signal.removeEventListener('abort', onAbort)
+    turn.proposalSignal?.removeEventListener('abort', onAbort)
     clearTimeout(cancelDeadline)
     writer.end()
     if (restricted) {

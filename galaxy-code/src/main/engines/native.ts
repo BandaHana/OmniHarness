@@ -15,6 +15,7 @@ import { isImagePath, resolvePath, truncateEnd, truncateMiddle } from '../util'
 import { basename } from 'node:path'
 import { completeStringFields, streamedEditInput } from './claude'
 import { makeDiff } from '../tools/diff'
+import { governedNativeTools } from '../omniharness/runtime/taskTools'
 import { observeRuntimeCapabilities, runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 
 const MAX_STEPS = 250
@@ -364,7 +365,7 @@ export async function runNative(session: Session, turn: Turn): Promise<void> {
   if (session.team) env.spawnSubagent = (request) => session.team!.spawn(request, session)
 
   // Multitask hands main only the subagent tools and Ask, so it can only delegate.
-  const tools = turn.mode ? toolsForMode(turn.mode) : session.agentId !== 'main' && session.subagentType === 'explore' ? toolsForSubagent('explore') : [...(session.agentId === 'main' ? ALL_TOOLS : toolsForSubagent('general')), ...mcpTools()]
+  const tools = turn.execution ? await governedNativeTools(ctx.cwd, turn.execution.permission) : turn.mode ? toolsForMode(turn.mode) : session.agentId !== 'main' && session.subagentType === 'explore' ? toolsForSubagent('explore') : [...(session.agentId === 'main' ? ALL_TOOLS : toolsForSubagent('general')), ...mcpTools()]
   observeRuntimeCapabilities('galaxy-native', { session, turn, cwd: ctx.cwd, tools })
   const sizes = { rules: 0, skills: 0, training: 0 }
   const system = buildSystemPrompt(ctx, turn.mentions, sizes)
