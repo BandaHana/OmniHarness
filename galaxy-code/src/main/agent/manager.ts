@@ -83,12 +83,16 @@ The user just pressed Start Multitasking. Multitask mode is now on and you are t
 
 const CODEX_NO_MULTITASK = 'Codex Plan and Build require an independent project chat and do not support Multitask.'
 
-function handoffInstructions(runtimeId: RuntimeId): string {
+function runtimeName(runtimeId: RuntimeId): string {
   const names: Record<RuntimeId, string> = {
     'galaxy-native': 'Galaxy Native', 'opencode-acp': 'OpenCode',
     'codex-app-server': 'Codex', 'claude-agent-sdk': 'Claude'
   }
-  return `Current target Runtime: ${names[runtimeId]} (${runtimeId}). Execute only steps clearly assigned to this Runtime. Steps for other runtimes are historical reference only. Re-read relevant files only in your target workspace. Do not read the source workspace or external directories. For read-only tasks, never modify files. If the assignment or required scope is unclear, stop and ask the user.`
+  return names[runtimeId]
+}
+
+function handoffInstructions(runtimeId: RuntimeId): string {
+  return `Current target Runtime: ${runtimeName(runtimeId)} (${runtimeId}). Execute only steps clearly assigned to this Runtime. Steps for other runtimes are historical reference only. Re-read relevant files only in your target workspace. Do not read the source workspace or external directories. For read-only tasks, never modify files. If the assignment or required scope is unclear, stop and ask the user.`
 }
 
 function correctionMode(runtime?: RuntimeId): ProposalReviewState['correctionMode'] {
@@ -596,8 +600,12 @@ class ChatManager {
 
   private buildText(build: ApprovedBuild): string {
     const handoff = handoffBindings(build.content)
-    const instructions = handoff ? `\n\n${handoffInstructions(build.binding.approvalScope.runtimeId)}` : ''
-    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.${instructions}\n\n${build.content}`
+    if (handoff) {
+      const runtimeId = build.binding.approvalScope.runtimeId
+      const target = `${runtimeName(runtimeId)} (${runtimeId})`
+      return `${target} is the current target Runtime. The source proposal below is historical context. Independent approval for this target authorizes only steps clearly assigned to ${target}. Other runtimes' steps remain historical reference.\n\nFrozen proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}):\n\n${build.content}\n\nTarget Runtime: ${target}. Re-read relevant files only in your target workspace. For read-only tasks, use the read tool directly on the specified files. Do not use shell, edit files, or perform extra exploration for read-only tasks. Do not read the source workspace or external directories. If the assignment is unclear, stop and ask the user. Answer according to the target task requirements.`
+    }
+    return `Build approved proposal v${build.binding.version} (SHA-256 ${build.binding.contentHash}). Follow this frozen complete proposal, verify the result, and do not substitute a mutable plan file.\n\n${build.content}`
   }
 
   create(input: NewChatInput): Chat {
