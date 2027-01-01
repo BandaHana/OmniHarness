@@ -33,4 +33,3 @@ export async function listDirectory(root: string, input: string): Promise<string
     try { safePath(root, join(target, entry.name)); return entry.isDirectory() || entry.isFile() } catch { return false }
   }).slice(0, MAX_ENTRIES).map((entry) => entry.name + (entry.isDirectory() ? '/' : '')).join('\n')
 }
-
