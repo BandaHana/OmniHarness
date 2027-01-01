@@ -225,7 +225,10 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
           bridgeAllowlist: [...new Set(acp.restrictedPolicy.bridgeAllowlist.filter((name) => BUILT_INS.includes(name)))].sort(),
           workspaceId: acp.restrictedPolicy.workspaceId,
           worktreeVerified: verified,
-          active: acp.restrictedPolicy.active && acp.connected && verified
+          active: acp.restrictedPolicy.active && acp.connected && verified,
+          ...(acp.restrictedPolicy.taskPermission ? {
+            taskPermission: acp.restrictedPolicy.taskPermission, hostEditOnly: acp.restrictedPolicy.hostEditOnly === true
+          } : {})
         } } : {})
       } : null
     }
@@ -239,13 +242,20 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
 
   routes(config: HostConfiguration): readonly RouteDefinition[] {
     const policy = config.acp?.restrictedPolicy
+    const governed = !!policy?.taskPermission && policy.hostEditOnly === true
     // The host policy and actual handler availability are independent of the initialize advertisement.
     const fileServiceAvailability: CapabilityRoute['availability'] = config.acp === null
       ? 'unknown' : config.acp.connected ? 'enabled' : 'disabled'
     const own = (group: keyof CapabilityRoutes, name: string) =>
-      route(group, `acp.external.${name}`, 'runtime-controlled', 'runtime', 'unknown', 'runtime-policy', null,
-        ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'], 'runtime', 'both',
-        { executionOwner: name === 'shell' ? 'external-process' : 'runtime' })
+      route(group, `acp.external.${name}`, governed && (name === 'write' || name === 'shell') ? 'unsupported' : 'runtime-controlled',
+        governed && (name === 'write' || name === 'shell') ? 'none' : 'runtime',
+        governed && (name === 'write' || name === 'shell') ? 'disabled' : 'unknown',
+        governed && (name === 'write' || name === 'shell') ? 'pre-operation' : 'runtime-policy', null,
+        governed && (name === 'write' || name === 'shell')
+          ? ['Governed native writes and subprocesses are denied by the process sandbox. Controlled edits use the host Bridge.']
+          : ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'], 'runtime', 'both',
+        { executionOwner: name === 'shell' ? 'external-process' : 'runtime',
+          enforcementAuthority: governed && (name === 'write' || name === 'shell') ? 'operating-system' : 'runtime' })
     return [
       ...galaxyRoutes(config, true),
       route('fileReadCapability', 'acp.fs.read_text_file', policy ? 'restricted' : 'host-controlled', 'host',

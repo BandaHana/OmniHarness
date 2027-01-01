@@ -18,7 +18,7 @@ import { hostExecutionEvent } from '../omniharness/governance/events'
 import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import { opaqueFingerprint, readAcpLaunchPermissions } from '../omniharness/runtime/capabilityModel'
 import { readRestrictedText, restrictedReadSupported, verifyReadBoundary, type ReadBoundary } from '../omniharness/runtime/restrictedRead'
-import { isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools } from '../omniharness/runtime/restrictedPolicy'
+import { governedOpenCodeConfig, isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools, restrictedTaskPermission, type RestrictedTaskPermission } from '../omniharness/runtime/restrictedPolicy'
 import { prepareRestrictedLaunch } from '../omniharness/runtime/restrictedSandbox'
 import { realpath } from 'node:fs/promises'
 import { verifyRestrictedWorktree } from '../services/git'
@@ -290,6 +290,7 @@ interface Connection {
 interface RestrictedConnection {
   readonly boundary: ReadBoundary
   readonly workspaceId: string
+  readonly permission?: RestrictedTaskPermission
   active: boolean
   verified: boolean
 }
@@ -356,13 +357,17 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
   const launch = restricted
     ? await prepareRestrictedLaunch({
       ...await restrictedOpenCodeLaunch(), root: restricted.boundary.root,
-      state: join(await realpath(store.dataDir), 'omniharness', 'runtime-state', restricted.workspaceId),
+      state: join(await realpath(store.dataDir), 'omniharness', 'runtime-state',
+        restricted.permission ? randomUUID() : restricted.workspaceId),
       source: session.chat.worktree!.restricted!.repoRoot,
-      worktreesParent: dirname(restricted.boundary.root), config: RESTRICTED_OPENCODE_CONFIG
+      worktreesParent: dirname(restricted.boundary.root),
+      config: restricted.permission ? governedOpenCodeConfig(restricted.permission) : RESTRICTED_OPENCODE_CONFIG,
+      governed: !!restricted.permission
     })
     : await acpLaunch(account, mode)
-  const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS) : ACP_TOOLS, env, restricted ? {
+  const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS, restricted.permission) : ACP_TOOLS, env, restricted ? {
     runtimeId: 'opencode-acp', taskId: session.id, workspaceId: restricted.workspaceId,
+    permission: restricted.permission,
     execution: env.execution ? { taskId: env.execution.taskId, generation: env.execution.generation } : undefined,
     isActive: () => restricted.active && connections.get(session.id)?.restricted === restricted
   } : undefined)
@@ -547,7 +552,11 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
       throw new Error('Restricted OpenCode requires a verified independent Git worktree.')
     }
     const boundary = await verifyRestrictedWorktree(project, session.id, worktree)
-    restricted = { boundary, workspaceId: worktree.restricted.workspaceId, active: false, verified: true }
+    const permission = restrictedTaskPermission(turn)
+    if (permission && turn.proposalBinding?.executionWorktreeId !== worktree.restricted.workspaceId) {
+      throw new Error('Restricted OpenCode task does not match the approved worktree.')
+    }
+    restricted = { boundary, workspaceId: worktree.restricted.workspaceId, permission, active: false, verified: true }
     // Full access and remembered broad grants do not apply to this external connection.
     if (turn.permissionMode !== 'ask') session.notice('info', 'Restricted OpenCode uses per-request permission decisions for external operations. The runtime itself controls enforcement.')
     turn = { ...turn, permissionMode: 'ask' }
@@ -566,11 +575,13 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
   const { rpc } = connection
   const abortSetup = () => { if (restricted) rpc.kill() }
   if (restricted) turn.signal.addEventListener('abort', abortSetup, { once: true })
+  if (restricted?.permission) turn.proposalSignal?.addEventListener('abort', abortSetup, { once: true })
   try {
     if (turn.signal.aborted && restricted) throw new Error('Restricted OpenCode was stopped during setup.')
     await promptAcpTurn(account, session, turn, ctx, connection, abortSetup)
   } finally {
     turn.signal.removeEventListener('abort', abortSetup)
+    turn.proposalSignal?.removeEventListener('abort', abortSetup)
     if (restricted) {
       restricted.active = false
       if (connections.get(session.id) === connection) disposeAcp(session.id)
@@ -589,7 +600,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   const { rpc, restricted, cwd } = connection
   const execution = turn.execution
   const assertActive = async (params: Json): Promise<void> => {
-    if (restricted && (!restricted.active || turn.signal.aborted || session.removed ||
+    if (restricted && (!restricted.active || turn.signal.aborted || turn.proposalSignal?.aborted || session.removed ||
         connections.get(session.id) !== connection || !connection.sessionId || params.sessionId !== connection.sessionId ||
         session.chat.worktree?.restricted?.workspaceId !== restricted.workspaceId ||
         session.chat.worktree.restricted.taskId !== session.id ||
@@ -618,6 +629,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
         ...(restricted ? { restrictedPolicy: {
           readHandlerEnabled: restrictedReadSupported, writeHandlerEnabled: false,
           bridgeAllowlist: connection.handle.toolCatalog.map((tool) => tool.name),
+          ...(restricted.permission ? { taskPermission: restricted.permission, hostEditOnly: true } : {}),
           workspaceId: restricted.workspaceId, worktreeVerified: restricted.verified, active: restricted.active
         } } : {})
       }
@@ -800,8 +812,11 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
           await assertActive(params)
           const once = options.find((option) => option?.kind === 'allow_once' && typeof option.optionId === 'string')
           const denied = options.find((option) => (option?.kind === 'reject_once' || option?.kind === 'reject_always') && typeof option.optionId === 'string')
-          if (isRestrictedExternalPermission(call, restricted.boundary.root)) {
-            await execution?.record(hostExecutionEvent('acp.permission', 'denied'), true)
+          if (restricted.permission || isRestrictedExternalPermission(call, restricted.boundary.root)) {
+            await execution?.record(hostExecutionEvent('acp.permission', 'denied', {
+              taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+              permissionScope: restricted.permission ?? 'legacy', reason: 'native-operation-denied', authority: 'host'
+            }), true)
             return select(denied)
           }
           if (!once) {
@@ -908,6 +923,9 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   // Session setup
 
   if (!connection.sessionId) {
+    if (restricted?.permission && !(connection.capabilities.mcpCapabilities as Json | undefined)?.http) {
+      throw new Error('Governed OpenCode requires HTTP MCP support to avoid spawning a subprocess.')
+    }
     const servers = mcpServerList(connection.handle.url, connection.capabilities, !!restricted)
     connection.externalMcpCount = servers.length - 1
     connection.externalMcpFingerprint = opaqueFingerprint(servers.slice(1).map((server) => [server.name, server.type ?? 'stdio']))
@@ -979,7 +997,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
     others.push(attachment.path)
   }
   const note = others.length ? `\n\nAttached files:\n${others.map((p) => `- ${p}`).join('\n')}` : ''
-  const systemPrompt = restricted ? restrictedAcpSystemPrompt(ctx, connection.handle.toolCatalog.map((tool) => tool.name)) :
+  const systemPrompt = restricted ? restrictedAcpSystemPrompt(ctx, connection.handle.toolCatalog.map((tool) => tool.name), restricted.permission) :
     acpSystemPrompt(ctx, ACP_TOOLS.map((t) => t.name))
   prompt.unshift({ type: 'text', text: [systemPrompt, inlineMentionsBlock(turn.mentions), modeNote, (turn.text || 'See the attached files.') + note].filter(Boolean).join('\n\n') })
 
@@ -994,7 +1012,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   try {
     if (restricted) {
       await verifyReadBoundary(restricted.boundary)
-      if (turn.signal.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before prompting.')
+      if (turn.signal.aborted || turn.proposalSignal?.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before prompting.')
       restricted.active = true
       const snapshot = observeCapabilities()
       if (execution) {

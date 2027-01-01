@@ -95,6 +95,8 @@ export interface RestrictedPolicyObservation {
   readonly workspaceId: string
   readonly worktreeVerified: boolean
   readonly active: boolean
+  readonly taskPermission?: 'read-only' | 'controlled-edit'
+  readonly hostEditOnly?: boolean
 }
 
 export interface AcpLaunchPermissions {

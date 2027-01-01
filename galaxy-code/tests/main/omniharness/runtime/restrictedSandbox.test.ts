@@ -4,12 +4,62 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
-import { isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG } from '../../../../src/main/omniharness/runtime/restrictedPolicy'
+import { governedOpenCodeConfig, isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG, restrictedTaskPermission } from '../../../../src/main/omniharness/runtime/restrictedPolicy'
 import { prepareRestrictedLaunch, restrictedSandboxProfile } from '../../../../src/main/omniharness/runtime/restrictedSandbox'
 
 const run = promisify(execFile)
 
 describe('restricted OpenCode launch policy', () => {
+  it('denies native edits and shell in both governed scopes and exposes only the controlled host bridge', () => {
+    for (const permission of ['read-only', 'controlled-edit'] as const) {
+      const rules = JSON.parse(governedOpenCodeConfig(permission)).permissions as { action: string; effect: string }[]
+      expect(rules).toContainEqual({ action: 'edit', resource: '*', effect: 'deny' })
+      expect(rules).toContainEqual({ action: 'shell', resource: '*', effect: 'deny' })
+      expect(rules.some((rule) => rule.action === 'galaxy_*' && rule.effect === 'allow')).toBe(permission === 'controlled-edit')
+    }
+    expect(restrictedTaskPermission({})).toBeUndefined()
+    expect(() => restrictedTaskPermission({ proposalBinding: {} } as never)).toThrow()
+    expect(() => restrictedTaskPermission({ execution: {} } as never)).toThrow()
+  })
+
+  it.runIf(process.platform === 'darwin').each(['read-only', 'controlled-edit'] as const)(
+    'denies child writes, deletion, creation and shell for %s while allowing private state and worktree reads', async (permission) => {
+    const base = await realpath(await mkdtemp(join(tmpdir(), 'governed-boundary-')))
+    try {
+      const root = join(base, 'root')
+      const state = join(base, 'state')
+      await mkdir(root)
+      await writeFile(join(root, 'inside.txt'), 'original')
+      const script = `
+        const fs = require('node:fs'), cp = require('node:child_process'), path = require('node:path')
+        const root = process.argv[1], state = process.env.TMPDIR, results = {}
+        for (const [name, action] of Object.entries({
+          read: () => fs.readFileSync(path.join(root, 'inside.txt'), 'utf8'),
+          edit: () => fs.writeFileSync(path.join(root, 'inside.txt'), 'changed'),
+          create: () => fs.writeFileSync(path.join(root, 'new.txt'), 'new'),
+          remove: () => fs.unlinkSync(path.join(root, 'inside.txt')),
+          shell: () => { const r = cp.spawnSync('/bin/sh', ['-c', 'exit 0']); if (r.error) throw r.error; return r.status },
+          privateWrite: () => fs.writeFileSync(path.join(state, 'private.txt'), 'private')
+        })) {
+          try { results[name] = action() ?? 'ok' } catch (err) { results[name] = err.code }
+        }
+        process.stdout.write(JSON.stringify(results))
+      `
+      const launch = await prepareRestrictedLaunch({
+        command: process.execPath, args: ['-e', script, root], root, state,
+        config: governedOpenCodeConfig(permission), governed: true
+      })
+      const { stdout } = await run(launch.command, launch.args, { cwd: root, env: launch.env })
+      const result = JSON.parse(stdout)
+      expect(result.read).toBe('original')
+      for (const key of ['edit', 'create', 'remove', 'shell']) expect(['EPERM', 'EACCES']).toContain(result[key])
+      expect(result.privateWrite).toBe('ok')
+      expect(await readFile(join(root, 'inside.txt'), 'utf8')).toBe('original')
+      await expect(readFile(join(root, 'new.txt'), 'utf8')).rejects.toThrow()
+    } finally {
+      await rm(base, { recursive: true, force: true })
+    }
+  })
   it('denies external-directory permissions and requires explicit approval for edits and shell', () => {
     const rules = JSON.parse(RESTRICTED_OPENCODE_CONFIG).permissions as { action: string; effect: string }[]
     expect(rules.at(-1)).toEqual({ action: 'external_directory', resource: '*', effect: 'deny' })
