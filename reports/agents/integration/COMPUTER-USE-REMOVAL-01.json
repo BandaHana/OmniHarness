@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "COMPUTER-USE-REMOVAL-01",
+  "report_type": "maintenance",
+  "status": "completed",
+  "progress": "Removal, regression tests, and isolated Electron startup verification complete",
+  "summary": "Removed the Computer Use desktop control feature, native Swift helper, build hooks, IPC handlers, permissions, App Context, Desktop Apps tab, fullAccess approval path, and @Computer/app mention flows while preserving Browser/Chrome automation, BrowserPip, file/terminal/Git/MCP/ACP tooling, approvals, sandboxes, all runtimes, Claude unverified notices, and historical session compatibility.",
+  "deliverables": [
+    "omni/src/renderer/src/components/BrowserPip.tsx",
+    "omni/tests/main/omniharness/computerUseRemoved.test.ts",
+    "reports/evidence/COMPUTER-USE-REMOVAL-01/electron-startup.json",
+    "reports/handoffs/HANDOFF.md"
+  ],
+  "deleted_files": [
+    "omni/src/main/tools/computer.ts",
+    "omni/src/main/services/computer.ts",
+    "omni/scripts/computer-helper.swift",
+    "omni/scripts/build-computer-helper.mjs",
+    "omni/resources/bin/computer-helper (untracked build artifact, 239120 bytes; omni/resources/bin/ removed)",
+    "omni/src/renderer/src/components/DesktopPane.tsx",
+    "omni/src/renderer/src/components/AppContextCard.tsx",
+    "omni/src/renderer/src/components/ComputerPip.tsx"
+  ],
+  "code_reduction": {
+    "baseline_commit": "ca9112a",
+    "implementation_commit": "997871c",
+    "files_changed": 45,
+    "insertions": 701,
+    "deletions": 3578,
+    "net_lines": -2877,
+    "new_files": {
+      "omni/src/renderer/src/components/BrowserPip.tsx": 223,
+      "omni/tests/main/omniharness/computerUseRemoved.test.ts": 361
+    },
+    "net_production_lines_excluding_new_test": -3238,
+    "binary_removed_bytes": 239120
+  },
+  "changed_files": [
+    "M\tomni/package.json",
+    "D\tomni/scripts/build-computer-helper.mjs",
+    "D\tomni/scripts/computer-helper.swift",
+    "M\tomni/src/main/agent/approval.ts",
+    "M\tomni/src/main/agent/manager.ts",
+    "M\tomni/src/main/agent/prompt.ts",
+    "M\tomni/src/main/index.ts",
+    "M\tomni/src/main/ipc.ts",
+    "M\tomni/src/main/omniharness/runtime/runtimeAdapter.ts",
+    "M\tomni/src/main/services/browserCursor.ts",
+    "D\tomni/src/main/services/computer.ts",
+    "M\tomni/src/main/store.ts",
+    "D\tomni/src/main/tools/computer.ts",
+    "M\tomni/src/main/tools/galaxy.ts",
+    "M\tomni/src/main/tools/index.ts",
+    "M\tomni/src/preload/index.ts",
+    "M\tomni/src/renderer/src/App.tsx",
+    "D\tomni/src/renderer/src/components/AppContextCard.tsx",
+    "M\tomni/src/renderer/src/components/ApprovalPrompt.tsx",
+    "A\tomni/src/renderer/src/components/BrowserPip.tsx",
+    "M\tomni/src/renderer/src/components/Composer.tsx",
+    "D\tomni/src/renderer/src/components/ComputerPip.tsx",
+    "D\tomni/src/renderer/src/components/DesktopPane.tsx",
+    "M\tomni/src/renderer/src/components/NewTabPage.tsx",
+    "M\tomni/src/renderer/src/components/SessionCard.tsx",
+    "M\tomni/src/renderer/src/components/Settings.tsx",
+    "M\tomni/src/renderer/src/components/SidePanel.tsx",
+    "M\tomni/src/renderer/src/components/timeline/Timeline.tsx",
+    "M\tomni/src/renderer/src/components/timeline/Tools.tsx",
+    "M\tomni/src/renderer/src/lib/friendlyInput.ts",
+    "M\tomni/src/renderer/src/lib/toolActivity.ts",
+    "M\tomni/src/renderer/src/store.ts",
+    "M\tomni/src/shared/api.ts",
+    "M\tomni/src/shared/types.ts",
+    "M\tomni/tests/main/agent/autoReadApproval.test.ts",
+    "M\tomni/tests/main/engines/acpDogfoodFixes.test.ts",
+    "M\tomni/tests/main/omniharness/claudeGovernance.test.ts",
+    "M\tomni/tests/main/omniharness/codexReadOnly.test.ts",
+    "A\tomni/tests/main/omniharness/computerUseRemoved.test.ts",
+    "M\tomni/tests/main/omniharness/fingerprintStability.test.ts",
+    "M\tomni/tests/main/omniharness/proposalIntegration.test.ts",
+    "M\tomni/tests/main/omniharness/runtime/engineObservation.test.ts",
+    "M\tomni/tests/main/omniharness/runtimeSwitchRevocation.test.ts",
+    "M\tomni/tests/main/omniharness/workspaceAuthorizationBinding.test.ts",
+    "M\tomni/tests/main/tools/editBoundary.test.ts",
+    "reports/evidence/COMPUTER-USE-REMOVAL-01/electron-startup.json",
+    "reports/agents/integration/COMPUTER-USE-REMOVAL-01.json",
+    "reports/handoffs/HANDOFF.md"
+  ],
+  "remaining_platform_dependencies": [
+    "omni/src/main/services/accounts.ts: osascript to open Terminal for interactive CLI login (paired with NSAppleEventsUsageDescription in omni/package.json).",
+    "omni/src/main/omniharness/runtime/codexSandbox.ts & restrictedSandbox.ts: macOS /usr/bin/sandbox-exec process isolation for governed Codex and OpenCode.",
+    "omni/package.json & omni/scripts/prepare-pty.mjs: node-pty native addon for integrated terminals (and Darwin PTY shell path in omni/src/main/tools/shell.ts).",
+    "omni/src/main/services/chromeBrowser.ts: macOS Google Chrome application path lookup for Chrome CDP automation.",
+    "omni/src/main/index.ts & omni/src/main/services/terminal.ts: macOS vibrancy/menu/titleBarStyle/dock icon and default /bin/zsh shell hints."
+  ],
+  "tests": [
+    {
+      "command": "cd omni && npm run typecheck",
+      "category": "automated",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "cd omni && npm test",
+      "category": "simulated_and_local_fixture",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 412,
+      "skipped": 2,
+      "files_passed": 60,
+      "files_skipped": 1,
+      "notes": "Includes 7/7 new tests in tests/main/omniharness/computerUseRemoved.test.ts; 2 existing opt-in/platform skips remain."
+    },
+    {
+      "command": "cd omni && npm run build",
+      "category": "build",
+      "status": "passed",
+      "exit_code": 0,
+      "notes": "prebuild ran only prepare:pty; omni/resources/bin/computer-helper was not created. Pre-existing CSS ::highlight(comment-mark) warning persists."
+    },
+    {
+      "command": "cd omni && node --test tests/open-omniharness.test.mjs",
+      "category": "automated",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 7
+    },
+    {
+      "command": "cd omni/python && PYTHONPATH=src python3 -m unittest discover -s tests",
+      "category": "automated",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 12
+    },
+    {
+      "command": "node <scratch>/electron-probe-computer-removed.mjs (real Electron 41.10.7 launch in isolated userData seeded with legacy computerUse/appContext settings)",
+      "category": "live_local_electron",
+      "status": "passed",
+      "exit_code": 0,
+      "evidence": "reports/evidence/COMPUTER-USE-REMOVAL-01/electron-startup.json",
+      "notes": "Verified preload lacks window.galaxy.computer, legacy settings are stripped on load and update, browser methods remain available, consoleErrors=[], computerHelperExists=false, exitCode=0."
+    },
+    {
+      "command": "Manual GUI click-through / live provider inference / installer packaging",
+      "category": "skipped",
+      "status": "skipped",
+      "notes": "Out of scope for this task; Claude remains unverified."
+    },
+    {
+      "command": "git diff --cached --check",
+      "category": "automated",
+      "status": "passed",
+      "exit_code": 0
+    }
+  ],
+  "git": {
+    "branch": "dev",
+    "base_commit": "ca9112a",
+    "implementation_commit": "997871c0dc69383384609fc9e6840300287e1c49",
+    "main_commit": "ca9112a",
+    "pushed": false,
+    "merged_to_main": false,
+    "working_tree_clean": true,
+    "uncommitted_changes": []
+  },
+  "blockers": [],
+  "risks": [
+    "Pre-existing CSS ::highlight(comment-mark) build warning remains unchanged.",
+    "Manual GUI click-through for BrowserPip visual layout, @Chrome mention selection, and historical chat rendering was not performed headlessly.",
+    "Live provider inference, macOS installer packaging, and B8 remain untested/unstarted."
+  ],
+  "next_action": "Await independent review on dev. Do not merge into main, do not push, and do not start B8."
+}
