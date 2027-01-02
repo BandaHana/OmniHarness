@@ -223,6 +223,7 @@ describe('C5-03 Claude Agent SDK unverified status & confirmation gate', () => {
     }))
     expect(statusHtml).toContain('Experimental · Unverified')
     expect(statusHtml).toContain('validation_state: unverified')
+    expect(statusHtml).toContain('border-warn/35')
 
     const settingsSource = readFileSync(resolve(rendererRoot, 'components/Settings.tsx'), 'utf8')
     expect(settingsSource).not.toMatch(/<Modal\b/)

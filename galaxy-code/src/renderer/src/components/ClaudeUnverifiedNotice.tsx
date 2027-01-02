@@ -58,7 +58,7 @@ export function ClaudePersistentStatus({ className }: { className?: string }): R
         open={open}
         onClose={close}
         anchor={anchor}
-        placement="top-start"
+        placement="top-end"
         offset={8}
         className="w-[min(360px,calc(100vw-24px))] p-3.5 text-[12px] text-fg"
       >

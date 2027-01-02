@@ -68,7 +68,6 @@ export function SubscriptionPicker({ plain = false, placement = 'bottom-start' }
       >
         <SubscriptionIcon subscription={subscription} />
         <span className="truncate font-medium">{label}</span>
-        {isClaude && <ClaudeUnverifiedTag short />}
         {capabilityTag && !plain && (
           <span
             className={cn(

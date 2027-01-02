@@ -48,6 +48,11 @@ function RuntimeLabel({ runtime, completed }: { runtime: RuntimeStatusView; comp
   return completed ? t('Completed task · ', '有已完成任务 · ') + label : label
 }
 
+function runtimeBadgeClass(runtime: RuntimeStatusView): string {
+  if (isUnverifiedExperimentalRuntime(runtime.runtimeId)) return 'border-warn/35 bg-warn/12 text-warn'
+  return toneBadgeClass(runtime.statusTone)
+}
+
 export function RuntimeStatusStrip({ runtimes, completedRuntimes }: { completedRuntimes?: ReadonlySet<string>; runtimes: readonly RuntimeStatusView[] }): ReactNode {
   const t = useT()
   if (runtimes.length === 0) return null
@@ -64,7 +69,7 @@ export function RuntimeStatusStrip({ runtimes, completedRuntimes }: { completedR
             <span className={cn('h-1.5 w-1.5 rounded-full', toneDotClass(runtime.statusTone))} />
             <span className="font-medium">{runtime.displayName}</span>
             {abnormal ? (
-              <span className={cn('rounded border px-1 py-0 text-[10.5px] font-medium', toneBadgeClass(runtime.statusTone))}>
+              <span className={cn('rounded border px-1 py-0 text-[10.5px] font-medium', runtimeBadgeClass(runtime))}>
                 <RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} />
               </span>
             ) : (
@@ -135,7 +140,7 @@ export function RuntimeStatusPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[13px] font-medium text-fg">{runtime.displayName}</span>
                     {isAbnormalRuntimeStatus(runtime.status) ? (
-                      <span className={cn('rounded border px-1.5 py-0.5 text-[11px] font-medium', toneBadgeClass(runtime.statusTone))}>
+                      <span className={cn('rounded border px-1.5 py-0.5 text-[11px] font-medium', runtimeBadgeClass(runtime))}>
                         <RuntimeLabel runtime={runtime} completed={completedRuntimes?.has(runtime.runtimeId)} />
                       </span>
                     ) : (
