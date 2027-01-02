@@ -10,7 +10,6 @@ import { registerIpc } from './ipc'
 import { bridge } from './services/bridge'
 import { browser } from './services/browser'
 import { chromeBrowser } from './services/chromeBrowser'
-import { computer } from './services/computer'
 import { mcp } from './services/mcp'
 import { store } from './store'
 import { killBackgroundProcesses } from './tools/shell'
@@ -208,7 +207,6 @@ if (!gotLock) {
     coreQuitStarted = true
     manager.stopAll()
     chromeBrowser.close()
-    computer.releaseAll()
     store.flushSync()
     killBackgroundProcesses()
     terminals.closeAll()

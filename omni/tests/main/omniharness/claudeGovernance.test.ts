@@ -66,8 +66,7 @@ vi.mock('node:os', async (importOriginal) => ({
 vi.mock('electron', () => ({
   app: { getPath: () => join(fixture.root, 'data'), getAppPath: () => process.cwd() },
   safeStorage: { isEncryptionAvailable: () => false }, shell: {}, BrowserWindow: {}, dialog: {},
-  nativeImage: {}, session: {}, WebContentsView: {}, net: {}, desktopCapturer: {}, globalShortcut: {}, screen: {},
-  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
+  nativeImage: {}, session: {}, WebContentsView: {}, net: {}
 }))
 vi.mock('../../../src/main/services/openrouter', async (importOriginal) => ({
   ...await importOriginal<Record<string, unknown>>(),

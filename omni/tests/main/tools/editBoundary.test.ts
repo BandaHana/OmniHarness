@@ -29,9 +29,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('electron', () => ({
   app: { getPath: () => fixture.home, getAppPath: () => process.cwd() },
   safeStorage: { isEncryptionAvailable: () => false },
-  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {},
-  net: {}, desktopCapturer: {}, globalShortcut: {}, screen: {},
-  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => [] }
+  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {}, net: {}
 }))
 
 const original = Buffer.from('baseline\n')

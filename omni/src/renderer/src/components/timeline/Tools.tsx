@@ -24,7 +24,6 @@ import {
   Lightbulb,
   ListTodo,
   MessageCircleQuestion,
-  Monitor,
   PanelRight,
   Plug,
   Search,
@@ -95,7 +94,6 @@ const KIND_ICON: Record<ToolKind, typeof Wrench> = {
   edit: FilePen,
   create: FilePlus,
   browser: Globe,
-  computer: Monitor,
   mcp: Plug,
   agent: Bot,
   ask: MessageCircleQuestion,
@@ -106,6 +104,8 @@ const KIND_ICON: Record<ToolKind, typeof Wrench> = {
   image: ImageIcon,
   other: Wrench
 }
+
+const iconForKind = (kind: ToolKind): typeof Wrench => KIND_ICON[kind] ?? Wrench
 
 function isLive(item: ToolItem): boolean {
   return item.status === 'running' || item.status === 'pending'
@@ -242,7 +242,7 @@ export function FieldList({ fields, className }: { fields: { label: string; valu
   )
 }
 
-/** What a Browser or Computer call did, one plain line per step. */
+/** What a Browser call did, one plain line per step. */
 export function StepList({ lines, className }: { lines: string[]; className?: string }): ReactNode {
   if (!lines.length) return null
   return (
@@ -495,15 +495,6 @@ function browsingTitle(verb: string, items: ToolItem[]): ReactNode {
   return <>{verb} <span title={url} onClick={(event) => { event.stopPropagation(); void openLink(url, event) }} className="text-subtle hover:text-fg hover:underline">{label}</span></>
 }
 
-/** The app a Computer call works in: what it reached, or else the app its steps name, which is known from the start. */
-export function computerApp(item: ToolItem): string | undefined {
-  if (item.meta?.appName) return item.meta.appName
-  const { steps } = (item.input ?? {}) as { steps?: { app?: unknown }[] }
-  if (!Array.isArray(steps)) return undefined
-  const named = steps.filter((step) => typeof step?.app === 'string' && step.app)
-  return named[named.length - 1]?.app as string | undefined
-}
-
 /** The favicon of the latest page these tools visited whose site has been seen in the browser. */
 function PageIcon({ items }: { items: ToolItem[] }): ReactNode {
   const favicons = useStore((s) => s.pageFavicons)
@@ -511,11 +502,10 @@ function PageIcon({ items }: { items: ToolItem[] }): ReactNode {
   return <span className="text-subtle"><TabFavicon src={pages.map((url) => favicons[pageHost(url)]).find(Boolean)} /></span>
 }
 
-/** A tool's icon: for Computer the app it worked in, and for a page the site's favicon. */
-function ToolIcon({ item, icon: Icon }: { item: ToolItem; icon: typeof Monitor }): ReactNode {
+/** A tool's icon: for a page the site's favicon, otherwise the icon for its kind. */
+function ToolIcon({ item, icon: Icon }: { item: ToolItem; icon: typeof Wrench }): ReactNode {
   if (item.tool === 'browser' || item.tool === 'webfetch') return <PageIcon items={[item]} />
-  const { appIcon } = item.meta ?? {}
-  return appIcon ? <img src={appIcon} alt="" width={20} height={20} className="max-w-none shrink-0" /> : <Icon size={13.5} className="text-subtle" />
+  return <Icon size={13.5} className="text-subtle" />
 }
 
 /** A finished patch that touched several files reads as one line per file, as it did while it was written. */
@@ -530,7 +520,7 @@ function ExploreItemLine({ item }: { item: ToolItem }): ReactNode {
   const path = isTerminalRead(item) || isToolOutputRead(item) ? undefined : item.tool === 'read' && typeof (item.input as { path?: string; file_path?: string })?.path === 'string' ? (item.input as { path: string }).path : (item.input as { file_path?: string })?.file_path
   // An artifact reads by its name, Plan or Task, and keeps its own icon, whether it is read or edited.
   const readArtifact = item.tool === 'read' && path ? artifactTitle(path) : null
-  const Icon = isTerminalRead(item) ? SquareTerminal : isToolOutputRead(item) ? FileOutput : (readArtifact ? artifactIcon((path as string)) : artifactsIcon(item.meta?.diffs?.map((diff) => diff.path) ?? [])) ?? KIND_ICON[item.tool]
+  const Icon = isTerminalRead(item) ? SquareTerminal : isToolOutputRead(item) ? FileOutput : (readArtifact ? artifactIcon((path as string)) : artifactsIcon(item.meta?.diffs?.map((diff) => diff.path) ?? [])) ?? iconForKind(item.tool)
   const url = item.meta?.url
   const results = item.meta?.results
   // Medium and Compact have no Tool output setting: their lines stay closed until clicked.
@@ -584,9 +574,9 @@ function ExploreItemLine({ item }: { item: ToolItem }): ReactNode {
   )
 }
 
-export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, active = false, browsing = false, computer = false, ctx }: { items: (ToolItem | ReasoningItem)[]; disclosureKey: string; active?: boolean; browsing?: boolean; computer?: boolean; ctx?: TimelineContext }): ReactNode {
+export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, active = false, browsing = false, ctx }: { items: (ToolItem | ReasoningItem)[]; disclosureKey: string; active?: boolean; browsing?: boolean; ctx?: TimelineContext }): ReactNode {
   const tools = items.filter((item): item is ToolItem => item.kind === 'tool')
-  const current = items.find((item) => item.kind === 'reasoning' ? item.streaming : isLive(item) || ((browsing || computer) && item.status === 'awaiting'))
+  const current = items.find((item) => item.kind === 'reasoning' ? item.streaming : isLive(item) || (browsing && item.status === 'awaiting'))
   // Fast tools may finish between renderer frames while the exploration turn continues.
   const live = !!current || active
   const thinkingOnly = tools.length === 0
@@ -595,7 +585,7 @@ export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, a
   const latestItemId = items[items.length - 1].id
   // Two states, kept across remounts: closed and opened. Running, closed shows the work in a fixed scrolling box (with Expand tool calls
   // on) and opened shows it in full height. Done, closed hides it and opened shows it in full height.
-  const fullKey = `${disclosureKey}:${computer ? 'computer' : browsing ? 'browse' : 'explore'}:full`
+  const fullKey = `${disclosureKey}:${browsing ? 'browse' : 'explore'}:full`
   const full = useStore((s) => s.activityCollapsed[fullKey] ?? false)
   const setActivity = useStore((s) => s.setActivityCollapsed)
   const expand = useStore((s) => s.settings.expandToolCalls !== false)
@@ -606,10 +596,7 @@ export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, a
   const [shown, setShown] = useState(visible)
   useEffect(() => { if (visible) setShown(true) }, [visible])
   const toggle = (): void => setActivity(fullKey, !full)
-  const appTool = tools.find((tool) => tool.meta?.appIcon)
-  const title = computer
-    ? `${live ? 'Using' : 'Used'} ${tools.map(computerApp).find(Boolean) ?? 'Computer'}`
-    : browsing
+  const title = browsing
     ? live ? open ? 'Browsing' : browsingTitle('Browsing', tools) : browsingTitle('Browsed', tools)
     : thinkingOnly
       ? live ? (current?.kind === 'reasoning' && thinkingTopic(current.text)) || 'Thinking' : thoughtTime === '0s' ? 'Thought briefly' : `Thought for ${thoughtTime}`
@@ -626,12 +613,12 @@ export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, a
   // Compact folds edits and commands in too, so the icon follows the group's latest action: edit, terminal or search.
   const compact = useStore((s) => s.settings.toolDensity === 'compact')
   const lastTool = tools[tools.length - 1]
-  const GroupIcon = compact && (lastTool?.tool === 'edit' || lastTool?.tool === 'create') ? (artifactsIcon(editStats(lastTool).paths) ?? KIND_ICON[lastTool.tool]) : compact && lastTool?.tool === 'bash' ? SquareTerminal : Search
+  const GroupIcon = compact && (lastTool?.tool === 'edit' || lastTool?.tool === 'create') ? (artifactsIcon(editStats(lastTool).paths) ?? iconForKind(lastTool.tool)) : compact && lastTool?.tool === 'bash' ? SquareTerminal : Search
   const failures = tools.filter((tool) => tool.status === 'error')
   return (
     <div className="explore-group" title={failures.length && failures.length === tools.length ? failures.map((tool) => `${toolActivityTitle({ ...tool, status: 'done' })}: ${failureReason(tool)}`).join('\n') : undefined}>
       <Row
-        icon={computer ? <ToolIcon item={appTool ?? tools[0]} icon={Monitor} /> : browsing ? <PageIcon items={tools} /> : thinkingOnly ? <Lightbulb size={13.5} className="text-subtle" /> : <GroupIcon size={13.5} className="text-subtle" />}
+        icon={browsing ? <PageIcon items={tools} /> : thinkingOnly ? <Lightbulb size={13.5} className="text-subtle" /> : <GroupIcon size={13.5} className="text-subtle" />}
         title={title}
         live={live}
         open={open}
@@ -653,7 +640,7 @@ export const ExploreGroup = memo(function ExploreGroup({ items, disclosureKey, a
               ? !item.text.trim() ? null
                 : thinkingOnly ? <Markdown key={item.id} text={item.text} className="py-1 text-[15px]! text-subtle" />
                 : <ThinkingLine key={item.id} item={item} exploring={live} />
-              : (browsing || computer) && ctx ? <ToolBlock key={item.id} item={item} ctx={ctx} /> : <ExploreLine key={item.id} item={item} />)}
+              : browsing && ctx ? <ToolBlock key={item.id} item={item} ctx={ctx} /> : <ExploreLine key={item.id} item={item} />)}
           </div>
         </div>
         </div>
@@ -880,7 +867,7 @@ function FileEditCard({ item, diff, ctx }: { item: ToolItem; diff: FileDiff; ctx
         <Row
           boxed
           thin
-          icon={<CardFileIcon path={diff.path} fallback={KIND_ICON[item.tool]} />}
+          icon={<CardFileIcon path={diff.path} fallback={iconForKind(item.tool)} />}
           title={cardFileTitle(item, diff)}
           detail={<DiffStat added={diff.added} removed={diff.removed} />}
           open={open}
@@ -927,7 +914,7 @@ function EditTool({ item, ctx }: { item: ToolItem; ctx: TimelineContext }): Reac
   const [open, toggle] = useDisclosure(false, `${outputMode}:${live ? 'editing' : 'complete'}`)
   const patchViewport = useRef<HTMLDivElement>(null)
   const followPatch = useRef(true)
-  const Icon = artifactsIcon(item.meta?.diffs?.map((diff) => diff.path) ?? []) ?? KIND_ICON[item.tool]
+  const Icon = artifactsIcon(item.meta?.diffs?.map((diff) => diff.path) ?? []) ?? iconForKind(item.tool)
   // While it is written, the card shows only the spinner and the name of the file being written.
   const writingFile = live ? editFileStats(item).at(-1) : undefined
   const inputPreview = useMemo(() => {
@@ -1056,8 +1043,8 @@ function GenericTool({ item }: { item: ToolItem; ctx: TimelineContext }): ReactN
   const awaiting = item.status === 'awaiting'
   const [open, toggle] = useDisclosure(awaiting)
   const images = item.meta?.images ?? []
-  // Browser and Computer calls show what they did step by step; their raw page text and coordinates stay out of view.
-  const acting = item.tool === 'browser' || item.tool === 'computer'
+  // Browser calls show what they did step by step; their raw page text and coordinates stay out of view.
+  const acting = item.tool === 'browser'
   const steps = useMemo(() => (acting ? stepLines(item) : []), [acting, item])
   const fields = useMemo(() => (acting || !(item.tool === 'mcp' || item.tool === 'other' || awaiting) ? [] : inputFields(item.input)), [acting, awaiting, item.tool, item.input])
   const showOutput = !acting && !!item.output
@@ -1065,10 +1052,10 @@ function GenericTool({ item }: { item: ToolItem; ctx: TimelineContext }): ReactN
   return (
     <div>
       <Row
-        icon={<ToolIcon item={item} icon={KIND_ICON[item.tool]} />}
+        icon={<ToolIcon item={item} icon={iconForKind(item.tool)} />}
         title={attemptedTitle(item) ?? item.title}
         hint={failureReason(item)}
-        detail={item.tool === 'browser' || item.tool === 'computer' || item.tool === 'image' ? undefined : item.detail}
+        detail={item.tool === 'browser' || item.tool === 'image' ? undefined : item.detail}
         live={isLive(item)}
         open={open}
         onToggle={expandable ? toggle : undefined}
@@ -1466,6 +1453,6 @@ export const ToolBlock = memo(function ToolBlock({ item, ctx }: { item: ToolItem
 export function ToolKindIcon({ item }: { item: ToolItem }): ReactNode {
   if (item.tool === 'bash') return <SquareTerminal size={15} className="shrink-0 text-subtle" />
   const path = item.meta?.diffs?.[0]?.path ?? (item.input as { path?: string; file_path?: string } | null)?.path ?? (item.input as { file_path?: string } | null)?.file_path
-  if ((item.tool === 'edit' || item.tool === 'create' || item.tool === 'read') && path) return <CardFileIcon path={path} fallback={KIND_ICON[item.tool]} />
-  return <ToolIcon item={item} icon={KIND_ICON[item.tool] ?? Wrench} />
+  if ((item.tool === 'edit' || item.tool === 'create' || item.tool === 'read') && path) return <CardFileIcon path={path} fallback={iconForKind(item.tool)} />
+  return <ToolIcon item={item} icon={iconForKind(item.tool)} />
 }

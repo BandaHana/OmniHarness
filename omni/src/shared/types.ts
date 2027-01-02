@@ -188,58 +188,6 @@ export type BrowserSearchEngine = 'duckduckgo' | 'google' | 'bing' | 'brave'
 /** What Clear removes from the built-in browser. */
 export type BrowserDataKind = 'cache' | 'site-data'
 
-/** The macOS permissions computer use needs. */
-export interface ComputerPermissions {
-  accessibility: boolean
-  screen: boolean
-}
-export type ComputerPermission = keyof ComputerPermissions
-export type ComputerMode = 'background' | 'full'
-/** How computer use encodes window pictures: PNG keeps rounded corners transparent, JPEG is lighter. */
-export type ComputerImageFormat = 'png' | 'jpeg'
-/** A desktop app found on this computer. */
-export interface InstalledApp {
-  name: string
-  path: string
-  /** As a data URL. */
-  icon?: string
-}
-/** Where the agent cursor is, as shares of the window's size, for the live view. */
-export interface ComputerCursor {
-  windowId: number
-  x: number
-  y: number
-  /** A click, or a drag's button going down or up. */
-  press: 'click' | 'down' | 'up' | null
-  /** How long the move takes, in milliseconds. */
-  duration: number
-}
-/** The window an agent is working in, for the live view. */
-export interface ComputerWindow {
-  id: number
-  app: string
-  title: string
-  width: number
-  height: number
-}
-
-/** An app window the user can view and control from the Desktop Apps tab. */
-export interface DesktopWindow {
-  id: number
-  pid: number
-  app: string
-  title: string
-  width: number
-  height: number
-  icon?: string
-}
-
-/** One input event from the Desktop Apps tab. `x` and `y` are points from the window's top left. */
-export type DesktopInput =
-  | { t: 'down' | 'up' | 'drag' | 'move'; x: number; y: number; button?: number; clicks?: number; flags?: number }
-  | { t: 'scroll'; x: number; y: number; dx: number; dy: number }
-  | { t: 'key'; code: number; down: boolean; flags?: number }
-
 /** Auto's router: which tiers the picker offers, and the models each tier may route to. */
 export interface AutoRouterSettings {
   /** Stop IDs the picker shows: 'free' and the tier IDs from AutoTiers in models.ts. Never empty. */
@@ -331,15 +279,6 @@ export interface Settings {
   browserChromeControl: boolean
   /** Save a PNG of the page after each browser action the agent takes, into the chat's artifacts folder. */
   saveBrowserScreenshots: boolean
-  /** Off makes the Computer tool fail for every agent. */
-  computerUse: boolean
-  /** Lets a global shortcut attach the front app's tree and screenshot to the message box. */
-  appContext: boolean
-  /** That shortcut, as an Electron accelerator. */
-  appContextShortcut: string
-  /** How agents start on the computer. 'full' asks for full access on the first Computer call of a turn. */
-  computerMode: ComputerMode
-  computerImageFormat: ComputerImageFormat
   sidebarWidth: number
   panelWidth: number
   collapsedProjects: string[]
@@ -512,8 +451,6 @@ export interface Attachment {
   size: number
   /** Data URL thumbnail for images. */
   preview?: string
-  /** Set on an App Context capture, which shows as a card and whose tree goes in the prompt. */
-  appContext?: { app: string; icon?: string; tree?: string }
 }
 
 export interface QueuedMessage {
@@ -537,11 +474,6 @@ export interface PromptMentions {
   browser: boolean
   /** @Chrome was picked: work in Google Chrome through the Browser tool with browser "chrome". */
   chrome?: boolean
-  computer?: boolean
-  /** Accessibility trees of the apps the user captured with App Context. */
-  appContexts?: { app: string; tree: string }[]
-  /** Desktop apps the user named, to work in through the Computer tool. */
-  apps?: { name: string; path: string }[]
   tools: { server: string; name: string }[]
   /** Terminal tabs, or text selected in one, as they were when the message was sent. */
   terminals?: { name: string; tabId: string; cwd: string; text: string; selection: boolean }[]
@@ -557,7 +489,7 @@ export type GitCommand = 'commit' | 'commit-push' | 'push'
 
 export interface MentionChip {
   token: string
-  kind: 'skill' | 'file' | 'chat' | 'browser' | 'computer' | 'app' | 'mcp' | 'terminal' | 'git'
+  kind: 'skill' | 'file' | 'chat' | 'browser' | 'mcp' | 'terminal' | 'git'
   label: string
   /** Hover text, such as a file's full path. */
   title?: string
@@ -583,7 +515,6 @@ export type ToolKind =
   | 'edit'
   | 'create'
   | 'browser'
-  | 'computer'
   | 'mcp'
   | 'agent'
   | 'ask'
@@ -643,8 +574,6 @@ export interface ApprovalRequest {
   /** 'ask': mode requires approval. 'auto': the approval model declined. */
   source: 'ask' | 'auto'
   reason?: string
-  /** The agent is asking for the whole computer, so the prompt says so plainly. */
-  fullAccess?: boolean
   /** Lets the user approve the same kind of action for the rest of the chat. */
   sessionKey?: string
   sessionLabel?: string
@@ -719,10 +648,6 @@ export interface ToolMeta {
   lines?: number
   autoApproved?: boolean
   autoReason?: string
-  /** The name of the app a Computer call worked in. */
-  appName?: string
-  /** That app's icon, as a data URL. */
-  appIcon?: string
 }
 
 interface ItemBase {
@@ -811,11 +736,7 @@ export type UiEvent =
   | { type: 'settings'; settings: Settings; secrets: SecretState }
   | { type: 'projects'; projects: Project[] }
   | { type: 'mcp-status'; statuses: McpServerStatus[] }
-  | { type: 'app-context'; attachments: Attachment[]; error?: string }
   | { type: 'credits-locked'; locked: boolean }
-  | { type: 'computer-window'; chatId: string; window: ComputerWindow | null }
-  | { type: 'computer-cursor'; cursor: ComputerCursor }
-  | { type: 'computer-frame'; windowId: number; image: Uint8Array; mime: string }
   | { type: 'browser-state'; state: BrowserState; tabId?: string }
   | { type: 'menu'; action: 'new-chat' | 'settings' | 'toggle-sidebar' | 'toggle-panel' | 'open-files' | 'open-browser' | 'open-terminal' }
 

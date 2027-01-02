@@ -16,8 +16,6 @@ import type {
   Bootstrap,
   BrowserDataKind,
   ChatEvent,
-  ComputerPermission,
-  DesktopInput,
   CreateProjectInput,
   FileView,
   NewChatInput,
@@ -44,7 +42,6 @@ import { acpOptionsResult } from './engines/acp'
 import { installRegistryAgent, registryAgents, missingRegistryIcons } from './services/acpRegistry'
 import { browser } from './services/browser'
 import { chromeBrowser } from './services/chromeBrowser'
-import { computer } from './services/computer'
 import { terminals } from './services/terminal'
 import { copyProjectEntries, createProjectEntry, listProjectFiles, renameProjectEntry, searchProjectFiles, trashProjectEntry } from './services/projectFiles'
 import { gitInfo, gitState, instantCommit, listBranches, pushBranch, switchBranch } from './services/git'
@@ -59,7 +56,7 @@ import { ensureSkillsDir, listSkills, projectSkillsDir, userSkillsDir } from './
 import { store } from './store'
 import { REQUIRED_DOMAINS } from '@shared/catalog'
 import { autoImports, findInProject, type AutoImportRequest } from './services/autoImport'
-import { errorMessage, exists, expandHome, isImagePath, looksBinary, mimeOf, newId } from './util'
+import { exists, expandHome, isImagePath, looksBinary, mimeOf, newId } from './util'
 
 type Handler = (...args: never[]) => unknown
 
@@ -157,7 +154,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     }
   }
   const emitUi = (event: UiEvent): void => {
-    if (event.type === 'credits-locked' || event.type === 'computer-window' || event.type === 'computer-cursor' || event.type === 'computer-frame' || event.type === 'settings' || event.type === 'projects' || event.type === 'mcp-status' || event.type === 'inline-edit-delta') {
+    if (event.type === 'credits-locked' || event.type === 'settings' || event.type === 'projects' || event.type === 'mcp-status' || event.type === 'inline-edit-delta') {
       for (const win of getWindows()) sendUi(win, event)
       return
     }
@@ -199,33 +196,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
   browser.registerTab = (chatId, tabId, background) => emitUi({ type: 'open-browser', chatId, tabId, background })
   browser.requestNewTab = (tabId) => emitUi({ type: 'open-browser-tab', tabId, background: true })
   terminals.emit = emitUi
-  computer.onWindow = (chatId, window) => emitUi({ type: 'computer-window', chatId, window })
-  computer.onCursor = (cursor) => emitUi({ type: 'computer-cursor', cursor })
-  computer.onFrame = (windowId, image, mime) => emitUi({ type: 'computer-frame', windowId, image, mime })
   onCreditLock((locked) => emitUi({ type: 'credits-locked', locked }))
-  const captureAppContext = async (): Promise<void> => {
-    try {
-      const { app: name, icon, tree, file } = await computer.captureFrontApp()
-      const attachment = await attachmentFor(file)
-      emitUi({ type: 'app-context', attachments: attachment ? [{ ...attachment, appContext: { app: name, icon, tree } }] : [] })
-    } catch (error) {
-      emitUi({ type: 'app-context', attachments: [], error: errorMessage(error) })
-    }
-    // Galaxy Code comes forward after the capture, so that the capture shows the app the user was in.
-    const win = getWindow()
-    if (win) {
-      win.show()
-      app.focus({ steal: true })
-      win.focus()
-    }
-  }
-  const applyAppContext = (): void => {
-    const { appContext, appContextShortcut } = store.settings
-    if (!computer.setAppContextShortcut(appContext ? appContextShortcut : null, () => void captureAppContext())) {
-      emitUi({ type: 'app-context', attachments: [], error: 'That shortcut is taken by another app. Choose a different one in Settings > Computer Use.' })
-    }
-  }
-  applyAppContext()
 
   const handlers: Record<string, Handler> = {
     'windows.create': createWindow,
@@ -266,7 +237,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
       if (patch.mcpServers) void mcp.sync()
       // Warm utility CLIs pick up a changed account or binary path on their next start.
       if (patch.accounts) disposeAccountWorkers()
-      if (patch.appContext !== undefined || patch.appContextShortcut !== undefined) applyAppContext()
       if (patch.creditLimit !== undefined) void creditsLocked(true)
       emitSettings()
       return settings
@@ -560,15 +530,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'browser.chromeTabs': () => chromeBrowser.openTabs(),
     'browser.focusChromeTab': (id: string) => chromeBrowser.focus(String(id)),
     'browser.clearChromeData': () => chromeBrowser.clearProfile(),
-    'computer.permissions': () => computer.permissions(),
-    'computer.requestPermission': (kind: ComputerPermission) => computer.requestPermission(kind),
-    'computer.searchApps': (query: string) => computer.searchApps(query),
-    'computer.watch': (windowIds: number[]) => computer.watch(windowIds),
-    'computer.desktopWindows': () => computer.desktopWindows(),
-    'computer.viewDesktop': (windowId: number) => computer.viewDesktop(windowId),
-    'computer.unviewDesktop': (windowId: number) => computer.unviewDesktop(windowId),
-    'computer.reviveDesktop': (windowId: number) => computer.reviveDesktop(windowId),
-    'computer.desktopInput': (windowId: number, events: DesktopInput[]) => computer.desktopInput(windowId, events),
     'terminal.create': (cwd: string, id = newId('terminal_')) => {
       const win = requestWindow()
       if (win) tabWindows.set(id, win.id)

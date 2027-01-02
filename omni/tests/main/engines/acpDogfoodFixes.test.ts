@@ -9,9 +9,7 @@ const fixture = vi.hoisted(() => ({ root: '' }))
 vi.mock('electron', () => ({
   app: { getPath: () => join(fixture.root || tmpdir(), 'data'), getAppPath: () => process.cwd() },
   safeStorage: { isEncryptionAvailable: () => false },
-  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {},
-  net: {}, desktopCapturer: {}, globalShortcut: {}, screen: {},
-  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
+  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {}, net: {}
 }))
 
 import {

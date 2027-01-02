@@ -37,7 +37,7 @@ export interface RouteDefinition extends Omit<CapabilityRoute, 'verification' | 
 
 const BUILT_INS = [
   'Read', 'Grep', 'Glob', 'List', 'Lint', 'Wait', 'WebSearch', 'WebFetch', 'Bash', 'Event', 'Edit',
-  'Browser', 'Computer', 'Agent', 'ListTabs', 'RequestUserControl', 'Message', 'Ask', 'Present',
+  'Browser', 'Agent', 'ListTabs', 'RequestUserControl', 'Message', 'Ask', 'Present',
   'Open', 'Memory', 'ImageGeneration', 'TodoWrite', 'Delete', 'EditNotebook', 'AwaitShell',
   'SearchConversations', 'RenameChat', 'CreateRepo'
 ]
@@ -138,8 +138,6 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
       ['Project tooling runs as a subprocess; side effects are not individually governed.']),
     gated('externalToolControl', 'CreateRepo', 'create-repo', 'main/tools/shell.ts#createRepoTool.approval',
       ['Git and GitHub CLI effects are delegated.']),
-    delegated('externalToolControl', 'Computer', 'main/tools/computer.ts#computerTool.execute',
-      ['Desktop actions can affect files outside the workspace.']),
     delegated('externalToolControl', 'Browser', 'main/tools/galaxy.ts#browserTool.execute',
       ['Browser effects are not covered by file-level approval.']),
     route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host',

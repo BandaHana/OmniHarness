@@ -25,11 +25,6 @@ import type {
   BrowserState,
   Chat,
   ChatEvent,
-  ComputerPermission,
-  DesktopInput,
-  DesktopWindow,
-  ComputerPermissions,
-  InstalledApp,
   CreateProjectInput,
   FileView,
   FileDiff,
@@ -256,25 +251,6 @@ export interface GalaxyApi {
     /** Numbered pins on the elements with a note waiting; an empty list removes them. */
     setPins(tabId: string | undefined, pins: BrowserPin[]): Promise<void>
     cancelPick(tabId?: string): Promise<void>
-  }
-
-  computer: {
-    permissions(): Promise<ComputerPermissions>
-    /** Registers the app with macOS and opens the matching Privacy & Security list. */
-    requestPermission(kind: ComputerPermission): Promise<void>
-    /** Finds installed desktop apps by name, for @ mentions. */
-    searchApps(query: string): Promise<InstalledApp[]>
-    /** Streams exactly these windows an agent has worked in as computer-frame events. */
-    watch(windowIds: number[]): Promise<void>
-    /** App windows the user can view and control in the Desktop Apps tab. */
-    desktopWindows(): Promise<DesktopWindow[]>
-    /** Streams a window the user picked as computer-frame events, until unviewDesktop. */
-    viewDesktop(windowId: number): Promise<DesktopWindow>
-    unviewDesktop(windowId: number): Promise<void>
-    /** Restarts a viewed window's stream that has gone quiet. */
-    reviveDesktop(windowId: number): Promise<void>
-    /** Posts the user's own input to a window being viewed. */
-    desktopInput(windowId: number, events: DesktopInput[]): Promise<void>
   }
 
   terminal: {

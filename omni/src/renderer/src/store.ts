@@ -12,8 +12,6 @@ import {
   type BrowserState,
   type Chat,
   type ChatEvent,
-  type ComputerCursor,
-  type ComputerWindow,
   type Effort,
   type Item,
   type McpServerStatus,
@@ -35,7 +33,7 @@ import { claudeScopeKey, isClaudeRuntimeModel, isClaudeRuntimeSubscription, runt
 import type { RuntimeId } from '@shared/omniharness'
 import { pageHost } from './lib/utils'
 
-export type SettingsSection = 'general' | 'models' | 'providers' | 'subscriptions' | 'usage' | 'customize' | 'browser' | 'computer' | 'appContext' | 'ai'
+export type SettingsSection = 'general' | 'models' | 'providers' | 'subscriptions' | 'usage' | 'customize' | 'browser' | 'ai'
 
 export interface Draft {
   projectId: string | null
@@ -98,7 +96,6 @@ export type QueuedMention =
 export type PanelTab = (
   | { id: string; type: 'file'; path: string; title: string }
   | { id: string; type: 'browser'; title: string }
-  | { id: string; type: 'desktop'; title: string; /** The viewed app's icon as a data URL. */ icon?: string }
   | { id: string; type: 'terminal'; title: string; cwd: string; chatId: string | null }
   | { id: string; type: 'review'; title: string; cwd: string; chatId: string | null }
   | { id: string; type: 'agent'; title: string; agentId: string; chatId: string; root: string | null }
@@ -227,11 +224,6 @@ interface State {
   creditsLocked: boolean
   /** The favicon of each site seen in the browser, by host, kept between runs. */
   pageFavicons: Record<string, string>
-  /** The windows each chat's agent has worked in during its run, the latest last, for the live view. */
-  computerWindows: Record<string, ComputerWindow[]>
-  computerCursor: ComputerCursor | null
-  /** Windows open in Desktop Apps tabs, by tab. The PIP leaves them out, so one window is not streamed twice. */
-  desktopViews: Record<string, number>
   attachmentPreview: Attachment | null
   imageModels: ResolvedImageModel[]
   mcp: McpServerStatus[]
@@ -482,25 +474,8 @@ export const useStore = create<State>((set, get) => {
 
   const applyUiEvent = (event: UiEvent): void => {
     switch (event.type) {
-      case 'computer-window': {
-        const { [event.chatId]: previous = [], ...others } = get().computerWindows
-        const { window } = event
-        set({ computerWindows: window ? { ...others, [event.chatId]: [...previous.filter(({ id }) => id !== window.id), window] } : others })
-        break
-      }
-      case 'app-context':
-        if (event.error) get().notify(event.error, 'error')
-        if (event.attachments.length) {
-          const key = get().activeChatId ?? 'new'
-          const current = get().composerAttachments[key] ?? []
-          get().setComposerAttachments(key, [...current, ...event.attachments])
-        }
-        break
       case 'credits-locked':
         set({ creditsLocked: event.locked })
-        break
-      case 'computer-cursor':
-        set({ computerCursor: event.cursor })
         break
       case 'settings': {
         const previous = get().settings
@@ -586,11 +561,8 @@ export const useStore = create<State>((set, get) => {
     accountStatuses: [],
     accountsLoading: false,
     acpProbes: {},
-    computerWindows: {},
     creditsLocked: false,
     pageFavicons: loadFavicons(),
-    computerCursor: null,
-    desktopViews: {},
     attachmentPreview: null,
     imageModels: resolveImageModels(),
     mcp: [],

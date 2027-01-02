@@ -1,5 +1,4 @@
 import {
-  AppWindow,
   ArrowLeft,
   Box,
   Gauge,
@@ -10,7 +9,6 @@ import {
   Cpu,
   Globe,
   KeyRound,
-  Monitor,
   Pencil,
   Plug,
   Plus,
@@ -38,10 +36,6 @@ import {
   type AutoRouterSettings,
   type BrowserDataKind,
   type BrowserSearchEngine,
-  type ComputerMode,
-  type ComputerImageFormat,
-  type ComputerPermission,
-  type ComputerPermissions,
   type AcpAgentConfig,
   type AcpRegistryAgent,
   type CustomProvider,
@@ -82,8 +76,6 @@ const SECTIONS: { id: SettingsSection; label: string; icon: typeof Cpu; dividerB
   { id: 'usage', label: 'Usage', icon: Gauge },
   { id: 'browser', label: 'Browser & Network', icon: Globe, dividerBefore: true },
   { id: 'ai', label: 'AI Features', icon: Sparkles },
-  { id: 'computer', label: 'Computer Use', icon: Monitor, beta: true },
-  { id: 'appContext', label: 'App Context', icon: AppWindow },
   { id: 'customize', label: 'Customize', icon: Plug }
 ]
 
@@ -2364,38 +2356,6 @@ function NetworkSection(): ReactNode {
   )
 }
 
-// Computer Use
-
-const KEY_SYMBOLS: Record<string, string> = { CommandOrControl: '⌘', Command: '⌘', Control: '⌃', Alt: '⌥', Shift: '⇧' }
-
-/** Reads one key combination for an Electron accelerator. A combination needs a modifier, or it would take over typing. */
-function ShortcutField({ value, onChange }: { value: string; onChange: (accelerator: string) => void }): ReactNode {
-  const [recording, setRecording] = useState(false)
-
-  useEffect(() => {
-    if (!recording) return
-    const onKey = (event: KeyboardEvent): void => {
-      event.preventDefault()
-      event.stopPropagation()
-      if (event.key === 'Escape') { setRecording(false); return }
-      // The code, because Shift turns the 7 key into &, which is not what the accelerator means.
-      const key = /^Key[A-Z]$/.test(event.code) ? event.code.slice(3) : /^Digit\d$/.test(event.code) ? event.code.slice(5) : /^F\d+$/.test(event.code) ? event.code : event.code === 'Space' ? 'Space' : null
-      const modifiers = [event.metaKey && 'CommandOrControl', event.ctrlKey && 'Control', event.altKey && 'Alt', event.shiftKey && 'Shift'].filter((name): name is string => !!name)
-      if (!key || !modifiers.length) return
-      setRecording(false)
-      onChange([...modifiers, key].join('+'))
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [recording, onChange])
-
-  return (
-    <Button size="sm" onClick={() => setRecording(!recording)}>
-      {recording ? 'Press keys…' : value.split('+').map((part) => KEY_SYMBOLS[part] ?? part).join('')}
-    </Button>
-  )
-}
-
 /** Deletes every chat after a confirmation. Going through the normal delete stops running work and cleans up each chat. */
 function DeleteAllChats(): ReactNode {
   const t = useT()
@@ -2430,95 +2390,6 @@ function DeleteAllChats(): ReactNode {
   )
 }
 
-function AppContextSection(): ReactNode {
-  const settings = useStore((s) => s.settings)
-  const update = useStore((s) => s.updateSettings)
-  return (
-    <Section title="App Context" description="Attach the app you are in to your message: a screenshot of its window and its accessibility tree.">
-      <Card>
-        <RowItem label="App Context" hint="Works from any app. It needs the permissions in Computer Use.">
-          <Switch checked={settings.appContext} onChange={(appContext) => void update({ appContext })} label="App Context" />
-        </RowItem>
-        {settings.appContext && (
-          <RowItem label="Shortcut" hint="Click, then press the keys.">
-            <ShortcutField value={settings.appContextShortcut} onChange={(appContextShortcut) => void update({ appContextShortcut })} />
-          </RowItem>
-        )}
-      </Card>
-    </Section>
-  )
-}
-
-function ComputerSection(): ReactNode {
-  const settings = useStore((s) => s.settings)
-  const update = useStore((s) => s.updateSettings)
-  const notify = useStore((s) => s.notify)
-  const [permissions, setPermissions] = useState<ComputerPermissions | null>(null)
-
-  // Permissions change in System Settings, so look again when the user comes back.
-  useEffect(() => {
-    const refresh = (): void => void window.galaxy.computer.permissions().then(setPermissions).catch(() => {})
-    refresh()
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [])
-
-  const permissionRow = (kind: ComputerPermission, label: string, hint: string): ReactNode => (
-    <RowItem label={label} hint={hint}>
-      {permissions?.[kind] ? (
-        <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted">
-          <Check size={13} />
-          Granted
-        </span>
-      ) : (
-        <Button size="sm" onClick={() => void window.galaxy.computer.requestPermission(kind).catch((err) => notify(cleanError(err), 'error'))}>
-          Open Settings
-        </Button>
-      )}
-    </RowItem>
-  )
-
-  return (
-    <>
-      <Section title="Agents" description="Agents work in other apps in the background with a cursor of their own. To draw or drag they ask you first, then have the whole screen until the turn ends. Press Esc to take it back.">
-        <Card>
-          <RowItem label="Computer control" hint="Each chat asks first, unless it runs with Full Access. Stop the chat to stop the agent.">
-            <Switch checked={settings.computerUse} onChange={(computerUse) => void update({ computerUse })} label="Computer control" />
-          </RowItem>
-          {settings.computerUse && (
-            <RowItem label="Default control mode" hint="Full screen asks for full access when an agent starts on the computer.">
-              <Segmented<ComputerMode>
-                value={settings.computerMode}
-                onChange={(computerMode) => void update({ computerMode })}
-                options={[
-                  { value: 'background', label: 'Background' },
-                  { value: 'full', label: 'Full screen' }
-                ]}
-              />
-            </RowItem>
-          )}
-          <RowItem label="Image format" hint="How window pictures and screenshots are captured. PNG keeps rounded corners transparent; JPEG is much lighter but shows them black. Applies to newly opened views.">
-            <Segmented<ComputerImageFormat>
-              value={settings.computerImageFormat}
-              onChange={(computerImageFormat) => void update({ computerImageFormat })}
-              options={[
-                { value: 'png', label: 'PNG' },
-                { value: 'jpeg', label: 'JPEG' }
-              ]}
-            />
-          </RowItem>
-        </Card>
-      </Section>
-      <Section title="macOS permissions" description="You may need to restart Galaxy Code after granting these.">
-        <Card>
-          {permissionRow('accessibility', 'Accessibility', 'Sends clicks and keys to apps.')}
-          {permissionRow('screen', 'Screen Recording', 'Captures app windows.')}
-        </Card>
-      </Section>
-    </>
-  )
-}
-
 export function SettingsPage(): ReactNode {
   const section = useStore((s) => s.settingsOpen)
   const platform = useStore((s) => s.platform)
@@ -2534,8 +2405,6 @@ export function SettingsPage(): ReactNode {
       usage: t('Usage', '用量'),
       browser: t('Browser & Network', '浏览器与网络'),
       ai: t('AI Features', 'AI 功能'),
-      computer: t('Computer Use', '桌面操作'),
-      appContext: t('App Context', '应用上下文'),
       customize: t('Customize', '自定义扩展')
     }
     return map[id] ?? fallback
@@ -2620,8 +2489,6 @@ export function SettingsPage(): ReactNode {
             )}
             {section === 'browser' && <BrowserSection />}
             {section === 'ai' && <AiFeaturesSection />}
-            {section === 'computer' && <ComputerSection />}
-            {section === 'appContext' && <AppContextSection />}
           </div>
         </div>
       </main>

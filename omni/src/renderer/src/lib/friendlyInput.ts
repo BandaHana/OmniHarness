@@ -4,10 +4,8 @@ import type { ToolItem } from '@shared/types'
 
 interface Step { action?: string; url?: string; path?: unknown; ref?: number | string; selector?: string; x?: number; y?: number; toX?: number; toY?: number; text?: string; key?: string; direction?: string; amount?: number; script?: string; tabIndex?: number; question?: string; value?: string; app?: string; window?: string; button?: string; count?: number; modifiers?: string[]; seconds?: number; reason?: string }
 
-/** Steps that only look at the page or screen. */
-const READS = new Set(['snapshot', 'screenshot', 'console', 'tabs', 'wait', 'tree', 'apps'])
-
-const KEY_NAMES: Record<string, string> = { cmd: '⌘', ctrl: '⌃', alt: '⌥', shift: '⇧' }
+/** Steps that only look at the page. */
+const READS = new Set(['snapshot', 'screenshot', 'console', 'tabs', 'wait'])
 
 function site(url: string | undefined): string {
   return (url ?? 'a page').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
@@ -60,33 +58,10 @@ function browserLine(step: Step): string {
   }
 }
 
-function computerLine(step: Step): string {
-  const where = step.app ? ` in ${step.app}` : ''
-  switch (step.action) {
-    case 'apps': return 'List the open apps'
-    case 'open_app': return `Open ${step.app ?? 'an app'}`
-    case 'activate': return `Switch to ${step.app ?? 'an app'}`
-    case 'tree':
-    case 'snapshot': return `Read ${step.app ?? 'the window'}`
-    case 'screenshot': return `Take a screenshot${where}`
-    case 'request_full_control': return 'Ask for full control of the computer'
-    case 'click': return `${step.button === 'right' ? 'Right-click' : step.count === 2 ? 'Double-click' : 'Click'}${where}`
-    case 'move': return `Move the pointer${where}`
-    case 'drag': return `Drag${where}`
-    case 'type': return `Type ${quoted(step.text)}${where}`
-    case 'set_value': return `Fill in ${quoted(step.text ?? step.value)}${where}`
-    case 'press': return `Press ${[...(step.modifiers ?? []).map((key) => KEY_NAMES[key] ?? key), step.key ?? 'a key'].join('')}${where}`
-    case 'scroll': return `Scroll ${step.direction ?? 'down'}${where}`
-    case 'wait': return step.seconds ? `Wait ${step.seconds}s` : 'Wait'
-    default: return capitalize(words(step.action!)) + where
-  }
-}
-
-/** One plain line per step of a Browser or Computer call. Without reads, steps that only look are left out. */
+/** One plain line per step of a Browser call. Without reads, steps that only look are left out. */
 export function stepLines(item: Pick<ToolItem, 'tool' | 'input'>, reads = true): string[] {
-  const line = item.tool === 'browser' ? browserLine : item.tool === 'computer' ? computerLine : null
-  if (!line) return []
-  return stepsOf(item.input).filter((step) => reads || !READS.has(step.action!)).map(line)
+  if (item.tool !== 'browser') return []
+  return stepsOf(item.input).filter((step) => reads || !READS.has(step.action!)).map(browserLine)
 }
 
 function words(key: string): string {

@@ -1,5 +1,4 @@
 import {
-  AppWindow,
   ArrowUp,
   Check,
   ChevronDown,
@@ -19,7 +18,6 @@ import {
   Hand,
   LockOpen,
   ShieldCheck,
-  Monitor,
   Paperclip,
   Plug,
   Plus,
@@ -43,7 +41,7 @@ import {
   CircleDot,
 } from 'lucide-react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react'
-import type { AgentMode, Attachment, Chat, ContextBreakdown, GitCommand, InstalledApp, Item, PermissionMode, ProjectFileEntry, PromptMentions, ResolvedModel, UsageReport, RevertedMessage, SkillInfo, ToolItem } from '@shared/types'
+import type { AgentMode, Attachment, Chat, ContextBreakdown, GitCommand, Item, PermissionMode, ProjectFileEntry, PromptMentions, ResolvedModel, UsageReport, RevertedMessage, SkillInfo, ToolItem } from '@shared/types'
 import { useT } from '../lib/i18n'
 import { basename, cn, tildify } from '../lib/utils'
 import { GIT_COMMAND_ICON, GIT_COMMANDS, gitCommandFor, gitToken, runGitCommand } from '../lib/gitCommands'
@@ -61,7 +59,6 @@ import { PagePromptForm } from './PagePromptForm'
 import { SubscriptionPicker } from './SubscriptionPicker'
 import { ClaudePersistentStatus } from './ClaudeUnverifiedNotice'
 import { claudeScopeKey, isClaudeRuntimeModel } from '../lib/runtimeValidation'
-import { AppContextCard } from './AppContextCard'
 import { buildComments, COMMENTS_MARKER, type ComposerComment } from '../lib/comments'
 import { Button, MenuItem, MenuSeparator, Popover, SkillIcon, Spinner, TextInput } from './ui'
 import { ReviewPlanCard } from './PlanReview'
@@ -672,22 +669,17 @@ function AddMenu({ onAdd }: { onAdd(): void }): ReactNode {
 /** Terminal color and cursor codes, removed before output goes to the model. */
 const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)/g
 
-/** The Google Chrome app: shown as Chrome with its own icon, but handed to the agent as the browser tool's chrome target. */
-function isChromeApp(path: string): boolean {
-  return /\/Google Chrome\.app\/?$/.test(path)
-}
-
 /** Seeds the picker state from mentions a message was sent with. */
 function selectedFrom(mentions: PromptMentions | undefined): SelectedMention[] {
   if (!mentions?.chips) return []
   return mentions.chips.flatMap((chip): SelectedMention[] => {
     const id = `${chip.kind}:${chip.token}`
-    if (chip.kind === 'browser') return [{ id, kind: 'browser', token: chip.token }]
-    if (chip.kind === 'computer') return [{ id, kind: 'computer', token: chip.token }]
-    if (chip.kind === 'app') {
-      if (mentions.chrome && chip.title && isChromeApp(chip.title)) return [{ id: `app:${chip.title}`, kind: 'app', token: chip.token, name: 'Chrome', path: chip.title, icon: chip.icon }]
-      const entry = mentions.apps?.find(({ name }) => name === chip.label)
-      return entry ? [{ id: `app:${entry.path}`, kind: 'app', token: chip.token, name: entry.name, path: entry.path, icon: chip.icon }] : []
+    if (chip.kind === 'browser') {
+      const chrome = chip.label === 'Chrome' || (!!mentions.chrome && chip.token.toLowerCase().includes('chrome'))
+      return [{ id: chrome ? 'chrome' : 'browser', kind: 'browser', token: chip.token, ...(chrome ? { chrome: true } : {}) }]
+    }
+    if ((chip.kind as string) === 'app' && mentions.chrome && chip.label === 'Chrome') {
+      return [{ id: 'chrome', kind: 'browser', token: chip.token, chrome: true }]
     }
     if (chip.kind === 'git') {
       const command = gitCommandFor(chip.label)
@@ -787,8 +779,6 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const [mention, setMention] = useState<{ trigger: '/' | '@'; start: number; end: number; query: string } | null>(null)
   const [skills, setSkills] = useState<SkillInfo[]>([])
   const [mentionFiles, setMentionFiles] = useState<ProjectFileEntry[]>([])
-  const [mentionApps, setMentionApps] = useState<InstalledApp[]>([])
-  const computerUse = useStore((s) => s.settings.computerUse)
   const ultraMode = useStore((s) => s.settings.ultraMode !== false)
   const [mentionIndex, setMentionIndex] = useState(0)
   useEffect(() => {
@@ -899,18 +889,6 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     return () => { current = false }
   }, [mention?.trigger, mention?.query, projectId, chat?.id])
 
-  // Apps only come up for a search: a Mac has too many to list under a bare @.
-  useEffect(() => {
-    const query = mention?.trigger === '@' && computerUse ? mention.query.trim() : ''
-    if (!query) {
-      setMentionApps([])
-      return
-    }
-    let current = true
-    void window.galaxy.computer.searchApps(query).then((apps) => { if (current) setMentionApps(apps) }).catch(() => { if (current) setMentionApps([]) })
-    return () => { current = false }
-  }, [mention?.trigger, mention?.query, computerUse])
-
   const terminalTabs = panelTabs.filter((tab): tab is Extract<PanelTab, { type: 'terminal' }> => tab.type === 'terminal' && !terminalOutput[tab.id]?.exited)
   const recentChats = Object.values(chats)
     .filter((entry) => entry.id !== activeChatId && !entry.side)
@@ -978,10 +956,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
           { id: 'upload', kind: 'upload' as const, name: 'Add files or photos', detail: 'Upload attachments from your computer.' },
           ...skills.map((skill) => ({ id: `skill:${skill.path}`, kind: 'skill' as const, name: skill.name, detail: skill.description || skill.scope, path: skill.path, displayName: skill.displayName, icon: skill.icon, color: skill.brandColor })),
           { id: 'browser', kind: 'browser' as const, name: 'Browser', detail: 'Use the in-app browser for this task.' },
-          { id: 'computer', kind: 'computer' as const, name: 'Computer', detail: useStore.getState().settings.computerUse ? 'Work in other apps in the background.' : 'Turn this on in Settings > Computer Use.' },
-          ...mentionApps.filter((entry) => chromeControl || !isChromeApp(entry.path)).map((entry) => isChromeApp(entry.path)
-            ? { id: `app:${entry.path}`, kind: 'app' as const, name: 'Chrome', detail: 'Use Google Chrome through the browser tool.', path: entry.path, icon: entry.icon }
-            : { id: `app:${entry.path}`, kind: 'app' as const, name: entry.name, detail: entry.path, path: entry.path, icon: entry.icon }),
+          ...(chromeControl ? [{ id: 'chrome', kind: 'browser' as const, name: 'Chrome', detail: 'Use Google Chrome through the browser tool.' }] : []),
           ...(Object.keys(GIT_COMMANDS) as GitCommand[]).map((command) => ({ id: `git:${command}`, kind: 'git' as const, name: GIT_COMMANDS[command].label, detail: GIT_COMMANDS[command].detail, git: command })),
           ...mcp.filter((server) => server.state === 'ready').map((server) => ({ id: `mcp:${server.id}`, kind: 'mcp' as const, name: mcpServers.find((config) => config.id === server.id)?.name ?? server.id, detail: `${server.tools.length} tools`, server: server.id })),
           ...terminalTabs.map((tab) => ({ id: `terminal:${tab.id}`, kind: 'terminal' as const, name: tab.customTitle || tab.title, detail: tab.cwd, tabId: tab.id, cwd: tab.cwd })),
@@ -1104,9 +1079,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     if (entry.kind === 'skill' && entry.path) selected = { id: entry.id, kind: 'skill', token, name: entry.name, displayName: entry.displayName, path: entry.path, icon: entry.icon, color: entry.color }
     else if (entry.kind === 'file' && entry.path) selected = { id: entry.id, kind: 'file', token, name: entry.name, path: entry.path }
     else if (entry.kind === 'chat' && entry.chatId) selected = { id: entry.id, kind: 'chat', token, name: entry.name, chatId: entry.chatId }
-    else if (entry.kind === 'browser') selected = { id: entry.id, kind: 'browser', token }
-    else if (entry.kind === 'computer') selected = { id: entry.id, kind: 'computer', token }
-    else if (entry.kind === 'app' && entry.path) selected = { id: entry.id, kind: 'app', token, name: entry.name, path: entry.path, icon: entry.icon }
+    else if (entry.kind === 'browser') selected = { id: entry.id, kind: 'browser', token, ...(entry.id === 'chrome' ? { chrome: true } : {}) }
     else if (entry.kind === 'mcp' && entry.server) selected = { id: entry.id, kind: 'mcp', token, server: entry.server, name: entry.name }
     else if (entry.kind === 'terminal' && entry.tabId) selected = { id: entry.id, kind: 'terminal', token, name: entry.name, tabId: entry.tabId, cwd: entry.cwd ?? '' }
     if (!selected) return
@@ -1212,12 +1185,6 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     [key, setAttachments]
   )
 
-  // App Context attaches through the store, and the user will want to type about it right away.
-  useEffect(() => {
-    if (edit) return
-    return window.galaxy.onUiEvent((event) => { if (event.type === 'app-context' && event.attachments.length) textarea.current?.focus() })
-  }, [edit])
-
   // A comment box's Send button asks this composer to send, once its comments have reached it.
   const sendRequest = useStore((s) => s.composerSend)
   const submittingRef = useRef(false)
@@ -1279,12 +1246,8 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
       skills: selected.flatMap((item) => item.kind === 'skill' ? [{ name: item.name, path: item.path }] : []),
       files: selected.flatMap((item) => item.kind === 'file' ? [{ name: item.name, path: item.path }] : []),
       chats: mentionedChats,
-      browser: selected.some((item) => item.kind === 'browser'),
-      computer: selected.some((item) => item.kind === 'computer'),
-      // Chrome is the browser tool's target, not an app for the Computer tool.
-      chrome: selected.some((item) => item.kind === 'app' && isChromeApp(item.path)),
-      apps: selected.flatMap((item) => item.kind === 'app' && !isChromeApp(item.path) ? [{ name: item.name, path: item.path }] : []),
-      appContexts: attachments.flatMap(({ appContext }) => appContext?.tree ? [{ app: appContext.app, tree: appContext.tree }] : []),
+      browser: selected.some((item) => item.kind === 'browser' && !item.chrome),
+      chrome: selected.some((item) => item.kind === 'browser' && item.chrome),
       tools: selected.flatMap((item) => {
         if (item.kind !== 'mcp') return []
         if (item.tool) return [{ server: item.server, name: item.tool }]
@@ -1299,9 +1262,8 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
       chips: selected.map((item) => ({
         token: item.token,
         kind: item.kind,
-        label: item.kind === 'browser' ? 'Browser' : item.kind === 'computer' ? 'Computer' : item.kind === 'git' ? GIT_COMMANDS[item.command].label : item.name,
+        label: item.kind === 'browser' ? (item.chrome ? 'Chrome' : 'Browser') : item.kind === 'git' ? GIT_COMMANDS[item.command].label : item.name,
         ...(item.kind === 'file' ? { title: item.path } : {}),
-        ...(item.kind === 'app' ? { title: item.path, icon: item.icon } : {}),
         ...(item.kind === 'skill' ? { displayName: item.displayName, icon: item.icon, color: item.color } : {}),
         ...(item.kind === 'terminal' ? { title: item.selection ? item.selection.slice(0, 400) : item.cwd } : {}),
         ...(item.kind === 'mcp' && !item.tool ? { title: item.server } : {})
@@ -1458,7 +1420,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
                   onMouseMove={() => { if (index !== mentionIndex) setMentionIndex(index) }}
                   className={cn('flex h-[29px] w-full min-w-0 items-center gap-2.5 rounded-xl px-2 text-left', index === mentionIndex ? 'bg-hover' : '', entry.disabled && 'cursor-default opacity-40')}
                 >
-                  <span className="flex w-4 shrink-0 justify-center">{entry.id === 'command:fast' ? <FastIcon size={14} /> : entry.id === 'command:ultrafast' ? <UltrafastIcon size={14} /> : entry.kind === 'app' && entry.icon ? <img src={entry.icon} alt="" width={22} height={22} className="max-w-none shrink-0" /> : entry.kind === 'model' && entry.brand ? <ModelBrandIcon brand={entry.brand} /> : entry.kind === 'file' ? <FileTypeIcon name={entry.name} /> : entry.kind === 'skill' ? <SkillIcon icon={entry.icon} color={entry.color} size={15} fallback={<Icon size={15} className={entry.color ? undefined : 'text-fg'} />} /> : <Icon size={15} className={entry.mode ? undefined : 'text-fg'} style={entry.mode ? { color: MODES[entry.mode].tone } : undefined} />}</span>
+                  <span className="flex w-4 shrink-0 justify-center">{entry.id === 'command:fast' ? <FastIcon size={14} /> : entry.id === 'command:ultrafast' ? <UltrafastIcon size={14} /> : entry.kind === 'model' && entry.brand ? <ModelBrandIcon brand={entry.brand} /> : entry.kind === 'file' ? <FileTypeIcon name={entry.name} /> : entry.kind === 'skill' ? <SkillIcon icon={entry.icon} color={entry.color} size={15} fallback={<Icon size={15} className={entry.color ? undefined : 'text-fg'} />} /> : <Icon size={15} className={entry.mode ? undefined : 'text-fg'} style={entry.mode ? { color: MODES[entry.mode].tone } : undefined} />}</span>
                   <span className="flex min-w-0 flex-1 items-baseline gap-2">
                     <span className="max-w-[60%] shrink-0 truncate text-[13.5px] text-fg">{entry.displayName ?? entry.name}</span>
                     <span className="min-w-0 truncate text-[13.5px] text-muted">{entry.detail}</span>
@@ -1474,9 +1436,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
           <div className="flex flex-wrap gap-2 px-3.5 pt-3.5">
             {attachments.map((file) => {
               const remove = (): void => setAttachments(key, attachments.filter((entry) => entry.id !== file.id))
-              return file.appContext
-                ? <AppContextCard key={file.id} file={file} onOpen={(entry) => useStore.getState().openAttachment(entry)} onRemove={remove} />
-                : <AttachmentChip key={file.id} file={file} onRemove={remove} />
+              return <AttachmentChip key={file.id} file={file} onRemove={remove} />
             })}
           </div>
         )}
@@ -1922,7 +1882,7 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   )
 }
 
-const MENU_HEADINGS: Record<MentionKind, string> = { model: 'Models', mode: 'Modes', command: 'Commands', upload: 'Attachments', skill: 'Skills', git: 'Tools', browser: 'Tools', computer: 'Tools', app: 'Apps', mcp: 'MCP servers', terminal: 'Terminals', chat: 'Recent chats', file: 'Files' }
+const MENU_HEADINGS: Record<MentionKind, string> = { model: 'Models', mode: 'Modes', command: 'Commands', upload: 'Attachments', skill: 'Skills', git: 'Tools', browser: 'Tools', mcp: 'MCP servers', terminal: 'Terminals', chat: 'Recent chats', file: 'Files' }
 
 /** Usage in one line, for what the chat runs on: a plan's limits for an account, or the OpenRouter credits for Default. */
 function usageSummary(report: UsageReport, model: ResolvedModel | null, byok: boolean): string {
@@ -1941,7 +1901,7 @@ function usageSummary(report: UsageReport, model: ResolvedModel | null, byok: bo
 
 const COMMAND_ICON: Record<string, typeof Globe> = { 'command:usage': Gauge, 'command:compact': FoldVertical }
 
-const CHIP_ICON: Record<MentionKind, typeof Globe> = { model: Sparkles, mode: FileText, command: MessagesSquare, upload: Paperclip, skill: Package, file: FileText, chat: MessageCircle, browser: Globe, computer: Monitor, app: AppWindow, mcp: Plug, terminal: SquareTerminal, git: GitCommitHorizontal }
+const CHIP_ICON: Record<MentionKind, typeof Globe> = { model: Sparkles, mode: FileText, command: MessagesSquare, upload: Paperclip, skill: Package, file: FileText, chat: MessageCircle, browser: Globe, mcp: Plug, terminal: SquareTerminal, git: GitCommitHorizontal }
 
 /**
  * Draws picked mentions as chips under the transparent textarea text. Each chip keeps
@@ -1960,7 +1920,7 @@ function ComposerChips({ text, mentions }: { text: string; mentions: SelectedMen
           <span key={index} className="text-link" style={item.kind === 'git' ? { color: 'var(--orange)' } : item.kind === 'skill' && item.color ? { color: item.color } : undefined}>
             <span className="relative">
               <span className="invisible">{part[0]}</span>
-              <span className="absolute left-0 top-1/2 flex -translate-y-1/2">{item.kind === 'app' && item.icon ? <img src={item.icon} alt="" width={16} height={16} className="max-w-none shrink-0" /> : item.kind === 'file' ? <FileTypeIcon name={item.name} size={11} /> : item.kind === 'skill' ? <SkillIcon icon={item.icon} color={item.color} size={13} fallback={<Icon size={13} />} /> : <Icon size={13} />}</span>
+              <span className="absolute left-0 top-1/2 flex -translate-y-1/2">{item.kind === 'file' ? <FileTypeIcon name={item.name} size={11} /> : item.kind === 'skill' ? <SkillIcon icon={item.icon} color={item.color} size={13} fallback={<Icon size={13} />} /> : <Icon size={13} />}</span>
             </span>
             {part.slice(1)}
           </span>
@@ -1971,14 +1931,12 @@ function ComposerChips({ text, mentions }: { text: string; mentions: SelectedMen
   )
 }
 
-type MentionKind = 'model' | 'mode' | 'command' | 'git' | 'upload' | 'skill' | 'file' | 'chat' | 'browser' | 'computer' | 'app' | 'mcp' | 'terminal'
+type MentionKind = 'model' | 'mode' | 'command' | 'git' | 'upload' | 'skill' | 'file' | 'chat' | 'browser' | 'mcp' | 'terminal'
 type SelectedMention =
   | { id: string; kind: 'skill'; token: string; name: string; displayName?: string; path: string; icon?: string; color?: string }
   | { id: string; kind: 'file'; token: string; name: string; path: string }
   | { id: string; kind: 'chat'; token: string; name: string; chatId: string }
-  | { id: string; kind: 'browser'; token: string }
-  | { id: string; kind: 'computer'; token: string }
-  | { id: string; kind: 'app'; token: string; name: string; path: string; icon?: string }
+  | { id: string; kind: 'browser'; token: string; chrome?: boolean }
   | { id: string; kind: 'git'; token: string; command: GitCommand }
   | { id: string; kind: 'mcp'; token: string; server: string; name: string; tool?: string }
   | { id: string; kind: 'terminal'; token: string; name: string; tabId: string; cwd: string; selection?: string }

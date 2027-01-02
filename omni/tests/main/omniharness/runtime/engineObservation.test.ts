@@ -35,9 +35,7 @@ vi.mock('../../../../src/main/util', async (importOriginal) => {
 vi.mock('electron', () => ({
   app: { getPath: () => join(fixture.root, 'data'), getAppPath: () => process.cwd() },
   safeStorage: { isEncryptionAvailable: () => false },
-  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {},
-  net: {}, desktopCapturer: {}, globalShortcut: {}, screen: {},
-  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
+  shell: {}, BrowserWindow: {}, dialog: {}, nativeImage: {}, session: {}, WebContentsView: {}, net: {}
 }))
 
 // Synthetic provider and isolated context. Only the local Galaxy Bridge is contacted.

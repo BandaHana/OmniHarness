@@ -23,7 +23,6 @@ export interface GateRequest {
   sessionLabel?: string
   /** Shown to the user in place of the approval model's reason. */
   reason?: string
-  fullAccess?: boolean
   /** The host has already prepared a preview of the exact operation it will apply. */
   filePreviewPrepared?: boolean
   /** A governed operation must receive a fresh user decision. */
@@ -348,8 +347,7 @@ export async function gate(session: Session, mode: PermissionMode, request: Gate
     source,
     reason,
     sessionKey: request.sessionKey,
-    sessionLabel: request.sessionLabel,
-    ...(request.fullAccess ? { fullAccess: true } : {})
+    sessionLabel: request.sessionLabel
   })
   return decision.allowed ? { allowed: true } : denial(decision.note)
 }

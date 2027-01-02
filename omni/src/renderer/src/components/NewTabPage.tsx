@@ -1,4 +1,4 @@
-import { AppWindow, Ellipsis, FileDiff, FileText, FolderOpen, Globe, MessageCirclePlus, Pin, Search, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { Ellipsis, FileDiff, FileText, FolderOpen, Globe, MessageCirclePlus, Pin, Search, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { ProjectFileEntry } from '@shared/types'
 import { cn } from '../lib/utils'
@@ -6,14 +6,13 @@ import { useT } from '../lib/i18n'
 import { useStore } from '../store'
 import { IconButton, Popover } from './ui'
 
-export type NewTabTool = 'terminal' | 'side' | 'review' | 'file' | 'desktop'
+export type NewTabTool = 'terminal' | 'side' | 'review' | 'file'
 
 const TOOLS: { type: NewTabTool; label: string; Icon: LucideIcon }[] = [
   { type: 'terminal', label: 'Terminal', Icon: SquareTerminal },
   { type: 'side', label: 'Side Chat', Icon: MessageCirclePlus },
   { type: 'review', label: 'Changes', Icon: FileDiff },
-  { type: 'file', label: 'Files', Icon: FolderOpen },
-  { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow }
+  { type: 'file', label: 'Files', Icon: FolderOpen }
 ]
 const MAX_PINNED = 4
 const DEFAULT_PINNED: NewTabTool[] = ['terminal', 'side', 'review']
@@ -36,7 +35,6 @@ export function NewTabPage({ tabId, visible, onOpen }: {
       case 'side': return t('Side Chat', '侧边对话')
       case 'review': return t('Changes', '变更差异')
       case 'file': return t('Files', '文件')
-      case 'desktop': return t('Desktop Apps', '桌面应用')
       default: return fallback
     }
   }

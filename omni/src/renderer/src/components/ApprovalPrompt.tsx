@@ -1,12 +1,11 @@
 import { useT } from '../lib/i18n'
-import { ArrowBigUp, CornerDownLeft, Monitor } from 'lucide-react'
+import { ArrowBigUp, CornerDownLeft } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ToolItem } from '@shared/types'
 import { basename } from '../lib/utils'
 import { inputFields, stepLines } from '../lib/friendlyInput'
 import { toolActivityTitle } from '../lib/toolActivity'
 import { useStore } from '../store'
-import { Button } from './ui'
 import { DiffStat, DiffView } from './DiffView'
 import { commandPrograms, FieldList, ToolKindIcon } from './timeline/Tools'
 
@@ -49,8 +48,6 @@ export function ApprovalPrompt({ chatId, item, remaining, onRespond }: {
       const typing = !!(event.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')
       if (event.key === 'Enter' && !event.isComposing && (!typing || event.metaKey || event.ctrlKey)) {
         event.preventDefault()
-        // Giving away the whole computer takes a deliberate click.
-        if (approval.fullAccess) return
         // Shift+Enter always allows it in this chat; Enter allows it once.
         if (event.shiftKey && approval.sessionKey) void respond('allow-session')
         else void respond('allow')
@@ -61,34 +58,15 @@ export function ApprovalPrompt({ chatId, item, remaining, onRespond }: {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [respond, approval.fullAccess])
-
-  if (approval.fullAccess) {
-    return (
-      <section role="region" aria-label={t('Full access request', '完全控制请求')} className="composer-swap min-w-0 rounded-2xl border border-danger/40 bg-elev px-4 py-3.5 shadow-composer">
-        <div className="flex items-start gap-2.5">
-          <Monitor size={17} className="mt-0.5 shrink-0 text-danger" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[13.5px] font-semibold text-fg">{t('Allow full access to the computer?', '允许完全控制电脑吗？')}</div>
-            <p className="mt-1 text-[12.5px] leading-snug text-muted">{t('The agent will see your screen and use your mouse and keyboard in any app until this turn ends. You cannot use your computer meanwhile. Press Esc at any time to take it back.', '智能体将能查看屏幕，并在任意应用中操作键盘和鼠标，直到本轮结束。期间你无法操作电脑，可随时按 Esc 收回控制权。')}</p>
-            {approval.reason && <p className="mt-2 break-words text-[13px] text-fg">{approval.reason}</p>}
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5">
-          <Button size="sm" className="mr-auto" onClick={() => void respond('deny')}>{t('Decline', '拒绝')}</Button>
-          <button type="button" onClick={() => void respond('allow')} className="flex h-8 items-center rounded-lg bg-danger px-3 text-[13px] font-medium text-white hover:opacity-90">{t('Allow full access', '允许完全控制')}</button>
-        </div>
-      </section>
-    )
-  }
+  }, [respond])
 
   const isCommand = item.tool === 'bash' && !!command
   const description = typeof input?.description === 'string' && input.description.trim() ? input.description.trim() : toolActivityTitle(item)
   const programs = isCommand ? commandPrograms(command) : ''
   const [program, ...rest] = command.split(/(\s+)/)
   const runLabel = isCommand ? t('Run', '运行一次') : t('Allow', '允许一次')
-  const browserLines = item.tool === 'browser' || item.tool === 'computer' ? stepLines(item, false) : []
-  const browserTitle = (item.tool === 'browser' || item.tool === 'computer') && typeof input?.title === 'string' ? input.title : null
+  const browserLines = item.tool === 'browser' ? stepLines(item, false) : []
+  const browserTitle = item.tool === 'browser' && typeof input?.title === 'string' ? input.title : null
   return (
     <section role="region" aria-label={t('Permission request', '权限请求')} className="composer-swap min-w-0 overflow-hidden rounded-2xl border border-line bg-[var(--tool-card)]">
       <div className="flex h-11 items-center gap-2 border-b border-line px-3.5 text-[15px]">
