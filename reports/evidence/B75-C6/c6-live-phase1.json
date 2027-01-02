@@ -92,13 +92,13 @@
   },
   "preRestartUnusedApproval": {
     "chatId": "c_wZH7MtnnL99x",
-    "planPath": "/Users/mirrorjiang/.galaxy/c_wZH7MtnnL99x/artifacts/plan.md",
+    "planPath": "<HOME>/.galaxy/c_wZH7MtnnL99x/artifacts/plan.md",
     "approvalId": "52fcae5d-b5e6-484f-a3e9-57d3c02f1bdf",
     "configurationFingerprint": "87d50d7492baa1fb192cd16a68f114258c0b81b1c72ca16f0f16e36b4b524473"
   },
   "preRestartRevokedApproval": {
     "chatId": "c_45TnMjikhkV-",
-    "planPath": "/Users/mirrorjiang/.galaxy/c_45TnMjikhkV-/artifacts/plan.md"
+    "planPath": "<HOME>/.galaxy/c_45TnMjikhkV-/artifacts/plan.md"
   },
   "scenario5_claudeSideBtw": {
     "claudeChatId": "c_k1uyV81iNc1o",
