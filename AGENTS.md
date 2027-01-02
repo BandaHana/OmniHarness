@@ -12,7 +12,7 @@ Read the [README](README.md), [handoff](reports/handoffs/HANDOFF.md) and relevan
 
 - Share one checkout and one local `dev` branch. No extra branches or worktrees. One writer per file. Only the coordinator changes Git state.
 - Fetch origin and fast-forward `main`, then `dev`. Stop on divergence. Stage only task files and review the staged diff. Never force-push, rewrite history or discard user work.
-- For code changes, add regression tests. Run `npm run typecheck && npm test && npm run build` in `galaxy-code/` and `node --test tests/open-omniharness.test.mjs` at the root. Check links for docs and run `git diff --cached --check` for every change.
+- For code changes, add regression tests. Run `npm run typecheck && npm test && npm run build` in `omni/` and `node --test tests/open-omniharness.test.mjs` at the root. Check links for docs and run `git diff --cached --check` for every change.
 - After acceptance and authorization, merge `dev` into `main` with `--no-ff`, verify the result, push only `main`, then fast-forward `dev`. Verify all three tips match and the checkout is clean.
 
 ## Execution safeguards
@@ -24,6 +24,6 @@ Read the [README](README.md), [handoff](reports/handoffs/HANDOFF.md) and relevan
 
 ## Records
 
-Keep unique JSON reports in `reports/agents/{agent_id}/{task_id}.json` using the [existing schema](reports/agents/integration/GALAXY-CLEANUP-01.json). Store redacted evidence in `reports/evidence/{task_id}/`. Distinguish simulated, live, manual and skipped checks.
+Keep unique JSON reports in `reports/agents/{agent_id}/{task_id}.json` using the [report format](https://github.com/BandaHana/OmniHarness/blob/8f264bf194d143a1ecb342067123f08007a17eec/reports/agents/integration/GALAXY-CLEANUP-01.json). Store redacted evidence in `reports/evidence/{task_id}/`. Distinguish simulated, live, manual and skipped checks.
 
 Only on completion, replace the single `reports/handoffs/HANDOFF.md` with the revision, outcome, checks, risks and next step. Report actual publication status and stop.

@@ -1,7 +1,7 @@
-# DOCS-MIN-01
+# OMNI-LAYOUT-01
 
-From `eb30242`, condensed [AGENTS.md](../../AGENTS.md) into English and [README.md](../../README.md) into a bilingual quick start with one upstream credit. No application changes.
+Implementation `26eed93` moved the desktop app to `omni/`. All 294 tracked files kept identical contents. Update external paths, not runtime IDs. The launcher still accepts legacy checkouts. [English](../../README.md) · [中文](../../README.zh.md)
 
-[Checks](../agents/integration/DOCS-MIN-01.json) covered links, launch paths, attribution and whitespace. No application tests or live inference were run for this documentation change. See the [last full regression](../agents/integration/GALAXY-CLEANUP-01.json).
+[Checks](../agents/integration/OMNI-LAYOUT-01.json) passed for the launcher (7), typecheck, Vitest (404 passed, 2 skipped) and build with the existing CSS warning. Used existing dependencies. No GUI or live model validation.
 
-Use the shared local `dev` checkout and verify publication against remote `main`. Keep Claude unverified. B8 awaits explicit approval.
+[Archived reports and evidence](https://github.com/BandaHana/OmniHarness/tree/8f264bf194d143a1ecb342067123f08007a17eec/reports) remain in Git. The local archive matched all 73 files. Verify publication against remote main. Keep Claude unverified and wait for explicit B8 approval.

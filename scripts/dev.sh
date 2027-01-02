@@ -1,8 +1,8 @@
 #!/bin/sh
-# Launch the existing Electron dev app. Main discovers and starts Python Core.
+# Launch the OmniHarness desktop app.
 set -eu
 root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-cd "$root/galaxy-code"
+cd "$root/omni"
 if [ ! -x node_modules/.bin/electron-vite ]; then
   npm ci
 fi

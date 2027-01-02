@@ -1,4 +1,4 @@
-// Temporary source-audit probes. Copy to galaxy-code/tests/main before running.
+// Temporary source-audit probes. Copy to omni/tests/main before running.
 // The model responses and ACP peer are synthetic; all file writes target a temp fixture.
 import { beforeAll, afterAll, expect, test, vi } from 'vitest'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'

@@ -15,8 +15,8 @@ case "$target" in
   *) target="$root/$target" ;;
 esac
 
-# Default to the unified galaxy-code app; fall back to local candidates when absent.
-if [ "$#" -eq 0 ] && [ ! -f "$target/galaxy-code/package.json" ]; then
+# Prefer omni, but keep archived checkouts and local previews launchable.
+if [ "$#" -eq 0 ] && [ ! -f "$target/omni/package.json" ] && [ ! -f "$target/galaxy-code/package.json" ]; then
   for fallback in candidates/custom-api-setup candidates/host-runtime-project-memory candidates/claude-agent-sdk-build candidates/codex-app-server-build candidates/codex-app-server-read-only candidates/ui-02-polish; do
     if [ -d "$root/$fallback" ]; then
       target="$root/$fallback"
@@ -24,7 +24,9 @@ if [ "$#" -eq 0 ] && [ ! -f "$target/galaxy-code/package.json" ]; then
     fi
   done
 fi
-if [ -d "$target/galaxy-code" ]; then
+if [ -f "$target/omni/package.json" ]; then
+  target="$target/omni"
+elif [ -d "$target/galaxy-code" ]; then
   target="$target/galaxy-code"
 fi
 

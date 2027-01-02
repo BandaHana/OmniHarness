@@ -1,26 +1,34 @@
 # OmniHarness
 
-Review a coding agent’s plan, approve its scope, then track execution and inspect file changes.
+English | [中文](README.zh.md)
 
-先审阅编程智能体的方案，确认修改范围，再跟踪执行过程并检查文件变更。
+OmniHarness is a macOS desktop workspace for coding agents. Review a plan before an agent edits your project, follow its progress, and inspect the resulting diff.
 
-**Runtimes · 运行环境** — Galaxy Native, OpenCode, Codex, Claude
+Use Galaxy Native, OpenCode or Codex in the same workspace. Switching runtimes revokes unused approvals.
 
-**Claude is experimental. Live inference is unverified.**<br>
-**Claude 为实验性功能，尚未验证真实推理。**
+> **Developer preview.** Claude Agent SDK support is experimental. Live inference has not been verified.
 
-## Quick start · 快速开始
+## Run from source
 
-macOS · Git · Node.js 22.12+ · npm · Python 3.10+
+Requires Git, Node.js 22.12+ with npm, and Python 3.10+.
 
 ```sh
 git clone https://github.com/BandaHana/OmniHarness.git &&
 cd OmniHarness &&
-(cd galaxy-code && npm ci) &&
+(cd omni && npm ci) &&
 ./"Open OmniHarness.command"
 ```
 
-To reopen, double-click `Open OmniHarness.command`.<br>
-下次启动时，双击 `Open OmniHarness.command` 即可。
+To reopen the app, double-click `Open OmniHarness.command`.
 
-[MIT License · 许可证](LICENSE) · Based on [Galaxy Code](galaxy-code/LICENSE).
+## Try a first task
+
+Add a project and choose a configured runtime. Switch to **Plan** and try this request.
+
+> Find where the login form validates passwords. Propose one test for an empty password. Only change test files.
+
+Review the proposed files and checks. Ask for revisions or approve the plan and select **Build**. Review the diff in **Execution Monitor**.
+
+## License
+
+[MIT](LICENSE) · Based on [Galaxy Code](omni/LICENSE).
