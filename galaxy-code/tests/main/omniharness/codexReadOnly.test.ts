@@ -344,7 +344,7 @@ it('rejects an approval after switching from Codex to Galaxy Native', async () =
   const chat = newChat('local')
   const approved = await approve(chat, await plan(chat))
   const native = manager.models().find((item) => item.subscription === 'Default')!
-  manager.update(chat.id, { modelKey: native.key })
+  await manager.update(chat.id, { modelKey: native.key })
   await expect(manager.send(build(chat, approved))).rejects.toThrow('approval')
   expect(await tasks(chat)).toEqual([])
 })

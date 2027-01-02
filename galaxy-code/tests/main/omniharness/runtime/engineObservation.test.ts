@@ -230,7 +230,7 @@ describe('existing engine observation entry points', () => {
     store.settings.accounts.opencode.binaryPath = process.execPath
     store.settings.mcpServers = [{ id: 'fixture', name: 'fixture-external', enabled: true, transport: 'http', url: 'http://127.0.0.1:1' }]
     const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
-    manager.update(chat.id, { modelKey: model.key, permissionMode: 'full' })
+    await manager.update(chat.id, { modelKey: model.key, permissionMode: 'full' })
     await manager.send({ chatId: chat.id, text: 'Restricted ACP fixture', attachments: [] })
     await vi.waitFor(() => expect(manager.items(chat.id).some((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')).toBe(true), { timeout: 10_000 })
     const question = manager.items(chat.id).find((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')!

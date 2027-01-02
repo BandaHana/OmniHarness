@@ -700,7 +700,13 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const canCompact = !edit && !!chat && (galaxyTools || claude)
   const compactChat = (): void => {
     if (!chat) return
-    void window.galaxy.chats.compact(chat.id).catch((error: unknown) => useStore.getState().notify(String(error instanceof Error ? error.message : error), 'error'))
+    void (async () => {
+      if (isClaudeRuntimeModel(model)) {
+        const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+        if (!confirmed) return
+      }
+      await window.galaxy.chats.compact(chat.id)
+    })().catch((error: unknown) => useStore.getState().notify(String(error instanceof Error ? error.message : error), 'error'))
   }
   // Multitask hides Ultra, so the composer stops showing it too.
   const ultra = runConfig.ultra && mode !== 'multitask'
@@ -1000,10 +1006,12 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     }
     if (entry.kind === 'command' && mention) {
       const rest = `${text.slice(0, mention.start)}${text.slice(mention.end)}`.trim()
-      setText(key, '')
-      setSelectedMentions([])
-      setMention(null)
-      void openSideChat(rest, chat?.id)
+      void openSideChat(rest, chat?.id).then((opened) => {
+        if (!opened) return
+        setText(key, '')
+        setSelectedMentions([])
+        setMention(null)
+      })
       return
     }
     if (entry.kind === 'mode' && entry.mode) {
@@ -1146,6 +1154,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
 
   // A comment box's Send button asks this composer to send, once its comments have reached it.
   const sendRequest = useStore((s) => s.composerSend)
+  const submittingRef = useRef(false)
   const submitRef = useRef<(steer?: boolean) => Promise<void>>(async () => {})
   useEffect(() => {
     if (edit || sendRequest !== key) return
@@ -1153,8 +1162,14 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     void submitRef.current()
   }, [sendRequest, key, edit])
   const submit = async (steer = false): Promise<void> => {
-    if (!canSend) return
+    if (!canSend || submittingRef.current) return
+    submittingRef.current = true
+    try {
     if (!edit && /^\/compact\s*$/i.test(text.trim()) && canCompact) {
+      if (isClaudeRuntimeModel(model)) {
+        const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
+        if (!confirmed) return
+      }
       setText(key, '')
       setMention(null)
       compactChat()
@@ -1162,11 +1177,16 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     }
     const side = edit ? null : SIDE_COMMAND.exec(text)
     if (side) {
+      const opened = await openSideChat(text.slice(side[0].length), chat?.id)
+      if (!opened) return
       setText(key, '')
       setSelectedMentions([])
       setMention(null)
-      void openSideChat(text.slice(side[0].length), chat?.id)
       return
+    }
+    if (!agent && isClaudeRuntimeModel(model)) {
+      const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
+      if (!confirmed) return
     }
     let outgoing = text
     const selected = selectedMentions.filter((item) => outgoing.includes(item.token))
@@ -1250,15 +1270,14 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         return
       }
     }
-    if (!agent && isClaudeRuntimeModel(model)) {
-      const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
-      if (!confirmed) return
-    }
     setText(key, '')
     setAttachments(key, [])
     setSelectedMentions([])
     setMention(null)
     if (!agent) void send(outgoing, files, mentions, steer, mode, undefined, chat?.id ?? null)
+    } finally {
+      submittingRef.current = false
+    }
   }
 
   submitRef.current = submit

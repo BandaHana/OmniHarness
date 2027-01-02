@@ -211,6 +211,11 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
     return formatBuildBlocker(reviewState?.latest?.buildBlocker ?? null, isEn)
   }, [isLatest, reviewState?.latest?.buildBlocker, isEn])
 
+  const isRevokedByRuntimeChange =
+    isLatest &&
+    freshReview?.latestApproval?.status === 'revoked' &&
+    freshReview.latestApproval.reason === 'runtime_changed'
+
   // Authorization is NEVER derived from buildBlocker === null or fixture state.
   // Build strictly requires fresh proposals.review with canBuild === true and latestApproval.
   const canApproveCurrent =
@@ -516,6 +521,30 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
             {/* Cohesive 6-item structured summary (no 6 repetitive heavy cards) */}
             {!showCompare && (
               <>
+                {isRevokedByRuntimeChange && (
+                  <section role="status" data-runtime-revoked-banner="true" className="mb-3 rounded-lg border border-warn/35 bg-warn/10 px-3.5 py-2.5 text-[12.5px] text-warn">
+                    <div className="font-medium">
+                      {tz('原批准已因运行环境变化而撤销，请重新批准。', 'The previous approval was revoked because the runtime changed. Please approve again.')}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
+                      {onSwitchToDraft && (
+                        <button type="button" onClick={onSwitchToDraft} className="cursor-pointer underline hover:opacity-80">
+                          {tz('查看原方案', 'View original proposal')}
+                        </button>
+                      )}
+                      {canApproveCurrent && (
+                        <button type="button" disabled={actionBusy} onClick={onApprove} className="cursor-pointer rounded border border-warn/45 bg-bg px-2 py-0.5 font-medium text-warn hover:bg-warn/10 disabled:opacity-45">
+                          {tz(`重新批准 v${preview.version.version}`, `Approve v${preview.version.version} again`)}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {isLatest && freshReview && !freshReview.scope && (
+                  <section role="alert" className="mb-3 rounded-lg border border-danger/35 bg-danger/10 px-3.5 py-2 text-[12px] text-danger">
+                    {tz('当前运行环境或工作区不支持该方案的审批与执行，请切换至兼容的运行环境后再批准。', 'The current runtime or workspace is unavailable for this proposal. Switch to a compatible runtime before approving.')}
+                  </section>
+                )}
                 <section className="mb-3 space-y-2 rounded-lg border border-line bg-elev p-3">
                   <TaskPermissionInfo permission={preview.version.permission} unconfirmed={preview.version.permissionUnconfirmed} />
                   {isLatest && onRevisePermission && <TaskPermissionRevision
@@ -829,7 +858,9 @@ export function IntentPreviewView(props: IntentPreviewViewProps): ReactNode {
                   onClick={onApprove}
                   className="cursor-pointer rounded-lg border border-accent/40 bg-active px-3 py-1.5 text-[12px] font-medium text-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {tz(`批准当前版本 v${preview.version.version}`, `Approve v${preview.version.version}`)}
+                  {isRevokedByRuntimeChange
+                    ? tz(`重新批准 v${preview.version.version}`, `Approve v${preview.version.version} again`)
+                    : tz(`批准当前版本 v${preview.version.version}`, `Approve v${preview.version.version}`)}
                 </button>
               )}
               {isLatest && (
@@ -1060,7 +1091,7 @@ export function IntentPreviewPanel({
     }
   }, [adapter, loadFreshReview, loadPreviewForRef, refreshState])
 
-  // Reset state when switching chats
+  // Reset state when switching chats or changing the active runtime/model
   useEffect(() => {
     stateGuard.current.invalidate()
     previewGuard.current.invalidate()
@@ -1074,7 +1105,7 @@ export function IntentPreviewPanel({
     setFreshReview(null)
     setFreshReviewError(null)
     void refreshState(false)
-  }, [chatId, path, adapter])
+  }, [chatId, path, adapter, chat?.modelKey])
 
   const handleSelectVersion = useCallback(
     (ref: ProposalRef) => {

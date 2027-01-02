@@ -125,6 +125,21 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
           </div>
           <div className="mt-1 break-all font-mono text-[10px] text-subtle" title={version.contentHash}>SHA-256 {version.contentHash}</div>
           {record?.status === 'approved' && <div className="mt-1 text-[12px] text-muted">{t(`Approved v${record.version}`, `已批准 v${record.version}`)} · {record.approvalScope.runtimeId} · {record.approvalScope.workspace}</div>}
+          {latest && record?.status === 'revoked' && record.reason === 'runtime_changed' && (
+            <div role="status" className="mt-2 rounded-md border border-warn/35 bg-warn/10 px-2.5 py-2 text-[12px] text-warn">
+              <div>{t('The previous approval was revoked because the runtime changed. Please approve again.', '原批准已因运行环境变化而撤销，请重新批准。')}</div>
+              {openable && (
+                <button type="button" className="mt-1 underline hover:opacity-80" onClick={() => { setOpen(false); useStore.getState().openFile(path) }}>
+                  {t('View original proposal', '查看原方案')}
+                </button>
+              )}
+            </div>
+          )}
+          {latest && !review.scope && (
+            <div role="alert" className="mt-2 rounded-md border border-danger/35 bg-danger/10 px-2.5 py-1.5 text-[12px] text-danger">
+              {t('The current runtime or workspace is unavailable for this proposal. Switch to a compatible runtime before approving.', '当前运行环境或工作区不支持该方案的审批与执行，请切换至兼容的运行环境后再批准。')}
+            </div>
+          )}
           {latest && !review.draftMatches && <div className="mt-2 text-[12px] text-danger">{review.draftError ?? t('Saved draft changed or is missing. Refresh to review the current content.', '草稿已变更或丢失，请刷新核对当前内容。')}</div>}
           {latest && record?.status === 'approved' && !review.canBuild && review.draftMatches && <div className="mt-2 text-[12px] text-muted">{t('This approval was used or the runtime or workspace changed. Review and approve again.', '该审批已使用，或运行环境、工作区已变化。请重新审阅并批准。')}</div>}
           {version.parentVersion && <button className="mt-2 text-[12px] text-subtle hover:text-fg" type="button" onClick={() => setShowDiff(!showDiff)}>{showDiff ? t('Show full proposal', '查看完整方案') : t(`Compare v${version.parentVersion} → v${version.version}`, `比较 v${version.parentVersion} → v${version.version}`)}</button>}
@@ -137,7 +152,7 @@ function BuildButtonContent({ path, size = 'md', openable = true, square = false
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
             {latest && record?.status === 'approved' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('revoke')}>{t('Revoke approval', '撤销审批')}</button>}
-            {latest && !running && !version.permissionUnconfirmed && review.scope && review.draftMatches && status !== 'rejected' && !review.canBuild && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('approve')}>{t(`Approve v${version.version}`, `批准 v${version.version}`)}</button>}
+            {latest && !running && !version.permissionUnconfirmed && review.scope && review.draftMatches && status !== 'rejected' && !review.canBuild && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('approve')}>{record?.status === 'revoked' ? t(`Approve v${version.version} again`, `重新批准 v${version.version}`) : t(`Approve v${version.version}`, `批准 v${version.version}`)}</button>}
             {latest && !running && review.scope && review.draftMatches && status !== 'rejected' && <button type="button" disabled={busy} className="rounded-md border border-line px-2 py-1 hover:bg-hover disabled:opacity-50" onClick={() => decide('reject')}>{t(`Reject v${version.version}`, `拒绝 v${version.version}`)}</button>}
             {latest && <button type="button" disabled={busy || !review.canBuild || !!version.permissionUnconfirmed || !chatId} className="plan-build ml-auto rounded-md px-3 py-1 font-medium disabled:opacity-40" onClick={() => action(async () => { const current = lifetime.capture(); await buildPlan(chatId!, path, review); if (current()) setOpen(false) })}>{running ? t('Queue', '排队') : t('Build', '执行')} v{version.version}</button>}
           </div>

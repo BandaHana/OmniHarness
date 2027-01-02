@@ -8,6 +8,7 @@ import { useActiveChat, useStore } from './store'
 import { PythonCoreNotice } from './components/PythonCoreNotice'
 import { ProjectMemoryDialog } from './components/ProjectMemoryDialog'
 import { ClaudeUnverifiedModal } from './components/ClaudeUnverifiedNotice'
+import { RuntimeSwitchConfirmModal } from './components/RuntimeSwitchConfirmModal'
 import { Composer } from './components/Composer'
 import { ACCENTS, SettingsPage } from './components/Settings'
 import { AttachmentPreview } from './components/AttachmentPreview'
@@ -353,6 +354,7 @@ export function App(): ReactNode {
       </div>
       <SettingsPage />
       <ClaudeUnverifiedModal />
+      <RuntimeSwitchConfirmModal />
       {memoryChatId && !settingsOpen && chat?.projectId && memoryChatId === chat.id && (
         <ProjectMemoryDialog
           key={`${chat.projectId}:${memoryChatId}`}

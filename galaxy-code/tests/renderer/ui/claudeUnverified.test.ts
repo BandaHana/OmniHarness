@@ -104,14 +104,17 @@ describe('C5-03 Claude Agent SDK unverified status & confirmation gate', () => {
 
     const update = vi.fn().mockResolvedValue(undefined)
     const send = vi.fn().mockResolvedValue(undefined)
+    const items = vi.fn().mockResolvedValue([])
+    const compact = vi.fn().mockResolvedValue(undefined)
     const create = vi.fn().mockResolvedValue({ id: 'created-chat', modelKey: 'Claude:claude-sonnet-5-5', projectId: 'p1', title: 'New', workspace: 'local', permissionMode: 'ask', status: 'idle', usage: { inputTokens: 0, outputTokens: 0, cost: 0, contextTokens: 0 }, queued: [], createdAt: 0, updatedAt: 0 })
     const review = vi.fn().mockResolvedValue(makeReview('claude-agent-sdk', true))
+    const getReviewState = vi.fn().mockResolvedValue({ ok: true, data: { governed: false, latest: null, versions: [], planPath: null, correctionMode: 'unavailable' } })
     const settingsUpdate = vi.fn().mockImplementation(async (patch) => ({ ...useStore.getState().settings, ...patch }))
 
     vi.stubGlobal('window', {
       galaxy: {
-        chats: { update, send, create },
-        proposals: { review },
+        chats: { update, send, create, items, compact },
+        proposals: { review, getReviewState },
         settings: { update: settingsUpdate }
       }
     })
@@ -325,12 +328,181 @@ describe('C5-03 Claude Agent SDK unverified status & confirmation gate', () => {
     expect(claudeScopeKey('chat-claude-1')).toBe('chat:chat-claude-1')
   })
 
-  it('prevents duplicate modals on repeated triggers for the same scope and reason', () => {
+  it('prevents duplicate modals on repeated triggers for the same scope and reason without hanging concurrent promises', async () => {
     const first = vi.fn()
     const second = vi.fn()
     useStore.getState().requestClaudeConfirmation('draft', 'switch', first)
     const modalRef = useStore.getState().claudeConfirmModal
     useStore.getState().requestClaudeConfirmation('draft', 'switch', second)
     expect(useStore.getState().claudeConfirmModal).toBe(modalRef)
+
+    // Concurrent ensureClaudeConfirmed calls settle cleanly without hanging
+    useStore.setState({ claudeRiskConfirmedScopes: {}, claudeConfirmModal: null })
+    const p1 = useStore.getState().ensureClaudeConfirmed('chat:concurrent', 'session-resume')
+    const p2 = useStore.getState().ensureClaudeConfirmed('chat:concurrent', 'session-resume')
+    expect(await p2).toBe(false)
+    useStore.getState().confirmClaudeModal()
+    expect(await p1).toBe(true)
+  })
+
+  it('gates /side and /btw side chats on unconfirmed restored Claude sessions and sends only once when confirmed', async () => {
+    const restoredChat = {
+      id: 'chat-claude-side',
+      projectId: 'p1',
+      title: 'Restored Claude',
+      modelKey: 'Claude:claude-sonnet-5-5',
+      workspace: 'local' as const,
+      permissionMode: 'ask' as const,
+      status: 'idle' as const,
+      usage: { inputTokens: 0, outputTokens: 0, cost: 0, contextTokens: 0 },
+      queued: [],
+      createdAt: 0,
+      updatedAt: 0
+    }
+    useStore.setState({
+      chats: { 'chat-claude-side': restoredChat as never },
+      activeChatId: 'chat-claude-side',
+      projects: [{ id: 'p1', name: 'P1', path: '/tmp/p1', createdAt: 0, isGit: false }],
+      panelTabs: [],
+      claudeRiskConfirmedScopes: {},
+      claudeConfirmModal: null
+    })
+
+    // Cancel path: neither create nor send is called
+    const cancelSide = useStore.getState().openSideChat('quick /side question', 'chat-claude-side')
+    expect(useStore.getState().claudeConfirmModal?.reason).toBe('session-resume')
+    useStore.getState().cancelClaudeModal()
+    expect(await cancelSide).toBe(false)
+    expect(window.galaxy.chats.create).not.toHaveBeenCalled()
+    expect(window.galaxy.chats.send).not.toHaveBeenCalled()
+
+    // Confirm path: creates side chat once and sends message once
+    const confirmBtw = useStore.getState().openSideChat('quick /btw question', 'chat-claude-side')
+    expect(useStore.getState().claudeConfirmModal?.reason).toBe('session-resume')
+    useStore.getState().confirmClaudeModal()
+    expect(await confirmBtw).toBe(true)
+    expect(window.galaxy.chats.create).toHaveBeenCalledTimes(1)
+    expect(window.galaxy.chats.send).toHaveBeenCalledTimes(1)
+    expect(window.galaxy.chats.send).toHaveBeenCalledWith({
+      chatId: 'created-chat',
+      text: 'quick /btw question',
+      attachments: []
+    })
+
+    // Composer clears input only after openSideChat succeeds, and checks Claude before clearing comments
+    const composerSource = readFileSync(resolve(rendererRoot, 'components/Composer.tsx'), 'utf8')
+    expect(composerSource).toContain('const opened = await openSideChat(text.slice(side[0].length), chat?.id)')
+    expect(composerSource).toContain('if (!opened) return')
+    expect(composerSource).toContain('void openSideChat(rest, chat?.id).then((opened) => {')
+    expect(composerSource.indexOf("ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')")).toBeLessThan(
+      composerSource.indexOf('setComments(key, [])')
+    )
+    expect(composerSource).toContain('submittingRef')
+    expect(composerSource).toContain('await window.galaxy.chats.compact(chat.id)')
+  })
+
+  it('does not leak draft confirmation across chats or projects, and skips prompts for non-Claude runtimes', async () => {
+    useStore.setState({
+      draft: { ...useStore.getState().draft, projectId: 'p1', modelKey: 'Claude:claude-sonnet-5-5' },
+      claudeRiskConfirmedScopes: { draft: true },
+      claudeConfirmModal: null
+    })
+
+    // Switching draft project clears draft confirmation
+    useStore.getState().setDraft({ projectId: 'p2' })
+    expect(useStore.getState().claudeRiskConfirmedScopes.draft).toBeUndefined()
+
+    // Starting a new chat clears draft confirmation
+    useStore.setState({ claudeRiskConfirmedScopes: { draft: true } })
+    useStore.getState().newChat('p1')
+    expect(useStore.getState().claudeRiskConfirmedScopes.draft).toBeUndefined()
+
+    // Creating a chat from a confirmed draft moves confirmation to the new chat only
+    useStore.setState({
+      draft: { ...useStore.getState().draft, projectId: 'p1', modelKey: 'Claude:claude-sonnet-5-5' },
+      claudeRiskConfirmedScopes: { draft: true },
+      activeChatId: null
+    })
+    expect(await useStore.getState().send('first message', [])).toBe(true)
+    expect(useStore.getState().claudeRiskConfirmedScopes['chat:created-chat']).toBe(true)
+    expect(useStore.getState().claudeRiskConfirmedScopes.draft).toBeUndefined()
+
+    // Non-Claude side chat opens immediately without confirmation modal
+    vi.mocked(window.galaxy.chats.send).mockClear()
+    vi.mocked(window.galaxy.chats.create).mockClear()
+    const codexChat = {
+      id: 'chat-codex',
+      projectId: 'p1',
+      title: 'Codex',
+      modelKey: 'Codex:gpt-5',
+      workspace: 'local' as const,
+      permissionMode: 'ask' as const,
+      status: 'idle' as const,
+      usage: { inputTokens: 0, outputTokens: 0, cost: 0, contextTokens: 0 },
+      queued: [],
+      createdAt: 0,
+      updatedAt: 0
+    }
+    useStore.setState({ chats: { 'chat-codex': codexChat as never }, activeChatId: 'chat-codex', claudeConfirmModal: null })
+    expect(await useStore.getState().openSideChat('hello codex', 'chat-codex')).toBe(true)
+    expect(useStore.getState().claudeConfirmModal).toBeNull()
+    expect(window.galaxy.chats.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves existing approved runtime when cancelling Claude switch and prompts revocation after confirming Claude', async () => {
+    const codexApprovedChat = {
+      id: 'chat-approved',
+      projectId: 'p1',
+      proposalId: 'prop-1',
+      title: 'Approved Codex',
+      modelKey: 'Codex:gpt-5',
+      workspace: 'local' as const,
+      permissionMode: 'ask' as const,
+      status: 'idle' as const,
+      usage: { inputTokens: 0, outputTokens: 0, cost: 0, contextTokens: 0 },
+      queued: [],
+      createdAt: 0,
+      updatedAt: 0
+    }
+    vi.mocked(window.galaxy.proposals.getReviewState).mockResolvedValue({
+      ok: true,
+      data: {
+        governed: true,
+        latest: { ref: { proposalId: 'prop-1', version: 1, contentHash: 'a'.repeat(64) }, status: 'approved', buildBlocker: null },
+        versions: [],
+        planPath: '/tmp/plan.md',
+        correctionMode: 'codex-plan'
+      }
+    })
+    useStore.setState({
+      chats: { 'chat-approved': codexApprovedChat as never },
+      activeChatId: 'chat-approved',
+      claudeRiskConfirmedScopes: {},
+      claudeConfirmModal: null,
+      runtimeSwitchConfirmModal: null
+    })
+
+    // Step 1: pick Claude -> cancel Claude risk modal -> neither revocation modal nor chats.update runs
+    useStore.getState().pickSubscription('Claude', 'chat-approved')
+    expect(useStore.getState().claudeConfirmModal?.reason).toBe('switch')
+    useStore.getState().cancelClaudeModal()
+    expect(useStore.getState().runtimeSwitchConfirmModal).toBeNull()
+    expect(window.galaxy.chats.update).not.toHaveBeenCalled()
+
+    // Step 2: pick Claude -> confirm Claude risk modal -> runtime switch revocation modal appears
+    useStore.getState().pickSubscription('Claude', 'chat-approved')
+    useStore.getState().confirmClaudeModal()
+    await vi.waitFor(() => expect(useStore.getState().runtimeSwitchConfirmModal).not.toBeNull())
+    expect(window.galaxy.chats.update).not.toHaveBeenCalled()
+
+    // Cancel revocation modal -> still no chats.update
+    useStore.getState().cancelRuntimeSwitchModal()
+    expect(window.galaxy.chats.update).not.toHaveBeenCalled()
+
+    // Pick again (already risk-confirmed in this session) -> confirm revocation modal -> chats.update called
+    useStore.getState().pickSubscription('Claude', 'chat-approved')
+    await vi.waitFor(() => expect(useStore.getState().runtimeSwitchConfirmModal).not.toBeNull())
+    useStore.getState().confirmRuntimeSwitchModal()
+    expect(window.galaxy.chats.update).toHaveBeenCalledWith('chat-approved', expect.objectContaining({ modelKey: expect.stringMatching(/^Claude:/) }))
   })
 })

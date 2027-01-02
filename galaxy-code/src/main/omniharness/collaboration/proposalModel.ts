@@ -39,7 +39,8 @@ const documentSchema = z.strictObject({
     ...ref, approvalId: id, proposalVersion: version,
     decision: z.enum(['approve', 'reject', 'revoke', 'supersede']), status,
     decidedAt: time, approvedAt: time.nullable(), approvedBy: z.enum(['local-user', 'system']),
-    approvalScope: scopeSchema, previousApprovalId: id.nullable()
+    approvalScope: scopeSchema, previousApprovalId: id.nullable(),
+    reason: z.enum(['runtime_changed', 'revision_started', 'user_revoked']).optional()
   }))
 })
 

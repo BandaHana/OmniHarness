@@ -31,7 +31,8 @@ import {
   type AgentRunPatch
 } from '@shared/types'
 import type { ComposerComment } from './lib/comments'
-import { claudeScopeKey, isClaudeRuntimeModel, isClaudeRuntimeSubscription, type ClaudeConfirmationReason } from './lib/runtimeValidation'
+import { claudeScopeKey, isClaudeRuntimeModel, isClaudeRuntimeSubscription, runtimeIdForSubscription, type ClaudeConfirmationReason } from './lib/runtimeValidation'
+import type { RuntimeId } from '@shared/omniharness'
 import { pageHost } from './lib/utils'
 
 export type SettingsSection = 'general' | 'models' | 'providers' | 'subscriptions' | 'usage' | 'customize' | 'browser' | 'computer' | 'appContext' | 'ai'
@@ -276,6 +277,12 @@ interface State {
     onConfirm: () => void
     onCancel?: () => void
   } | null
+  runtimeSwitchConfirmModal: {
+    fromRuntime: RuntimeId
+    toRuntime: RuntimeId
+    onConfirm: () => void
+    onCancel?: () => void
+  } | null
 
   init(): Promise<void>
   requestClaudeConfirmation(scopeKey: string, reason: ClaudeConfirmationReason, onConfirm: () => void, onCancel?: () => void): void
@@ -283,6 +290,9 @@ interface State {
   confirmClaudeModal(): void
   cancelClaudeModal(): void
   clearClaudeConfirmation(scopeKey: string): void
+  requestRuntimeSwitchConfirmation(fromRuntime: RuntimeId, toRuntime: RuntimeId, onConfirm: () => void, onCancel?: () => void): void
+  confirmRuntimeSwitchModal(): void
+  cancelRuntimeSwitchModal(): void
   selectChat(chatId: string | null): void
   newChat(projectId?: string | null): void
   setDraft(patch: Partial<Draft>): void
@@ -310,7 +320,7 @@ interface State {
   closingSideTab: string | null
   setClosingSideTab(id: string | null): void
   /** Opens a throwaway chat in the panel, with the current chat's model and folder. Sends `text` first when given. */
-  openSideChat(text?: string, sourceChatId?: string): Promise<void>
+  openSideChat(text?: string, sourceChatId?: string): Promise<boolean>
   createPanelTab(type: 'browser' | 'file' | 'terminal' | 'review', cwd: string | null, replaceId?: string, afterId?: string): Promise<void>
   updatePanelTab(id: string, patch: { pinned?: boolean; customTitle?: string; nonce?: number; path?: string }): void
   movePanelTab(id: string, direction: -1 | 1): void
@@ -630,6 +640,7 @@ export const useStore = create<State>((set, get) => {
     appError: null,
     claudeRiskConfirmedScopes: {},
     claudeConfirmModal: null,
+    runtimeSwitchConfirmModal: null,
 
     requestClaudeConfirmation(scopeKey, reason, onConfirm, onCancel) {
       if (get().claudeRiskConfirmedScopes[scopeKey]) {
@@ -637,7 +648,10 @@ export const useStore = create<State>((set, get) => {
         return
       }
       const existing = get().claudeConfirmModal
-      if (existing && existing.scopeKey === scopeKey && existing.reason === reason) return
+      if (existing && existing.scopeKey === scopeKey && existing.reason === reason) {
+        onCancel?.()
+        return
+      }
       if (existing?.onCancel) existing.onCancel()
       set({ claudeConfirmModal: { scopeKey, reason, onConfirm, onCancel } })
     },
@@ -678,6 +692,26 @@ export const useStore = create<State>((set, get) => {
         delete next[scopeKey]
         return { claudeRiskConfirmedScopes: next }
       })
+    },
+
+    requestRuntimeSwitchConfirmation(fromRuntime, toRuntime, onConfirm, onCancel) {
+      const existing = get().runtimeSwitchConfirmModal
+      if (existing?.onCancel) existing.onCancel()
+      set({ runtimeSwitchConfirmModal: { fromRuntime, toRuntime, onConfirm, onCancel } })
+    },
+
+    confirmRuntimeSwitchModal() {
+      const modal = get().runtimeSwitchConfirmModal
+      if (!modal) return
+      set({ runtimeSwitchConfirmModal: null })
+      modal.onConfirm()
+    },
+
+    cancelRuntimeSwitchModal() {
+      const modal = get().runtimeSwitchConfirmModal
+      if (!modal) return
+      set({ runtimeSwitchConfirmModal: null })
+      modal.onCancel?.()
     },
 
     setActivityCollapsed(key, collapsed) {
@@ -748,12 +782,15 @@ export const useStore = create<State>((set, get) => {
       const s = get()
       const target = projectId !== undefined ? projectId : s.draft.projectId
       const subscriptions = availableSubscriptions(s.settings, s.accountStatuses)
+      s.clearClaudeConfirmation('draft')
       set({ ...swapPanels(null, target), activeChatId: null, settingsOpen: null, memoryChatId: null, draft: { ...draftFor(s.models.filter((model) => subscriptions.includes(model.subscription)), s.settings, target), permissionMode: s.draft.permissionMode } })
     },
 
     setDraft(patch) {
       const s = get()
+      const projectChanged = patch.projectId !== undefined && patch.projectId !== s.draft.projectId
       const panels = !s.activeChatId && patch.projectId !== undefined ? swapPanels(null, patch.projectId) : {}
+      if (projectChanged) s.clearClaudeConfirmation('draft')
       set({ ...panels, draft: { ...s.draft, ...patch } })
       if (patch.projectId !== undefined) {
         prefs.lastProjectId = patch.projectId
@@ -789,21 +826,44 @@ export const useStore = create<State>((set, get) => {
           // Keep the chat's own picks when the model is unchanged.
           const sameModel = latest.chats[latestId]?.modelKey === modelKey
           void window.galaxy.chats.update(latestId, sameModel || !acpConfig ? rest : next)
+            .catch((error: unknown) => get().notify(error instanceof Error ? error.message : String(error), 'error'))
         } else {
           set({ draft: { ...latest.draft, ...next } })
         }
         void latest.updateSettings({ defaultModelKey: modelKey })
       }
+      const confirmRevocationIfNeeded = (proceed: () => void): void => {
+        const targetChat = id ? get().chats[id] : undefined
+        const fromRuntime = runtimeIdForSubscription(current?.subscription)
+        const toRuntime = runtimeIdForSubscription(model.subscription)
+        if (!id || !targetChat?.proposalId || !fromRuntime || !toRuntime || fromRuntime === toRuntime) {
+          proceed()
+          return
+        }
+        void window.galaxy.proposals.getReviewState(id).then((res) => {
+          const latest = get()
+          if (res.ok && res.data.governed && res.data.latest?.status === 'approved' && res.data.latest.buildBlocker !== 'approval-consumed') {
+            latest.requestRuntimeSwitchConfirmation(fromRuntime, toRuntime, proceed)
+            return
+          }
+          proceed()
+        }).catch(() => {
+          // If review state cannot be queried, ask the user before switching an approved proposal chat.
+          get().requestRuntimeSwitchConfirmation(fromRuntime, toRuntime, proceed)
+        })
+      }
       if (isClaudeRuntimeSubscription(current?.subscription) && !isClaudeRuntimeSubscription(model.subscription)) {
-        s.clearClaudeConfirmation(scopeKey)
-        applyPick()
+        confirmRevocationIfNeeded(() => {
+          get().clearClaudeConfirmation(scopeKey)
+          applyPick()
+        })
         return
       }
       if (isClaudeRuntimeSubscription(model.subscription) && (!isClaudeRuntimeSubscription(current?.subscription) || !s.claudeRiskConfirmedScopes[scopeKey])) {
-        s.requestClaudeConfirmation(scopeKey, 'switch', applyPick)
+        s.requestClaudeConfirmation(scopeKey, 'switch', () => confirmRevocationIfNeeded(applyPick))
         return
       }
-      applyPick()
+      confirmRevocationIfNeeded(applyPick)
     },
 
     pickSubscription(subscription, chatId) {
@@ -818,7 +878,6 @@ export const useStore = create<State>((set, get) => {
       if (!model) return
       const scopeKey = claudeScopeKey(id)
       if (isClaudeRuntimeSubscription(current?.subscription) && !isClaudeRuntimeSubscription(subscription)) {
-        s.clearClaudeConfirmation(scopeKey)
         s.pickModel(model.key, id)
         return
       }
@@ -982,7 +1041,13 @@ export const useStore = create<State>((set, get) => {
           // The mode chip stays on for the chat the draft became.
           composerMode: { ...state.composerMode, new: undefined, [chat.id]: state.composerMode.new },
           ...(isClaude && state.claudeRiskConfirmedScopes.draft
-            ? { claudeRiskConfirmedScopes: { ...state.claudeRiskConfirmedScopes, [claudeScopeKey(chat.id)]: true as const } }
+            ? {
+                claudeRiskConfirmedScopes: (() => {
+                  const next = { ...state.claudeRiskConfirmedScopes, [claudeScopeKey(chat.id)]: true as const }
+                  delete next.draft
+                  return next
+                })()
+              }
             : {})
         }))
         saveModes(get().composerMode)
@@ -1144,16 +1209,22 @@ export const useStore = create<State>((set, get) => {
       const source = parentId ? s.chats[parentId] : undefined
       if (parentId && !source) {
         s.notify('The parent chat no longer exists.', 'error')
-        return
+        return false
       }
       const config = source ?? s.draft
       const model = findModel(s.models, config.modelKey)
       if (!model || !availableSubscriptions(s.settings, s.accountStatuses).includes(model.subscription)) {
         s.notify('Choose a model from Galaxy or a signed-in subscription first', 'error')
-        return
+        return false
       }
-      const projectId = source ? source.projectId : s.draft.projectId
-      const project = s.projects.find((entry) => entry.id === projectId)
+      const isClaude = isClaudeRuntimeModel(model)
+      if (isClaude) {
+        const confirmed = await get().ensureClaudeConfirmed(claudeScopeKey(parentId), 'session-resume')
+        if (!confirmed) return false
+      }
+      const latest = get()
+      const projectId = source ? source.projectId : latest.draft.projectId
+      const project = latest.projects.find((entry) => entry.id === projectId)
       try {
         const chat = await window.galaxy.chats.create({
           projectId,
@@ -1170,11 +1241,17 @@ export const useStore = create<State>((set, get) => {
         })
         // The side chat starts as a copy of the main chat's timeline.
         const items = await window.galaxy.chats.items(chat.id)
-        set((state) => ({ chats: { ...state.chats, [chat.id]: chat }, items: { ...state.items, [chat.id]: items } }))
-        get().addPanelTab({ id: `side:${chat.id}`, type: 'side', title: 'Side chat', chatId: chat.id, root: chat.worktree?.path ?? s.projects.find((entry) => entry.id === chat.projectId)?.path ?? project?.path ?? null })
+        set((state) => ({
+          chats: { ...state.chats, [chat.id]: chat },
+          items: { ...state.items, [chat.id]: items },
+          ...(isClaude ? { claudeRiskConfirmedScopes: { ...state.claudeRiskConfirmedScopes, [claudeScopeKey(chat.id)]: true as const } } : {})
+        }))
+        get().addPanelTab({ id: `side:${chat.id}`, type: 'side', title: 'Side chat', chatId: chat.id, root: chat.worktree?.path ?? latest.projects.find((entry) => entry.id === chat.projectId)?.path ?? project?.path ?? null })
         if (text?.trim()) await window.galaxy.chats.send({ chatId: chat.id, text: text.trim(), attachments: [] })
+        return true
       } catch (error) {
         get().notify(error instanceof Error ? error.message : String(error), 'error')
+        return false
       }
     },
 

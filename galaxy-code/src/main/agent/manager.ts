@@ -507,6 +507,7 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
   }
 
   async reviseProposalPermission(chatId: string, ref: ProposalRef, permission: TaskPermission) {
+    if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或切换运行环境。')
     const session = this.session(chatId)
     if (session.running || session.chat.queued.length || this.activeBuilds.has(chatId)) throw new Error('Stop the current task before revising permission.')
     await this.proposals.revisePermission(this.proposalContext(session), ref, permission)
@@ -514,6 +515,7 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
   }
 
   async decideProposal(chatId: string, input: ProposalDecisionInput) {
+    if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或切换运行环境。')
     const session = this.session(chatId)
     if (session.running && input.decision !== 'revoke') throw new Error('Wait for the current turn to finish before deciding on a proposal.')
     if (input.decision === 'approve') {
@@ -740,7 +742,7 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
     return this.session(chatId).doc.engine.undone?.items ?? []
   }
 
-  update(chatId: string, patch: Partial<Chat>): Chat {
+  async update(chatId: string, patch: Partial<Chat>): Promise<Chat> {
     if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或交接。')
     const session = this.session(chatId)
     const allowed: Partial<Chat> = {}
@@ -750,6 +752,12 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
     if (patch.unread !== undefined) allowed.unread = patch.unread
     if (patch.pinned !== undefined) allowed.pinned = patch.pinned
     if (patch.archived !== undefined) allowed.archived = patch.archived
+    if (patch.workspace !== undefined && patch.workspace !== session.chat.workspace) {
+      throw new Error('Workspace cannot be changed for an existing chat.')
+    }
+    if (patch.worktree !== undefined) {
+      throw new Error('Worktree cannot be changed for an existing chat.')
+    }
     if (patch.projectId !== undefined && patch.projectId !== session.chat.projectId) {
       if (session.running) throw new Error('Wait for the chat to finish before moving it.')
       if (session.chat.worktree) throw new Error('A chat with a worktree cannot be moved to another project.')
@@ -758,15 +766,37 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
       allowed.projectId = patch.projectId
       allowed.workspace = patch.projectId ? session.chat.workspace : 'local'
     }
+    let switchFrom: string | null = null
     if (patch.modelKey !== undefined) {
+      const models = this.models()
+      const fromModel = findModel(models, session.chat.modelKey)
+      const toModel = findModel(models, patch.modelKey)
       const from = session.chat.modelKey.split(':', 1)[0]
       const to = patch.modelKey.split(':', 1)[0]
-      if (from !== to) {
-        if (session.chat.status === 'running' || session.chat.status === 'awaiting') throw new Error('Stop the chat before switching to another provider.')
-        this.switchHarness(session, from)
+      const fromRuntime = this.runtimeId(fromModel)
+      const toRuntime = this.runtimeId(toModel)
+      const runtimeChanged = fromRuntime !== toRuntime
+      if (from !== to || runtimeChanged) {
+        if (session.running || session.chat.status === 'running' || session.chat.status === 'awaiting' || this.activeBuilds.has(chatId)) {
+          throw new Error('Stop the chat before switching to another provider.')
+        }
+        switchFrom = from
+      }
+      if (runtimeChanged) {
+        if (!toModel) throw new Error('The selected model is not available.')
+        this.revisionReservations.add(chatId)
+        try {
+          await this.proposals.revokeUnusedForRuntimeChange(
+            this.proposalContext(session),
+            async (approvalId) => (await this.governance.repository.list({ chatId })).some((task) => task.proposal.approvalId === approvalId)
+          )
+        } finally {
+          this.revisionReservations.delete(chatId)
+        }
       }
       allowed.modelKey = patch.modelKey
     }
+    if (switchFrom !== null) this.switchHarness(session, switchFrom)
     if (patch.effort !== undefined) allowed.effort = patch.effort
     if (patch.ultra !== undefined) allowed.ultra = patch.ultra
     if (patch.fast !== undefined) allowed.fast = patch.fast

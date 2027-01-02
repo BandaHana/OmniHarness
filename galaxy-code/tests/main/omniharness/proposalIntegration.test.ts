@@ -789,8 +789,8 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     store.settings.accounts.opencode.binaryPath = process.execPath
     try {
       const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
-      manager.update(chat.id, { modelKey: model.key })
-      await expect(manager.send(build(chat, latest(review), nativeApproval.approvalId))).rejects.toThrow('runtime')
+      await manager.update(chat.id, { modelKey: model.key })
+      await expect(manager.send(build(chat, latest(review), nativeApproval.approvalId))).rejects.toThrow('approval')
       const acpReview = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
       const acpApproval = await approve(chat, acpReview)
       await manager.send(build(chat, latest(acpReview), acpApproval.approvalId))
@@ -840,7 +840,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
     `]
     store.settings.accounts.opencode.binaryPath = process.execPath
     try {
-      manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
+      await manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
       const review = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
       const approved = await approve(chat, review)
       await manager.send(build(chat, latest(review), approved.approvalId))
@@ -948,7 +948,7 @@ describe('Plan / Build through actual ChatManager and engines', () => {
       return response
     }
     try {
-      manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
+      await manager.update(chat.id, { modelKey: manager.models().find((entry) => entry.subscription === agent.DisplayName)!.key })
       const initial = (await manager.reviewProposal(chat.id, planDraftPath(chat.id)))!
       const editable = (await manager.reviseProposalPermission(chat.id, latest(initial), 'controlled-edit'))!
       const approval = await approve(chat, editable)

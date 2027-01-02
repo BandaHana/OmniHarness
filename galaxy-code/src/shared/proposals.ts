@@ -7,6 +7,7 @@ export function isTaskPermission(value: unknown): value is TaskPermission {
 
 export type ApprovalStatus = 'approved' | 'rejected' | 'revoked' | 'superseded'
 export type ProposalStatus = 'awaiting-approval' | ApprovalStatus
+export type ApprovalRevocationReason = 'runtime_changed' | 'revision_started' | 'user_revoked'
 
 export interface ProposalRef {
   readonly proposalId: string
@@ -60,6 +61,7 @@ export interface ApprovalRecord extends ProposalRef {
   readonly approvedBy: 'local-user' | 'system'
   readonly approvalScope: ApprovalScope
   readonly previousApprovalId: string | null
+  readonly reason?: ApprovalRevocationReason
 }
 
 export interface ProposalBuildRequest extends ProposalRef {

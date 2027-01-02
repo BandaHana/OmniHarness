@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { diffLines } from 'diff'
 import type {
-  ApprovalRecord, ApprovalScope, ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput,
+  ApprovalRecord, ApprovalRevocationReason, ApprovalScope, ProposalBuildBinding, ProposalBuildRequest, ProposalDecisionInput,
   ProposalDocument, ProposalRef, ProposalReview, ProposalVersion, TaskPermission
 } from '@shared/proposals'
 import { isTaskPermission } from '@shared/proposals'
@@ -44,7 +44,7 @@ function assertLatest(document: ProposalDocument, ref: ProposalRef): void {
 
 function approval(
   version: ProposalVersion, decision: ApprovalRecord['decision'], scope: ApprovalScope,
-  prior: ApprovalRecord | null, by: ApprovalRecord['approvedBy']
+  prior: ApprovalRecord | null, by: ApprovalRecord['approvedBy'], reason?: ApprovalRevocationReason
 ): ApprovalRecord {
   const now = new Date().toISOString()
   return {
@@ -52,7 +52,8 @@ function approval(
     proposalVersion: version.version, contentHash: version.contentHash, decision,
     status: { approve: 'approved', reject: 'rejected', revoke: 'revoked', supersede: 'superseded' }[decision] as ApprovalRecord['status'],
     decidedAt: now, approvedAt: decision === 'approve' ? now : null, approvedBy: by,
-    approvalScope: scope, previousApprovalId: prior?.approvalId ?? null
+    approvalScope: scope, previousApprovalId: prior?.approvalId ?? null,
+    ...(reason ? { reason } : {})
   }
 }
 
@@ -126,13 +127,31 @@ export class ProposalManager {
       const prior = next && latestApproval(next)
       if (next && prior?.status === 'approved') next = {
         ...next, proposal: { ...next.proposal, status: 'revoked' },
-        approvals: [...next.approvals, approval(latestVersion(next), 'revoke', prior.approvalScope, prior, 'system')]
+        approvals: [...next.approvals, approval(latestVersion(next), 'revoke', prior.approvalScope, prior, 'system', 'revision_started')]
       }
       if (next && next !== existing) {
         next = await save(next)
         await this.invalidated(context.chatId)
       }
       return next
+    })
+  }
+
+  /** Scheme A: immediately revoke an unused active approval when the chat's runtime changes. */
+  async revokeUnusedForRuntimeChange(
+    context: ProposalContext,
+    isConsumed: (approvalId: string) => Promise<boolean>
+  ): Promise<ApprovalRecord | null> {
+    return this.repository.transaction(context.chatId, async (existing, save) => {
+      if (!existing) return null
+      assertOwner(existing, context)
+      const prior = latestApproval(existing)
+      if (!prior || prior.status !== 'approved') return null
+      if (await isConsumed(prior.approvalId)) return null
+      const entry = approval(latestVersion(existing), 'revoke', prior.approvalScope, prior, 'system', 'runtime_changed')
+      await save({ ...existing, proposal: { ...existing.proposal, status: 'revoked' }, approvals: [...existing.approvals, entry] })
+      await this.invalidated(context.chatId)
+      return freezeSnapshot(entry)
     })
   }
 
@@ -204,7 +223,7 @@ export class ProposalManager {
         if (draft === null || proposalContentHash(draft) !== input.proposal.contentHash) throw new Error('Plan draft changed. Review the new version first.')
         if (input.decision === 'approve' && prior?.status === 'rejected') throw new Error('Rejected proposals require a new version.')
       }
-      const entry = approval(latestVersion(current), input.decision, input.scope, prior, 'local-user')
+      const entry = approval(latestVersion(current), input.decision, input.scope, prior, 'local-user', input.decision === 'revoke' ? 'user_revoked' : undefined)
       await save({ ...current, proposal: { ...current.proposal, status: entry.status }, approvals: [...current.approvals, entry] })
       if (prior?.status === 'approved') await this.invalidated(context.chatId)
       return freezeSnapshot(entry)
