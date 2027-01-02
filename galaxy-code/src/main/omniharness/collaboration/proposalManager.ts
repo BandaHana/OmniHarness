@@ -19,6 +19,12 @@ export interface ProposalContext {
   readonly knownProposalId?: string
 }
 
+export type ProposalContextSource = ProposalContext | (() => ProposalContext)
+
+function resolveContext(source: ProposalContextSource): ProposalContext {
+  return typeof source === 'function' ? source() : source
+}
+
 type VersionContext = Pick<ProposalVersion, 'createdByRuntime' | 'taskContext'>
 
 export interface ApprovedBuild {
@@ -86,8 +92,10 @@ export class ProposalManager {
     private readonly readDraft: (chatId: string) => Promise<string | null> = readPlanDraft
   ) {}
 
-  async review(context: ProposalContext, capture: boolean | (() => boolean) = true): Promise<ProposalReview | null> {
-    return this.repository.transaction(context.chatId, async (existing, save) => {
+  async review(contextSource: ProposalContextSource, capture: boolean | (() => boolean) = true): Promise<ProposalReview | null> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (existing, save) => {
+      const context = resolveContext(contextSource)
       assertExisting(existing, context)
       let draft: string | null = null
       let draftError: string | undefined
@@ -106,18 +114,21 @@ export class ProposalManager {
         if (existing) await this.invalidated(context.chatId)
       }
       if (!document) return null
+      const currentContext = resolveContext(contextSource)
       const record = latestApproval(document)
       const draftMatches = draft !== null && proposalContentHash(draft) === latestVersion(document).contentHash
       return freezeSnapshot({
-        document, scope: context.scope ? { ...context.scope, permission: latestVersion(document).permission } : null, draftMatches, ...(draftError ? { draftError } : {}), latestApproval: record,
-        canBuild: draftMatches && !latestVersion(document).permissionUnconfirmed && !!context.scope && record?.status === 'approved' && sameScope(record.approvalScope, { ...context.scope, permission: latestVersion(document).permission })
+        document, scope: currentContext.scope ? { ...currentContext.scope, permission: latestVersion(document).permission } : null, draftMatches, ...(draftError ? { draftError } : {}), latestApproval: record,
+        canBuild: draftMatches && !latestVersion(document).permissionUnconfirmed && !!currentContext.scope && record?.status === 'approved' && sameScope(record.approvalScope, { ...currentContext.scope, permission: latestVersion(document).permission })
       })
     })
   }
 
   /** A Plan turn is a revision, so an earlier approval cannot survive a failed or interrupted correction. */
-  async beginRevision(context: ProposalContext): Promise<ProposalDocument | null> {
-    return this.repository.transaction(context.chatId, async (existing, save) => {
+  async beginRevision(contextSource: ProposalContextSource): Promise<ProposalDocument | null> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (existing, save) => {
+      const context = resolveContext(contextSource)
       assertExisting(existing, context)
       const draft = await this.readDraft(context.chatId)
       let next = existing
@@ -139,10 +150,12 @@ export class ProposalManager {
 
   /** Scheme A: immediately revoke an unused active approval when the chat's runtime changes. */
   async revokeUnusedForRuntimeChange(
-    context: ProposalContext,
+    contextSource: ProposalContextSource,
     isConsumed: (approvalId: string) => Promise<boolean>
   ): Promise<ApprovalRecord | null> {
-    return this.repository.transaction(context.chatId, async (existing, save) => {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (existing, save) => {
+      const context = resolveContext(contextSource)
       if (!existing) return null
       assertOwner(existing, context)
       const prior = latestApproval(existing)
@@ -155,8 +168,10 @@ export class ProposalManager {
     })
   }
 
-  async capturePlan(context: ProposalContext, origin: VersionContext): Promise<ProposalVersion> {
-    return this.repository.transaction(context.chatId, async (current, save) => {
+  async capturePlan(contextSource: ProposalContextSource, origin: VersionContext): Promise<ProposalVersion> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current, save) => {
+      const context = resolveContext(contextSource)
       assertExisting(current, context)
       const draft = await this.readDraft(context.chatId)
       if (draft === null) throw new Error('Plan draft is missing.')
@@ -167,9 +182,11 @@ export class ProposalManager {
   }
 
   /** A handoff creates a new unapproved proposal in an empty target chat. */
-  async createHandoff(context: ProposalContext, content: string, userGoal: string,
+  async createHandoff(contextSource: ProposalContextSource, content: string, userGoal: string,
     writeDraft: () => Promise<() => Promise<void>>, permission: TaskPermission = 'read-only'): Promise<ProposalRef> {
-    return this.repository.transaction(context.chatId, async (current, save) => {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current, save) => {
+      const context = resolveContext(contextSource)
       if (current || context.knownProposalId || !context.scope || await this.readDraft(context.chatId) !== null) {
         throw new Error('交接目标已有方案或草稿。')
       }
@@ -185,9 +202,11 @@ export class ProposalManager {
     })
   }
 
-  async revisePermission(context: ProposalContext, ref: ProposalRef, permission: TaskPermission): Promise<ProposalVersion> {
+  async revisePermission(contextSource: ProposalContextSource, ref: ProposalRef, permission: TaskPermission): Promise<ProposalVersion> {
     if (!isTaskPermission(permission)) throw new Error('Invalid task permission.')
-    return this.repository.transaction(context.chatId, async (current, save) => {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current, save) => {
+      const context = resolveContext(contextSource)
       if (!current) throw new Error('Proposal not found.')
       assertOwner(current, context)
       assertLatest(current, ref)
@@ -204,8 +223,10 @@ export class ProposalManager {
     })
   }
 
-  async decide(context: ProposalContext, input: ProposalDecisionInput): Promise<ApprovalRecord> {
-    return this.repository.transaction(context.chatId, async (current, save) => {
+  async decide(contextSource: ProposalContextSource, input: ProposalDecisionInput): Promise<ApprovalRecord> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current, save) => {
+      const context = resolveContext(contextSource)
       if (!current) throw new Error('Review a saved proposal before approval.')
       assertOwner(current, context)
       assertLatest(current, input.proposal)
@@ -222,6 +243,10 @@ export class ProposalManager {
         const draft = await this.readDraft(context.chatId)
         if (draft === null || proposalContentHash(draft) !== input.proposal.contentHash) throw new Error('Plan draft changed. Review the new version first.')
         if (input.decision === 'approve' && prior?.status === 'rejected') throw new Error('Rejected proposals require a new version.')
+        const currentContext = resolveContext(contextSource)
+        if (!currentContext.scope || !sameScope({ ...currentContext.scope, permission: version.permission }, input.scope)) {
+          throw new Error('Runtime or workspace selection changed. Review the proposal again.')
+        }
       }
       const entry = approval(latestVersion(current), input.decision, input.scope, prior, 'local-user', input.decision === 'revoke' ? 'user_revoked' : undefined)
       await save({ ...current, proposal: { ...current.proposal, status: entry.status }, approvals: [...current.approvals, entry] })
@@ -230,8 +255,10 @@ export class ProposalManager {
     })
   }
 
-  async hasProposal(context: ProposalContext): Promise<boolean> {
-    return this.repository.transaction(context.chatId, async (current) => {
+  async hasProposal(contextSource: ProposalContextSource): Promise<boolean> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current) => {
+      const context = resolveContext(contextSource)
       assertExisting(current, context)
       if (current) return true
       return (await this.readDraft(context.chatId)) !== null
@@ -256,8 +283,10 @@ export class ProposalManager {
     })
   }
 
-  async getPreview(context: ProposalContext, ref: ProposalRef): Promise<IntentPreview | null> {
-    return this.repository.transaction(context.chatId, (current) => {
+  async getPreview(contextSource: ProposalContextSource, ref: ProposalRef): Promise<IntentPreview | null> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, (current) => {
+      const context = resolveContext(contextSource)
       if (!current) return null
       assertOwner(current, context)
       if (ref.proposalId !== current.proposal.proposalId) throw new Error('Proposal belongs to a different chat or project.')
@@ -321,8 +350,10 @@ export class ProposalManager {
 
   /** Validate and reserve admission while the per-chat transaction is held. Return an object
    * containing a started engine promise so the lock is released before the engine completes. */
-  async withApproved<T>(context: ProposalContext, request: ProposalBuildRequest, admit: (build: ApprovedBuild) => T): Promise<T> {
-    return this.repository.transaction(context.chatId, async (current) => {
+  async withApproved<T>(contextSource: ProposalContextSource, request: ProposalBuildRequest, admit: (build: ApprovedBuild) => T): Promise<T> {
+    const initialContext = resolveContext(contextSource)
+    return this.repository.transaction(initialContext.chatId, async (current) => {
+      const context = resolveContext(contextSource)
       if (!current) throw new Error('Build requires a saved proposal and approval.')
       assertOwner(current, context)
       assertLatest(current, request)
@@ -335,6 +366,10 @@ export class ProposalManager {
       const draft = await this.readDraft(context.chatId)
       if (draft === null || proposalContentHash(draft) !== version.contentHash || proposalContentHash(version.content) !== request.contentHash) {
         throw new Error('Plan content changed after review. Build was refused.')
+      }
+      const currentContext = resolveContext(contextSource)
+      if (!currentContext.scope || !sameScope(record.approvalScope, { ...currentContext.scope, permission: version.permission })) {
+        throw new Error('Build requires an active approval for this version and runtime.')
       }
       return admit(freezeSnapshot({
         binding: { proposalId: version.proposalId, version: version.version, contentHash: version.contentHash,

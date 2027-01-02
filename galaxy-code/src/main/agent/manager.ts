@@ -113,7 +113,21 @@ class ChatManager {
     return doc?.proposal.projectId === chat.projectId ? doc : null
   })
   private readonly activeBuilds = new Map<string, { taskId: string; controller: AbortController; authorization: AbortController; cancel?: Promise<void>; cancelDeadline?: ReturnType<typeof setTimeout> }>()
-  private readonly revisionReservations = new Set<string>()
+  private readonly chatLocks = new Map<string, Promise<void>>()
+
+  private async withChatLock<T>(chatId: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.chatLocks.get(chatId) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>((resolve) => { release = resolve })
+    this.chatLocks.set(chatId, current)
+    await previous
+    try {
+      return await operation()
+    } finally {
+      release()
+      if (this.chatLocks.get(chatId) === current) this.chatLocks.delete(chatId)
+    }
+  }
   private readonly proposals = new ProposalManager(
     new ProposalRepository(() => join(store.dataDir, 'omniharness', 'proposals')),
     async (chatId) => {
@@ -389,9 +403,8 @@ class ChatManager {
   async prepareHandoffWorkspace(chatId: string, raw: HandoffRequest): Promise<HandoffTarget> {
     const request = parseHandoffRequest(raw)
     const targetId = request.targetChatId
-    if (this.revisionReservations.has(targetId)) throw new Error('目标工作树正在准备中。')
-    this.revisionReservations.add(targetId)
-    try {
+    if (this.chatLocks.has(targetId)) throw new Error('目标工作树正在准备中。')
+    return this.withChatLock(targetId, async () => {
       const brief = await this.readHandoff(chatId, request, true)
       if (!request.memory.length || brief.target.runtimeId !== 'opencode-acp') throw new Error('仅附带记忆的受限 OpenCode 交接需要准备工作树。')
       if (!brief.target.needsWorkspacePreparation) return brief.target
@@ -401,31 +414,31 @@ class ChatManager {
       if (session.removed) throw new Error('目标会话已删除。')
       const prepared = await this.readHandoff(chatId, request)
       return prepared.target
-    } finally { this.revisionReservations.delete(targetId) }
+    })
   }
 
   private async deliverHandoff(brief: HandoffBrief) {
     const chatId = brief.target.chatId
-    if (this.revisionReservations.has(chatId)) throw new Error('目标正在处理其他请求。')
-    this.revisionReservations.add(chatId)
-    let granted: MemoryRecipient | null = null
-    try {
-      const fresh = await this.readHandoff(brief.source.chatId, { taskId: brief.source.taskId, targetChatId: chatId,
-        memory: brief.memory.map(({ id, revision }) => ({ id, revision })), permission: brief.permission, targetTask: brief.targetTask, expectedResult: brief.expectedResult })
-      if (JSON.stringify(fresh) !== JSON.stringify(brief)) throw new Error('交接内容已变化，请重新预览。')
-      const destination = await this.handoffTarget(chatId)
-      if (destination.configuration !== brief.target.configuration) throw new Error('目标配置已变化。')
-      const session = this.session(chatId)
-      const refs = brief.memory.map(({ id, revision }) => ({ id, revision }))
-      if (refs.length) {
-        const recipient = await this.memoryRecipient(chatId)
-        await projectMemory.grant(recipient, refs)
-        granted = recipient
-      }
-      const targetScope = this.proposalContext(session).scope
-      const workspaceLabel = !refs.length && targetScope?.workspace === 'worktree' && !targetScope.worktreeId
-        ? 'worktree (prepared at Build)' : brief.target.workspace
-      const content = `## 当前目标任务
+    if (this.chatLocks.has(chatId)) throw new Error('目标正在处理其他请求。')
+    return this.withChatLock(chatId, async () => {
+      let granted: MemoryRecipient | null = null
+      try {
+        const fresh = await this.readHandoff(brief.source.chatId, { taskId: brief.source.taskId, targetChatId: chatId,
+          memory: brief.memory.map(({ id, revision }) => ({ id, revision })), permission: brief.permission, targetTask: brief.targetTask, expectedResult: brief.expectedResult })
+        if (JSON.stringify(fresh) !== JSON.stringify(brief)) throw new Error('交接内容已变化，请重新预览。')
+        const destination = await this.handoffTarget(chatId)
+        if (destination.configuration !== brief.target.configuration) throw new Error('目标配置已变化。')
+        const session = this.session(chatId)
+        const refs = brief.memory.map(({ id, revision }) => ({ id, revision }))
+        if (refs.length) {
+          const recipient = await this.memoryRecipient(chatId)
+          await projectMemory.grant(recipient, refs)
+          granted = recipient
+        }
+        const targetScope = this.proposalContext(session).scope
+        const workspaceLabel = !refs.length && targetScope?.workspace === 'worktree' && !targetScope.worktreeId
+          ? 'worktree (prepared at Build)' : brief.target.workspace
+        const content = `## 当前目标任务
 ${brief.targetTask}
 
 ## 预期交付结果
@@ -433,21 +446,22 @@ ${brief.expectedResult}
 
 ## 来源方案（仅供历史参考）
 ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
-        JSON.stringify({ source: { taskId: brief.source.taskId, chatId: brief.source.chatId, projectId: brief.source.projectId,
-          runtimeId: brief.source.runtimeId, status: brief.source.status, proposal: brief.source.proposal },
-          instructions: handoffInstructions(brief.target.runtimeId),
-          target: { runtimeId: brief.target.runtimeId, workspace: workspaceLabel, configuration: brief.target.configuration, task: brief.targetTask, permission: brief.permission, expectedResult: brief.expectedResult, allowed: brief.permission === 'read-only' ? ['read workspace files'] : ['read workspace files', 'request approved workspace edits'], prohibited: ['shell', 'external tools', 'outside workspace access', ...(brief.permission === 'read-only' ? ['file changes'] : [])] },
-          context: brief.context, observations: brief.observations, coverage: brief.coverage,
-          selectedMemory: brief.memory.map(({ id, revision, content }) => ({ id, revision, digest: createHash('sha256').update(content).digest('hex') })),
-          limitations: brief.limitations }, null, 2)
-      const ref = await this.proposals.createHandoff(this.proposalContext(session), content,
-        brief.targetTask, () => createHandoffDraft(chatId, content), brief.permission)
-      session.patchChat({ proposalId: ref.proposalId, requiresOwnProposal: true })
-      return ref
-    } catch (error) {
-      if (granted) await projectMemory.revoke(brief.source.projectId, chatId, granted.runtimeId)
-      throw error
-    } finally { this.revisionReservations.delete(chatId) }
+          JSON.stringify({ source: { taskId: brief.source.taskId, chatId: brief.source.chatId, projectId: brief.source.projectId,
+            runtimeId: brief.source.runtimeId, status: brief.source.status, proposal: brief.source.proposal },
+            instructions: handoffInstructions(brief.target.runtimeId),
+            target: { runtimeId: brief.target.runtimeId, workspace: workspaceLabel, configuration: brief.target.configuration, task: brief.targetTask, permission: brief.permission, expectedResult: brief.expectedResult, allowed: brief.permission === 'read-only' ? ['read workspace files'] : ['read workspace files', 'request approved workspace edits'], prohibited: ['shell', 'external tools', 'outside workspace access', ...(brief.permission === 'read-only' ? ['file changes'] : [])] },
+            context: brief.context, observations: brief.observations, coverage: brief.coverage,
+            selectedMemory: brief.memory.map(({ id, revision, content }) => ({ id, revision, digest: createHash('sha256').update(content).digest('hex') })),
+            limitations: brief.limitations }, null, 2)
+        const ref = await this.proposals.createHandoff(() => this.proposalContext(session), content,
+          brief.targetTask, () => createHandoffDraft(chatId, content), brief.permission)
+        session.patchChat({ proposalId: ref.proposalId, requiresOwnProposal: true })
+        return ref
+      } catch (error) {
+        if (granted) await projectMemory.revoke(brief.source.projectId, chatId, granted.runtimeId)
+        throw error
+      }
+    })
   }
 
   previewHandoff(chatId: string, request: HandoffRequest) { return this.handoffs.preview(chatId, request) }
@@ -498,7 +512,7 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
   async reviewProposal(chatId: string, path: string) {
     const session = this.session(chatId)
     assertPlanPath(chatId, path)
-    const review = await this.proposals.review(this.proposalContext(session), () => !session.running || this.activeBuilds.has(chatId))
+    const review = await this.proposals.review(() => this.proposalContext(session), () => !session.running || this.activeBuilds.has(chatId))
     if (review && !session.chat.proposalId) session.patchChat({ proposalId: review.document.proposal.proposalId })
     if (review?.latestApproval && (await this.governance.repository.list({ chatId })).some((task) => task.proposal.approvalId === review.latestApproval!.approvalId)) {
       return { ...review, canBuild: false }
@@ -507,26 +521,30 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
   }
 
   async reviseProposalPermission(chatId: string, ref: ProposalRef, permission: TaskPermission) {
-    if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或切换运行环境。')
-    const session = this.session(chatId)
-    if (session.running || session.chat.queued.length || this.activeBuilds.has(chatId)) throw new Error('Stop the current task before revising permission.')
-    await this.proposals.revisePermission(this.proposalContext(session), ref, permission)
+    await this.withChatLock(chatId, async () => {
+      const session = this.session(chatId)
+      if (session.removed) throw new Error('Chat was removed.')
+      if (session.running || session.chat.queued.length || this.activeBuilds.has(chatId)) throw new Error('Stop the current task before revising permission.')
+      await this.proposals.revisePermission(() => this.proposalContext(session), ref, permission)
+    })
     return this.reviewProposal(chatId, planDraftPath(chatId))
   }
 
   async decideProposal(chatId: string, input: ProposalDecisionInput) {
-    if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或切换运行环境。')
-    const session = this.session(chatId)
-    if (session.running && input.decision !== 'revoke') throw new Error('Wait for the current turn to finish before deciding on a proposal.')
-    if (input.decision === 'approve') {
-      const document = await this.proposals.getDocument(chatId)
-      const version = document?.versions.find((v) => v.version === input.proposal.version && v.contentHash === input.proposal.contentHash)
-      const handoff = version && handoffBindings(version.content)
-      if (handoff && (await this.handoffTargetIdentity(chatId)).configuration !== handoff.configuration) {
-        throw new Error('交接目标配置已变化，请重新交接。')
+    return this.withChatLock(chatId, async () => {
+      const session = this.session(chatId)
+      if (session.removed) throw new Error('Chat was removed.')
+      if ((session.running || session.chat.status === 'running') && input.decision !== 'revoke') throw new Error('Wait for the current turn to finish before deciding on a proposal.')
+      if (input.decision === 'approve') {
+        const document = await this.proposals.getDocument(chatId)
+        const version = document?.versions.find((v) => v.version === input.proposal.version && v.contentHash === input.proposal.contentHash)
+        const handoff = version && handoffBindings(version.content)
+        if (handoff && (await this.handoffTargetIdentity(chatId)).configuration !== handoff.configuration) {
+          throw new Error('交接目标配置已变化，请重新交接。')
+        }
       }
-    }
-    return this.proposals.decide(this.proposalContext(session), input)
+      return this.proposals.decide(() => this.proposalContext(session), input)
+    })
   }
 
   compareProposal(chatId: string, from: number, to: number) {
@@ -576,10 +594,9 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
         !['misunderstanding', 'goal-mismatch', 'missing-requirement', 'outcome-change'].includes(input.category) ||
         typeof input.text !== 'string' || input.text.trim().length < 1 || input.text.trim().length > 4000) throw new Error('Invalid correction request.')
     const chatId = input.chatId
-    if (this.revisionReservations.has(chatId)) throw new Error('A proposal revision is already being accepted.')
-    this.revisionReservations.add(chatId)
-    try {
+    return this.withChatLock(chatId, async () => {
       const session = this.session(chatId)
+      if (session.removed) throw new Error('Chat was removed.')
       const context = this.proposalContext(session)
       if (context.scope?.runtimeId !== 'galaxy-native' && !isHostEditRuntime(context.scope?.runtimeId)) throw new Error('Proposal revision requires Plan in Galaxy Native, Codex, or Claude.')
       if (session.running || session.chat.queued.length) throw new Error('A chat turn is already active.')
@@ -590,13 +607,11 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
       }
       if (!await this.proposals.draftMatches(chatId, input.expected)) throw new Error('Plan draft changed. Review the current plan before correcting it.')
       const revision = `The user explicitly corrected the previous understanding (${input.category}). Preserve the original user goal and produce a complete revised proposal. Write the full plan, not a patch, using exactly these six section headings: ## 任务目标, ## 预期结果, ## 主要步骤, ## 预计文件或模块, ## 技术假设, ## 不确定性. Also include ## 前次理解错误 with the specific earlier misunderstanding you can verify from the previous plan, and ## 纠错类别 with the exact category ${input.category}. If the earlier misunderstanding cannot be established, explicitly write 未知. Do not invent files.\n\nOriginal user goal: ${current.taskContext.userGoal || '请从对话历史还原；无法确认时明确标记未知。'}\n\nPrevious frozen proposal:\n${current.content}\n\nUser correction:\n${input.text.trim()}`
-      // runTurn installs its controller synchronously before its first await. Keep the reservation
+      // runTurn installs its controller synchronously before its first await. Keep the lock
       // until then so no second invoke can pass validation or enter the ordinary queue.
       void this.runTurn(session, revision, [], undefined, { mode: 'plan' })
       return { accepted: true }
-    } finally {
-      this.revisionReservations.delete(chatId)
-    }
+    })
   }
 
   private async guardOrdinaryTurn(session: Session, mode?: AgentMode): Promise<void> {
@@ -743,84 +758,81 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
   }
 
   async update(chatId: string, patch: Partial<Chat>): Promise<Chat> {
-    if (this.revisionReservations.has(chatId)) throw new Error('会话正在处理方案或交接。')
-    const session = this.session(chatId)
-    const allowed: Partial<Chat> = {}
-    if (patch.title !== undefined) allowed.title = patch.title.trim().slice(0, 120) || session.chat.title
-    if (this.activeBuilds.has(chatId) && (patch.permissionMode !== undefined || patch.modelKey !== undefined || patch.acpConfig !== undefined || patch.projectId !== undefined)) throw new Error('Cancel the execution task before changing runtime settings.')
-    if (patch.permissionMode !== undefined) allowed.permissionMode = patch.permissionMode
-    if (patch.unread !== undefined) allowed.unread = patch.unread
-    if (patch.pinned !== undefined) allowed.pinned = patch.pinned
-    if (patch.archived !== undefined) allowed.archived = patch.archived
-    if (patch.workspace !== undefined && patch.workspace !== session.chat.workspace) {
-      throw new Error('Workspace cannot be changed for an existing chat.')
-    }
-    if (patch.worktree !== undefined) {
-      throw new Error('Worktree cannot be changed for an existing chat.')
-    }
-    if (patch.projectId !== undefined && patch.projectId !== session.chat.projectId) {
-      if (session.running) throw new Error('Wait for the chat to finish before moving it.')
-      if (session.chat.worktree) throw new Error('A chat with a worktree cannot be moved to another project.')
-      if (session.chat.proposalId) throw new Error('A chat with a versioned proposal cannot be moved to another project.')
-      if (patch.projectId && !store.project(patch.projectId)) throw new Error('That project no longer exists.')
-      allowed.projectId = patch.projectId
-      allowed.workspace = patch.projectId ? session.chat.workspace : 'local'
-    }
-    let switchFrom: string | null = null
-    if (patch.modelKey !== undefined) {
-      const models = this.models()
-      const fromModel = findModel(models, session.chat.modelKey)
-      const toModel = findModel(models, patch.modelKey)
-      const from = session.chat.modelKey.split(':', 1)[0]
-      const to = patch.modelKey.split(':', 1)[0]
-      const fromRuntime = this.runtimeId(fromModel)
-      const toRuntime = this.runtimeId(toModel)
-      const runtimeChanged = fromRuntime !== toRuntime
-      if (from !== to || runtimeChanged) {
-        if (session.running || session.chat.status === 'running' || session.chat.status === 'awaiting' || this.activeBuilds.has(chatId)) {
-          throw new Error('Stop the chat before switching to another provider.')
-        }
-        switchFrom = from
+    return this.withChatLock(chatId, async () => {
+      const session = this.session(chatId)
+      if (session.removed) throw new Error('Chat was removed.')
+      const allowed: Partial<Chat> = {}
+      if (patch.title !== undefined) allowed.title = patch.title.trim().slice(0, 120) || session.chat.title
+      if (this.activeBuilds.has(chatId) && (patch.permissionMode !== undefined || patch.modelKey !== undefined || patch.acpConfig !== undefined || patch.projectId !== undefined)) throw new Error('Cancel the execution task before changing runtime settings.')
+      if (patch.permissionMode !== undefined) allowed.permissionMode = patch.permissionMode
+      if (patch.unread !== undefined) allowed.unread = patch.unread
+      if (patch.pinned !== undefined) allowed.pinned = patch.pinned
+      if (patch.archived !== undefined) allowed.archived = patch.archived
+      if (patch.workspace !== undefined && patch.workspace !== session.chat.workspace) {
+        throw new Error('Workspace cannot be changed for an existing chat.')
       }
-      if (runtimeChanged) {
-        if (!toModel) throw new Error('The selected model is not available.')
-        this.revisionReservations.add(chatId)
-        try {
+      if (patch.worktree !== undefined) {
+        throw new Error('Worktree cannot be changed for an existing chat.')
+      }
+      if (patch.projectId !== undefined && patch.projectId !== session.chat.projectId) {
+        if (session.running) throw new Error('Wait for the chat to finish before moving it.')
+        if (session.chat.worktree) throw new Error('A chat with a worktree cannot be moved to another project.')
+        if (session.chat.proposalId) throw new Error('A chat with a versioned proposal cannot be moved to another project.')
+        if (patch.projectId && !store.project(patch.projectId)) throw new Error('That project no longer exists.')
+        allowed.projectId = patch.projectId
+        allowed.workspace = patch.projectId ? session.chat.workspace : 'local'
+      }
+      let switchFrom: string | null = null
+      if (patch.modelKey !== undefined) {
+        const models = this.models()
+        const fromModel = findModel(models, session.chat.modelKey)
+        const toModel = findModel(models, patch.modelKey)
+        const from = session.chat.modelKey.split(':', 1)[0]
+        const to = patch.modelKey.split(':', 1)[0]
+        const fromRuntime = this.runtimeId(fromModel)
+        const toRuntime = this.runtimeId(toModel)
+        const runtimeChanged = fromRuntime !== toRuntime
+        if (from !== to || runtimeChanged) {
+          if (session.running || session.chat.status === 'running' || session.chat.status === 'awaiting' || this.activeBuilds.has(chatId) || session.chat.queued.some((m) => !!m.taskId)) {
+            throw new Error('Stop the chat before switching to another provider.')
+          }
+          switchFrom = from
+        }
+        if (runtimeChanged) {
+          if (!toModel) throw new Error('The selected model is not available.')
           await this.proposals.revokeUnusedForRuntimeChange(
-            this.proposalContext(session),
+            () => this.proposalContext(session),
             async (approvalId) => (await this.governance.repository.list({ chatId })).some((task) => task.proposal.approvalId === approvalId)
           )
-        } finally {
-          this.revisionReservations.delete(chatId)
         }
+        allowed.modelKey = patch.modelKey
       }
-      allowed.modelKey = patch.modelKey
-    }
-    if (switchFrom !== null) this.switchHarness(session, switchFrom)
-    if (patch.effort !== undefined) allowed.effort = patch.effort
-    if (patch.ultra !== undefined) allowed.ultra = patch.ultra
-    if (patch.fast !== undefined) allowed.fast = patch.fast
-    if (patch.ultrafast !== undefined) allowed.ultrafast = patch.ultrafast
-    if (patch.context !== undefined) allowed.context = patch.context
-    if (patch.acpConfig !== undefined) allowed.acpConfig = { ...(session.chat.acpConfig ?? {}), ...patch.acpConfig }
-    if (patch.modelKey !== undefined && patch.modelKey !== session.chat.modelKey) {
-      // Another agent's options mean nothing here.
-      allowed.acpConfig = patch.acpConfig ?? {}
-      allowed.acpOptions = []
-      allowed.usage = { ...session.chat.usage, contextWindow: undefined }
-    } else if (patch.acpConfig !== undefined) {
-      const prev = session.chat.acpConfig ?? {}
-      const modelOptionIds = new Set(
-        (session.chat.acpOptions ?? []).filter((o) => o.category === 'model' || o.id === 'model').map((o) => o.id)
-      )
-      modelOptionIds.add('model')
-      const changedModel = [...modelOptionIds].some(
-        (id) => Object.prototype.hasOwnProperty.call(patch.acpConfig!, id) && patch.acpConfig![id] !== prev[id]
-      )
-      if (changedModel) allowed.usage = { ...session.chat.usage, contextWindow: undefined }
-    }
-    session.patchChat(allowed)
-    return session.chat
+      if (switchFrom !== null) this.switchHarness(session, switchFrom)
+      if (patch.effort !== undefined) allowed.effort = patch.effort
+      if (patch.ultra !== undefined) allowed.ultra = patch.ultra
+      if (patch.fast !== undefined) allowed.fast = patch.fast
+      if (patch.ultrafast !== undefined) allowed.ultrafast = patch.ultrafast
+      if (patch.context !== undefined) allowed.context = patch.context
+      if (patch.acpConfig !== undefined) allowed.acpConfig = { ...(session.chat.acpConfig ?? {}), ...patch.acpConfig }
+      if (patch.modelKey !== undefined && patch.modelKey !== session.chat.modelKey) {
+        // Another agent's options mean nothing here.
+        allowed.acpConfig = patch.acpConfig ?? {}
+        allowed.acpOptions = []
+        allowed.usage = { ...session.chat.usage, contextWindow: undefined }
+      } else if (patch.acpConfig !== undefined) {
+        const prev = session.chat.acpConfig ?? {}
+        const modelOptionIds = new Set(
+          (session.chat.acpOptions ?? []).filter((o) => o.category === 'model' || o.id === 'model').map((o) => o.id)
+        )
+        modelOptionIds.add('model')
+        const changedModel = [...modelOptionIds].some(
+          (id) => Object.prototype.hasOwnProperty.call(patch.acpConfig!, id) && patch.acpConfig![id] !== prev[id]
+        )
+        if (changedModel) allowed.usage = { ...session.chat.usage, contextWindow: undefined }
+      }
+      session.patchChat(allowed)
+      return session.chat
+    })
   }
 
   /**
@@ -967,64 +979,67 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
   }
 
   async send(input: SendInput): Promise<void> {
-    const session = this.session(input.chatId)
-    if (this.revisionReservations.has(input.chatId)) throw new Error('A proposal revision is being accepted. Try again after it starts.')
-    const runtime = this.runtimeId(findModel(this.models(), session.chat.modelKey))
-    if (runtime === 'codex-app-server' && (input.mode === 'multitask' || input.multitaskStart)) throw new Error(CODEX_NO_MULTITASK)
-    if (isHostEditRuntime(runtime) && input.mode === 'plan') this.assertHostEditPlanWorkspace(session)
-    let text = input.text.trim()
-    let proposal: ProposalBuildRequest | undefined
-    let taskId: string | undefined
-    if (input.plan !== undefined || input.proposal !== undefined) {
-      if (!input.plan || !input.proposal || input.mode || input.attachments.length || input.mentions || input.multitaskStart) {
-        throw new Error('Build requires an exact approved proposal reference and no additional task instructions.')
-      }
-      assertPlanPath(session.id, input.plan)
-      const build = await this.proposals.withApproved(this.proposalContext(session), input.proposal, async (entry) => {
-        const handoff = handoffBindings(entry.content)
-        if (handoff) {
-          if ((await this.handoffTargetIdentity(session.id)).configuration !== handoff.configuration) throw new Error('交接目标配置已变化，请重新审阅。')
-          if (handoff.memory.length) await projectMemory.assertHandoffGrant(await this.memoryRecipient(session.id), handoff.memory)
+    return this.withChatLock(input.chatId, async () => {
+      const session = this.session(input.chatId)
+      if (session.removed) throw new Error('Chat was removed.')
+      const runtime = this.runtimeId(findModel(this.models(), session.chat.modelKey))
+      if (runtime === 'codex-app-server' && (input.mode === 'multitask' || input.multitaskStart)) throw new Error(CODEX_NO_MULTITASK)
+      if (isHostEditRuntime(runtime) && input.mode === 'plan') this.assertHostEditPlanWorkspace(session)
+      let text = input.text.trim()
+      let proposal: ProposalBuildRequest | undefined
+      let taskId: string | undefined
+      if (input.plan !== undefined || input.proposal !== undefined) {
+        if (!input.plan || !input.proposal || input.mode || input.attachments.length || input.mentions || input.multitaskStart) {
+          throw new Error('Build requires an exact approved proposal reference and no additional task instructions.')
         }
-        const runtime = entry.binding.approvalScope.runtimeId
-        const snapshot = runtimeCapabilityRegistry.observe(runtime, {
-          session, turn: { permissionMode: runtime === 'galaxy-native' ? session.chat.permissionMode : 'ask' },
-          cwd: session.chat.worktree?.path ?? session.projectPath ?? '',
-          tools: runtime === 'galaxy-native' ? [...ALL_TOOLS, ...mcpTools()] :
-            isHostEditRuntime(runtime) ? [editTool] : restrictedBridgeTools(ALL_TOOLS)
+        assertPlanPath(session.id, input.plan)
+        const build = await this.proposals.withApproved(() => this.proposalContext(session), input.proposal, async (entry) => {
+          const handoff = handoffBindings(entry.content)
+          if (handoff) {
+            if ((await this.handoffTargetIdentity(session.id)).configuration !== handoff.configuration) throw new Error('交接目标配置已变化，请重新审阅。')
+            if (handoff.memory.length) await projectMemory.assertHandoffGrant(await this.memoryRecipient(session.id), handoff.memory)
+          }
+          const runtime = entry.binding.approvalScope.runtimeId
+          const snapshot = runtimeCapabilityRegistry.observe(runtime, {
+            session, turn: { permissionMode: runtime === 'galaxy-native' ? session.chat.permissionMode : 'ask' },
+            cwd: session.chat.worktree?.path ?? session.projectPath ?? '',
+            tools: runtime === 'galaxy-native' ? [...ALL_TOOLS, ...mcpTools()] :
+              isHostEditRuntime(runtime) ? [editTool] : restrictedBridgeTools(ALL_TOOLS)
+          })
+          const task = await this.governance.createTask(entry.binding, snapshot)
+          taskId = task.taskId
+          return entry
         })
-        const task = await this.governance.createTask(entry.binding, snapshot)
-        taskId = task.taskId
-        return entry
-      })
-      const { proposalId, version, contentHash, approvalId } = build.binding
-      proposal = { proposalId, version, contentHash, approvalId }
-      text = this.buildText(build)
-    } else {
-      await this.guardOrdinaryTurn(session, input.mode)
-    }
-    if (!text && input.attachments.length === 0) return
-    // A new message starts from the reverted point; the undone turns can no longer be redone.
-    if (session.chat.reverted || session.doc.engine.undone) {
-      delete session.doc.engine.undone
-      session.patchChat({ reverted: null })
-    }
-    if (session.running && taskId) await this.governance.transition(taskId, 'queued')
-    if (session.removed) {
-      if (taskId) await this.cancelQueued(taskId, 'Chat removed before launch.')
-      throw new Error('Chat was removed before launch.')
-    }
-    if (session.running) {
-      const followsRuntimeStop = isHostEditRuntime(runtime) && session.controller?.signal.aborted === true
-      const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true || followsRuntimeStop, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(proposal ? { proposal, taskId } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
-      session.patchChat({ queued: input.steer ? [queued, ...session.chat.queued] : [...session.chat.queued, queued] })
-      if (input.steer) {
-        if (this.activeBuilds.has(session.id)) await this.cancelActive(session.id, 'Superseded by user message.')
-        else { session.controller?.abort(); session.cancelPending() }
+        const { proposalId, version, contentHash, approvalId } = build.binding
+        proposal = { proposalId, version, contentHash, approvalId }
+        text = this.buildText(build)
+      } else {
+        await this.guardOrdinaryTurn(session, input.mode)
       }
-      return
-    }
-    void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, proposal, taskId, multitaskStart: input.multitaskStart })
+      if (!text && input.attachments.length === 0) return
+      // A new message starts from the reverted point; the undone turns can no longer be redone.
+      if (session.chat.reverted || session.doc.engine.undone) {
+        delete session.doc.engine.undone
+        session.patchChat({ reverted: null })
+      }
+      if (session.running && taskId) await this.governance.transition(taskId, 'queued')
+      if (session.removed) {
+        if (taskId) await this.cancelQueued(taskId, 'Chat removed before launch.')
+        throw new Error('Chat was removed before launch.')
+      }
+      if (session.running) {
+        const followsRuntimeStop = isHostEditRuntime(runtime) && session.controller?.signal.aborted === true
+        const queued: QueuedMessage = { id: newId('q_'), text, attachments: input.attachments, mentions: input.mentions, steer: input.steer === true || followsRuntimeStop, ...(input.mode ? { mode: input.mode } : {}), ...(input.plan ? { plan: input.plan } : {}), ...(proposal ? { proposal, taskId } : {}), ...(input.multitaskStart ? { multitaskStart: true } : {}) }
+        session.patchChat({ queued: input.steer ? [queued, ...session.chat.queued] : [...session.chat.queued, queued] })
+        if (input.steer) {
+          if (this.activeBuilds.has(session.id)) await this.cancelActive(session.id, 'Superseded by user message.')
+          else { session.controller?.abort(); session.cancelPending() }
+        }
+        return
+      }
+      // runTurn installs session.controller and activeBuilds synchronously before its first await.
+      void this.runTurn(session, text, input.attachments, input.mentions, { mode: input.mode, plan: input.plan, proposal, taskId, multitaskStart: input.multitaskStart })
+    })
   }
 
   private async recordWorkspaceEvidence(taskId: string, session: Session, mark?: { before: string; after?: string }): Promise<void> {
@@ -1412,14 +1427,13 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
     try {
       if (isCodex && (extra.mode === 'multitask' || extra.multitaskStart)) throw new Error(CODEX_NO_MULTITASK)
       if ((isCodex || isClaude) && mode === 'plan') this.assertHostEditPlanWorkspace(session)
-      const initialContext = this.proposalContext(session)
       let initialBuild: ApprovedBuild | undefined
       if (protectedBuild) {
         if (!extra.plan || !extra.proposal || !extra.taskId || mode || attachments.length || extra.event || extra.multitaskStart) throw new Error('Build requires a valid proposal reference.')
         assertPlanPath(session.id, extra.plan)
         await this.governance.transition(extra.taskId, 'validating')
         if ([...session.background].some((team) => team.hasRunning())) throw new Error('Stop existing background agents before building this proposal.')
-        initialBuild = await this.proposals.withApproved(initialContext, extra.proposal, (entry) => entry)
+        initialBuild = await this.proposals.withApproved(() => this.proposalContext(session), extra.proposal, (entry) => entry)
         text = this.buildText(initialBuild)
         session.lastUserText = text
         session.update<UserItem>(userItem.id, { text })
@@ -1431,7 +1445,7 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
       const restricted = model.subscription !== 'Default' && SUBSCRIPTION_ACCOUNT[model.subscription] === 'opencode'
       if (restricted && mode) throw new Error('Restricted OpenCode currently supports worktree execution. Use Galaxy Native for Ask, Plan or Multitask.')
       if (mode === 'plan') {
-        const document = await this.proposals.beginRevision(initialContext)
+        const document = await this.proposals.beginRevision(() => this.proposalContext(session))
         if (document && !chat.proposalId) session.patchChat({ proposalId: document.proposal.proposalId })
       }
       try {
@@ -1499,8 +1513,7 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
       if (initialBuild && extra.proposal) {
         const workspace = await captureWorkspace(session)
         const actualContext = this.proposalContext(session)
-        const admission = this.admissionContext(session, initialBuild.binding)
-        const started = await this.proposals.withApproved(admission, extra.proposal, async (build) => {
+        const started = await this.proposals.withApproved(() => this.admissionContext(session, initialBuild.binding), extra.proposal, async (build) => {
           if (controller.signal.aborted || authorization.signal.aborted || session.removed) throw new Error('Execution stopped before launch.')
           const binding = Object.freeze({ ...build.binding, executionWorktreeId: actualContext.scope?.worktreeId ?? null })
           const task = await this.governance.prepare(extra.taskId!, workspace, binding)
@@ -1610,9 +1623,8 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
         const info = await stat(file).catch(() => null)
         if (info?.isFile() && info.mtimeMs >= startedAt) {
           try {
-            const context = this.proposalContext(session)
-            const version = await this.proposals.capturePlan(context, {
-              createdByRuntime: context.scope?.runtimeId ?? 'legacy', taskContext: { sourceUserItemId: userItem.id, userGoal: userItem.text }
+            const version = await this.proposals.capturePlan(() => this.proposalContext(session), {
+              createdByRuntime: this.proposalContext(session).scope?.runtimeId ?? 'legacy', taskContext: { sourceUserItemId: userItem.id, userGoal: userItem.text }
             })
             if (!session.chat.proposalId) session.patchChat({ proposalId: version.proposalId })
             const name = parseFrontMatter(version.content).meta.name?.trim() || 'Plan'
