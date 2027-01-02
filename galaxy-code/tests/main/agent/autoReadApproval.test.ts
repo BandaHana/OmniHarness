@@ -131,6 +131,7 @@ describe('Auto-mode workspace read approval boundaries', () => {
     expect(await isPathInsideWorkspace(workspace, 'alpha.txt\0.png')).toBe(false)
 
     expect(extractReadPaths({ input: { path: 'alpha.txt' } })).toEqual({ paths: ['alpha.txt'], invalid: false })
+    expect(extractReadPaths({ args: { path: outsideFile } })).toEqual({ paths: [outsideFile], invalid: false })
     expect(extractReadPaths({ input: { path: '   ' } }).invalid).toBe(true)
     expect(extractReadPaths({ input: { path: 123 } }).invalid).toBe(true)
     expect(extractReadPaths({ input: {} }, [{ path: insideFile }])).toEqual({ paths: [insideFile], invalid: false })
@@ -257,6 +258,9 @@ describe('Auto-mode workspace read approval boundaries', () => {
       action: Record<string, unknown>
     }> = [
       { name: 'not verified', kind: 'read', verifiedReadOnly: false, action: { tool: 'other', working_directory: workspace, input: { path: 'alpha.txt' } } },
+      { name: 'omitted verifiedReadOnly (read)', kind: 'read', action: { tool: 'read', working_directory: workspace, input: { path: 'alpha.txt' } } },
+      { name: 'omitted verifiedReadOnly (search/grep)', kind: 'grep', action: { tool: 'search', working_directory: workspace, input: { path: 'alpha.txt' } } },
+      { name: 'outside path in args', kind: 'read', verifiedReadOnly: true, action: { tool: 'read', working_directory: workspace, input: { path: 'alpha.txt' }, args: { path: outsideFile } } },
       { name: 'empty path', kind: 'read', verifiedReadOnly: true, action: { tool: 'read', working_directory: workspace, input: {} } },
       { name: 'outside path', kind: 'read', verifiedReadOnly: true, action: { tool: 'read', working_directory: workspace, input: { path: outsideFile } } },
       { name: 'symlink escape', kind: 'read', verifiedReadOnly: true, action: { tool: 'read', working_directory: workspace, input: { path: escapeFileLink } } },

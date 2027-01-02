@@ -181,6 +181,9 @@ export function extractReadPaths(
   if (action.input && typeof action.input === 'object' && !Array.isArray(action.input)) {
     collect(action.input as Record<string, unknown>)
   }
+  if (action.args && typeof action.args === 'object' && !Array.isArray(action.args)) {
+    collect(action.args as Record<string, unknown>)
+  }
   return { paths: [...new Set(paths)], invalid }
 }
 

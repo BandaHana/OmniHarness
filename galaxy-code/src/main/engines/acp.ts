@@ -477,6 +477,15 @@ const BRIDGE_TITLE = new RegExp(
   'i'
 )
 
+const WRAPPED_SERVER_KEYS = ['ServerName', 'serverName', 'server_name'] as const
+const WRAPPED_TOOL_KEYS = ['ToolName', 'toolName', 'tool_name'] as const
+const META_SERVER_KEYS = ['serverName', 'mcpServer', 'server'] as const
+const META_TOOL_KEYS = ['toolName', 'tool', 'name'] as const
+
+function hasAnyKey(record: Json, keys: readonly string[]): boolean {
+  return keys.some((key) => key in record && record[key] !== undefined)
+}
+
 function parseSingleField(record: Json, keys: readonly string[]): string | null {
   let found: string | null = null
   for (const key of keys) {
@@ -490,20 +499,50 @@ function parseSingleField(record: Json, keys: readonly string[]): string | null 
   return found
 }
 
-function parseWrappedMcpIdentity(value: unknown): { server: string; tool: string } | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+function parseOptionalWrappedMcp(value: unknown): { present: boolean; identity: { server: string; tool: string } | null } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { present: false, identity: null }
   const record = value as Json
-  const server = parseSingleField(record, ['ServerName', 'serverName', 'server_name'])
-  const tool = parseSingleField(record, ['ToolName', 'toolName', 'tool_name'])
-  if (!server || !tool) return null
-  return { server, tool }
+  const present = hasAnyKey(record, WRAPPED_SERVER_KEYS) || hasAnyKey(record, WRAPPED_TOOL_KEYS)
+  if (!present) return { present: false, identity: null }
+  const server = parseSingleField(record, WRAPPED_SERVER_KEYS)
+  const tool = parseSingleField(record, WRAPPED_TOOL_KEYS)
+  if (!server || !tool) return { present: true, identity: null }
+  return { present: true, identity: { server, tool } }
+}
+
+function parseMetaIdentity(meta: unknown): {
+  present: boolean
+  server: string | null
+  tool: string | null
+  bridgeToolFromMeta: string | null
+  valid: boolean
+} {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+    return { present: false, server: null, tool: null, bridgeToolFromMeta: null, valid: true }
+  }
+  const m = meta as Json
+  const hasServer = hasAnyKey(m, META_SERVER_KEYS)
+  const hasTool = hasAnyKey(m, META_TOOL_KEYS)
+  if (!hasServer && !hasTool) {
+    return { present: false, server: null, tool: null, bridgeToolFromMeta: null, valid: true }
+  }
+  const server = hasServer ? parseSingleField(m, META_SERVER_KEYS) : null
+  const tool = hasTool ? parseSingleField(m, META_TOOL_KEYS) : null
+  if ((hasServer && !server) || (hasTool && !tool)) {
+    return { present: true, server, tool, bridgeToolFromMeta: null, valid: false }
+  }
+  const metaMatch = tool ? BRIDGE_TITLE.exec(tool) : null
+  const bridgeToolFromMeta = metaMatch ? metaMatch[1] : null
+  if (server && bridgeToolFromMeta && server.toLowerCase() !== BRIDGE_SERVER_NAME) {
+    return { present: true, server, tool, bridgeToolFromMeta, valid: false }
+  }
+  return { present: true, server, tool, bridgeToolFromMeta, valid: true }
 }
 
 /**
  * True for calls to Galaxy Code's own bridge tools, which draw their own
- * timeline items. Matches the server and tool name strictly against the
- * active bridge catalog: titles are often file paths or generic labels such as
- * "MCP Tool Read", and a loose match would wave unrelated calls through.
+ * timeline items. Structured identity fields are evaluated before `title`, and
+ * any conflict or malformed identity fails closed.
  */
 export function isBridgeCall(update: Json, allowedTools?: ReadonlySet<string>): boolean {
   const hasRegisteredTool = (name: string, exactOnly = false): boolean => {
@@ -520,33 +559,155 @@ export function isBridgeCall(update: Json, allowedTools?: ReadonlySet<string>): 
   }
 
   const titleMatch = BRIDGE_TITLE.exec(String(update.title ?? '').trim())
-  if (titleMatch && hasRegisteredTool(titleMatch[1])) return true
+  const titleTool = titleMatch ? titleMatch[1] : null
+  const name = String(update.name ?? '').trim()
+  const nameBridgeMatch = name ? BRIDGE_TITLE.exec(name) : null
+  const rawInfo = parseOptionalWrappedMcp(update.rawInput)
+  const argsInfo = parseOptionalWrappedMcp(update.args)
+  const metaInfo = parseMetaIdentity(update._meta)
 
-  const meta = update._meta
-  if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
-    const m = meta as Json
-    const toolName = String(m.toolName ?? m.tool ?? m.name ?? '').trim()
-    const metaMatch = toolName ? BRIDGE_TITLE.exec(toolName) : null
-    if (metaMatch && hasRegisteredTool(metaMatch[1])) return true
-    const server = String(m.serverName ?? m.mcpServer ?? m.server ?? '').trim().toLowerCase()
-    if (server === BRIDGE_SERVER_NAME && toolName && hasRegisteredTool(toolName)) return true
-  }
-
-  if (String(update.name ?? '').trim() === 'call_mcp_tool') {
+  // 1. Structured call_mcp_tool wrapper identity.
+  if (name === 'call_mcp_tool') {
     const hasRaw = update.rawInput !== undefined
     const hasArgs = update.args !== undefined
     if (!hasRaw && !hasArgs) return false
-    const raw = hasRaw ? parseWrappedMcpIdentity(update.rawInput) : null
-    const args = hasArgs ? parseWrappedMcpIdentity(update.args) : null
-    if (hasRaw && !raw) return false
-    if (hasArgs && !args) return false
-    if (raw && args && (raw.server.toLowerCase() !== args.server.toLowerCase() || raw.tool !== args.tool)) return false
-    const identity = raw ?? args
+    if (hasRaw && (!rawInfo.present || !rawInfo.identity)) return false
+    if (hasArgs && (!argsInfo.present || !argsInfo.identity)) return false
+    if (
+      rawInfo.identity &&
+      argsInfo.identity &&
+      (rawInfo.identity.server.toLowerCase() !== argsInfo.identity.server.toLowerCase() ||
+        rawInfo.identity.tool !== argsInfo.identity.tool)
+    ) {
+      return false
+    }
+    const identity = rawInfo.identity ?? argsInfo.identity
     if (!identity) return false
-    return identity.server.toLowerCase() === BRIDGE_SERVER_NAME && hasRegisteredTool(identity.tool, true)
+    if (identity.server.toLowerCase() !== BRIDGE_SERVER_NAME || !hasRegisteredTool(identity.tool, true)) return false
+    if (metaInfo.present) {
+      if (!metaInfo.valid) return false
+      if (metaInfo.server && metaInfo.server.toLowerCase() !== BRIDGE_SERVER_NAME) return false
+      const metaTool = metaInfo.bridgeToolFromMeta ?? metaInfo.tool
+      if (metaTool && metaTool.toLowerCase() !== identity.tool.toLowerCase()) return false
+    }
+    if (titleTool && titleTool.toLowerCase() !== identity.tool.toLowerCase()) return false
+    return true
   }
 
-  return false
+  // 2. Non-call_mcp_tool carrying wrapped MCP server/tool fields fails closed.
+  if (rawInfo.present || argsInfo.present) return false
+
+  // 3. Structured _meta identity.
+  if (metaInfo.present) {
+    if (!metaInfo.valid) return false
+    let resolvedTool: string | null = null
+    if (metaInfo.bridgeToolFromMeta) {
+      if (metaInfo.server && metaInfo.server.toLowerCase() !== BRIDGE_SERVER_NAME) return false
+      if (!hasRegisteredTool(metaInfo.bridgeToolFromMeta)) return false
+      resolvedTool = metaInfo.bridgeToolFromMeta
+    } else if (metaInfo.server) {
+      if (metaInfo.server.toLowerCase() !== BRIDGE_SERVER_NAME || !metaInfo.tool || !hasRegisteredTool(metaInfo.tool)) {
+        return false
+      }
+      resolvedTool = metaInfo.tool
+    } else {
+      return false
+    }
+    if (titleTool && titleTool.toLowerCase() !== resolvedTool.toLowerCase()) return false
+    if (name) {
+      const nameMatches =
+        (nameBridgeMatch && nameBridgeMatch[1].toLowerCase() === resolvedTool.toLowerCase()) ||
+        name.toLowerCase() === resolvedTool.toLowerCase()
+      if (!nameMatches) return false
+    }
+    return true
+  }
+
+  // 4. Explicit update.name check.
+  if (name) {
+    if (!nameBridgeMatch) return false
+    if (!hasRegisteredTool(nameBridgeMatch[1])) return false
+    if (titleTool && titleTool.toLowerCase() !== nameBridgeMatch[1].toLowerCase()) return false
+    return true
+  }
+
+  // 5. Title-only fallback when no structured identity fields are present.
+  return Boolean(titleTool && hasRegisteredTool(titleTool))
+}
+
+/**
+ * Checks whether a permission request refers to a host-controlled Galaxy bridge call.
+ * A previously recorded bridge `toolCallId` is only honored if the request carries
+ * no identity fields of its own that failed strict `isBridgeCall()` verification.
+ */
+export function isBridgePermissionCall(
+  call: Json,
+  bridgeToolNames: ReadonlySet<string>,
+  bridgeCallIds: ReadonlySet<string>
+): boolean {
+  if (isBridgeCall(call, bridgeToolNames)) return true
+  const callId = String(call.toolCallId ?? '')
+  if (!callId || !bridgeCallIds.has(callId)) return false
+  return (
+    !String(call.name ?? '').trim() &&
+    !parseMetaIdentity(call._meta).present &&
+    !parseOptionalWrappedMcp(call.rawInput).present &&
+    !parseOptionalWrappedMcp(call.args).present &&
+    !String(call.title ?? '').trim()
+  )
+}
+
+function canonicalValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalValue)
+  if (value && typeof value === 'object') {
+    const record = value as Json
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, canonicalValue(record[key])])
+    )
+  }
+  return value
+}
+
+/** Canonical fingerprint for coalescing concurrent identical in-flight ACP permission prompts. */
+export function acpPermissionFingerprint(
+  call: Json,
+  permissionMode: Turn['permissionMode'],
+  cwd: string
+): string {
+  return JSON.stringify([
+    String(call.name ?? ''),
+    String(call.kind ?? ''),
+    String(call.title ?? ''),
+    canonicalValue(call.rawInput ?? null),
+    canonicalValue(call.args ?? null),
+    canonicalValue(call._meta ?? null),
+    canonicalValue(call.locations ?? null),
+    canonicalValue(call.content ?? null),
+    permissionMode,
+    cwd
+  ])
+}
+
+/**
+ * Coalesces only currently in-flight identical permission requests. Settled
+ * decisions are removed immediately so they are never cached or replayed.
+ */
+export function createInFlightPermissionTracker() {
+  const inFlight = new Map<string, Promise<boolean>>()
+  return {
+    run(key: string, evaluate: () => Promise<boolean>): Promise<boolean> {
+      if (!key) return evaluate()
+      const existing = inFlight.get(key)
+      if (existing) return existing
+      const pending = evaluate().finally(() => {
+        if (inFlight.get(key) === pending) inFlight.delete(key)
+      })
+      inFlight.set(key, pending)
+      return pending
+    }
+  }
 }
 
 export function parseAcpUsageUpdate(update: Json): { used?: number; size?: number } {
@@ -719,7 +880,7 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   const skipped = new Set<string>()
   const bridgeToolNames = new Set(connection.handle.toolCatalog.map((tool) => tool.name))
   const bridgeCallIds = new Set<string>()
-  const permissionDecisions = new Map<string, Promise<boolean>>()
+  const inFlightPermissions = createInFlightPermissionTracker()
 
   // Agents also report their calls to Galaxy Code's bridge tools, often titled only by the tool name. The bridge draws
   // its own item, so the agent's item with the same input is dropped, whichever of the two arrives first.
@@ -924,63 +1085,46 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
 
         const callId = String(call.toolCallId ?? '')
         // Bridge tools are approved inside Galaxy Code when they run.
-        if (isBridgeCall(call, bridgeToolNames) || (callId && bridgeCallIds.has(callId))) return select(allow)
+        if (isBridgePermissionCall(call, bridgeToolNames, bridgeCallIds)) return select(allow)
 
         const locations = Array.isArray(call.locations) ? (call.locations as Json[]) : undefined
-        const fingerprint = JSON.stringify([
-          String(call.name ?? ''),
-          String(call.kind ?? ''),
-          String(call.title ?? ''),
-          inputKey(call.rawInput),
-          locations ?? null
-        ])
+        const fingerprint = acpPermissionFingerprint(call, turn.permissionMode, cwd)
         const dedupeKey = callId ? `${callId}\0${fingerprint}` : ''
-        if (dedupeKey && permissionDecisions.has(dedupeKey)) {
-          const allowed = await permissionDecisions.get(dedupeKey)!
-          return select(allowed ? allow : reject)
-        }
-
-        applyToolCall({ ...call, status: 'pending' })
-        const itemId = items.get(callId)
-        if (!itemId) return select(turn.permissionMode === 'full' ? allow : reject)
-        const item = session.item<ToolItem>(itemId)
-        const command = item?.meta?.command ?? ''
-        const kind = item?.tool ?? 'other'
-        const prefix = kind === 'bash' ? commandPrefix(command) : ''
-        const verifiedReadOnly = (call.kind === 'read' || call.kind === 'search') && String(call.name ?? '').trim() !== 'call_mcp_tool'
-        const decisionPromise = gate(session, turn.permissionMode, {
-          itemId,
-          kind,
-          verifiedReadOnly,
-          action: {
-            tool: String(call.kind ?? 'other'),
-            title: String(call.title ?? item?.title ?? ''),
-            working_directory: cwd,
-            ...(locations ? { locations } : {}),
-            ...(command ? { command } : {}),
-            ...(item?.meta?.diffs ? { files: item.meta.diffs.map((d) => ({ path: d.path, patch: d.patch.slice(0, 1500) })) } : {}),
-            input: call.rawInput ?? null
-          },
-          sessionKey: kind === 'bash' ? (prefix ? `bash:${prefix}` : undefined) : kind === 'edit' || kind === 'create' ? 'edit' : `tool:${kind}`,
-          sessionLabel:
-            kind === 'bash'
-              ? prefix
-                ? `Always allow \`${prefix}\` in this chat`
-                : undefined
-              : kind === 'edit' || kind === 'create'
-                ? 'Allow all edits in this chat'
-                : 'Always allow this kind of action in this chat'
-        }).then((verdict) => {
+        const allowed = await inFlightPermissions.run(dedupeKey, async () => {
+          applyToolCall({ ...call, status: 'pending' })
+          const itemId = items.get(callId)
+          if (!itemId) return turn.permissionMode === 'full'
+          const item = session.item<ToolItem>(itemId)
+          const command = item?.meta?.command ?? ''
+          const kind = item?.tool ?? 'other'
+          const prefix = kind === 'bash' ? commandPrefix(command) : ''
+          const verdict = await gate(session, turn.permissionMode, {
+            itemId,
+            kind,
+            action: {
+              tool: String(call.kind ?? 'other'),
+              title: String(call.title ?? item?.title ?? ''),
+              working_directory: cwd,
+              ...(locations ? { locations } : {}),
+              ...(command ? { command } : {}),
+              ...(item?.meta?.diffs ? { files: item.meta.diffs.map((d) => ({ path: d.path, patch: d.patch.slice(0, 1500) })) } : {}),
+              input: call.rawInput ?? null,
+              ...(call.args !== undefined ? { args: call.args } : {})
+            },
+            sessionKey: kind === 'bash' ? (prefix ? `bash:${prefix}` : undefined) : kind === 'edit' || kind === 'create' ? 'edit' : `tool:${kind}`,
+            sessionLabel:
+              kind === 'bash'
+                ? prefix
+                  ? `Always allow \`${prefix}\` in this chat`
+                  : undefined
+                : kind === 'edit' || kind === 'create'
+                  ? 'Allow all edits in this chat'
+                  : 'Always allow this kind of action in this chat'
+          })
           if (verdict.allowed) session.update<ToolItem>(itemId, { status: 'running' })
           return verdict.allowed
         })
-        if (dedupeKey) {
-          permissionDecisions.set(dedupeKey, decisionPromise)
-          decisionPromise.catch(() => {
-            if (permissionDecisions.get(dedupeKey) === decisionPromise) permissionDecisions.delete(dedupeKey)
-          })
-        }
-        return select((await decisionPromise) ? allow : reject)
+        return select(allowed ? allow : reject)
       }
       case 'fs/read_text_file': {
         let text: string
