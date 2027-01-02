@@ -410,6 +410,8 @@ export interface ChatUsage {
   cost: number
   /** Prompt size of the latest request, a rough context gauge. */
   contextTokens: number
+  /** Runtime-reported context window size in tokens (e.g. ACP usage_update.size, Codex modelContextWindow). */
+  contextWindow?: number
   /** Estimated tokens by source in the latest main-agent request; the rest of contextTokens is the conversation. */
   contextBreakdown?: ContextBreakdown
 }

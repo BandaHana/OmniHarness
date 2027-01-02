@@ -594,12 +594,21 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
       }
       case 'result': {
         const usage = message.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } | undefined
-        if (usage) {
+        const modelUsage = (message as { modelUsage?: Record<string, { contextWindow?: number }> }).modelUsage
+        const modelEntries = modelUsage && typeof modelUsage === 'object' ? Object.entries(modelUsage) : []
+        const matched = modelEntries.find(([id]) => id === turn.model.id || id.startsWith(turn.model.id))?.[1]
+          ?? (modelEntries.length === 1 ? modelEntries[0][1] : undefined)
+        const reportedWindow = typeof matched?.contextWindow === 'number' && Number.isFinite(matched.contextWindow) && matched.contextWindow > 0
+          ? matched.contextWindow
+          : undefined
+        if (usage || reportedWindow) {
           session.addUsage(
-            (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
-            usage.output_tokens ?? 0,
+            (usage?.input_tokens ?? 0) + (usage?.cache_read_input_tokens ?? 0) + (usage?.cache_creation_input_tokens ?? 0),
+            usage?.output_tokens ?? 0,
             0,
-            lastContext || undefined
+            lastContext || undefined,
+            true,
+            reportedWindow
           )
         }
         if (message.subtype !== 'success') {

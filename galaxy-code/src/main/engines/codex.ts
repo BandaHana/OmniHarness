@@ -488,8 +488,13 @@ export async function runCodex(session: Session, turn: Turn): Promise<void> {
         if (Array.isArray(params.plan)) showPlan(params.plan as Json[])
         break
       case 'thread/tokenUsage/updated': {
-        const usage = params.tokenUsage as { last?: { inputTokens?: number; outputTokens?: number } } | undefined
-        if (usage?.last) session.addUsage(usage.last.inputTokens ?? 0, usage.last.outputTokens ?? 0, 0, usage.last.inputTokens ?? 0)
+        const usage = params.tokenUsage as { last?: { inputTokens?: number; outputTokens?: number }; modelContextWindow?: number } | undefined
+        const windowSize = typeof usage?.modelContextWindow === 'number' && Number.isFinite(usage.modelContextWindow) && usage.modelContextWindow > 0
+          ? usage.modelContextWindow
+          : undefined
+        if (usage?.last || windowSize) {
+          session.addUsage(usage?.last?.inputTokens ?? 0, usage?.last?.outputTokens ?? 0, 0, usage?.last?.inputTokens ?? undefined, true, windowSize)
+        }
         break
       }
       case 'error': {

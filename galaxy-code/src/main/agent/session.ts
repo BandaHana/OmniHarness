@@ -149,16 +149,20 @@ export class Session {
   }
 
   /** `record` is off when re-adding a worker's totals that were already recorded under its own model. */
-  addUsage(input: number, output: number, cost: number, context?: number, record = true): void {
+  addUsage(input: number, output: number, cost: number, context?: number, record = true, contextWindow?: number): void {
     const usage = this.chat.usage
     if (record) recordUsage(this.chat.modelKey, input, output, cost)
+    const nextWindow = typeof contextWindow === 'number' && Number.isFinite(contextWindow) && Math.round(contextWindow) > 0
+      ? Math.round(contextWindow)
+      : usage.contextWindow
     this.patchChat({
       usage: {
         ...usage,
         inputTokens: usage.inputTokens + input,
         outputTokens: usage.outputTokens + output,
         cost: usage.cost + cost,
-        contextTokens: context ?? usage.contextTokens
+        contextTokens: context ?? usage.contextTokens,
+        ...(nextWindow !== undefined ? { contextWindow: nextWindow } : {})
       }
     })
   }

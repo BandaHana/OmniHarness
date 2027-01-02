@@ -490,10 +490,28 @@ const CONTEXT_PARTS: { key: keyof ContextBreakdown | 'conversation'; label: stri
   { key: 'conversation', label: 'Conversation', color: '#c2502a' }
 ]
 
-const compactTokens = (value: number): string => value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value)
+export function resolveContextSize(
+  usageWindow: number | undefined,
+  configuredWindow: number | null | undefined,
+  used: number
+): number | null {
+  if (typeof usageWindow === 'number' && Number.isFinite(usageWindow) && usageWindow > 0) return usageWindow
+  if (typeof configuredWindow === 'number' && Number.isFinite(configuredWindow) && configuredWindow > 0) return configuredWindow
+  if (used > 200_000) return null
+  return 200_000
+}
+
+const compactTokens = (value: number): string => {
+  if (value >= 1_000_000) {
+    const millions = value / 1_000_000
+    return `${millions % 1 === 0 ? millions.toFixed(0) : millions.toFixed(1)}M`
+  }
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value)
+}
 
 /** The context breakdown opened from the ring: how full the window is and what fills it. */
-function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number; size: number; breakdown?: ContextBreakdown; onClose(): void; anchor: HTMLElement | null }): ReactNode {
+function ContextCard({ used, size, cumulative, breakdown, onClose, anchor }: { used: number; size: number | null; cumulative?: { inputTokens: number; outputTokens: number }; breakdown?: ContextBreakdown; onClose(): void; anchor: HTMLElement | null }): ReactNode {
+  const t = useT()
   // Sits right above the message box, at its full width.
   let box: Element | null | undefined = anchor
   while (box && !box.querySelector('.composer-swap')) box = box.parentElement
@@ -502,18 +520,33 @@ function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number;
   const values = { ...(breakdown ?? { system: 0, tools: 0, rules: 0, skills: 0, mcp: 0, subagents: 0 }), conversation: breakdown ? Math.max(0, used - fixed) : used }
   const total = Math.max(used, fixed)
   const rows = CONTEXT_PARTS.filter((part) => (values[part.key] ?? 0) > 0)
+  const percent = size !== null ? Math.round((total / size) * 100) : null
+  const overWindow = percent !== null && percent > 100
+  const denom = size !== null ? Math.max(size, total) : Math.max(total, 1)
   return (
     <div className="pop-in fixed z-30 rounded-2xl border border-line bg-elev px-5 pb-3 pt-3.5 text-[15px] text-fg" style={rect ? { left: rect.left, width: rect.width, bottom: window.innerHeight - rect.top + 10 } : { right: 16, bottom: 120, width: 560 }}>
       <div className="flex items-center gap-2.5">
-        <span>Context Usage</span>
-        <button type="button" aria-label="Close" title="Close" onClick={onClose} className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg"><Minus size={16} /></button>
+        <span>{t('Context Usage', '上下文用量')}</span>
+        <button type="button" aria-label={t('Close', '关闭')} title={t('Close', '关闭')} onClick={onClose} className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg"><Minus size={16} /></button>
       </div>
       <div className="mt-3 flex items-center text-muted tabular-nums">
-        <span>{Math.round((total / size) * 100)}% Full</span>
-        <span className="ml-auto">~{compactTokens(total)} / {compactTokens(size)} Tokens</span>
+        <span className={overWindow ? 'text-warn font-medium' : undefined}>
+          {percent !== null ? t(`${percent}% Full`, `已用 ${percent}%`) : t('Window size unknown', '窗口上限未知')}
+        </span>
+        <span className="ml-auto">
+          {size !== null ? `~${compactTokens(total)} / ${compactTokens(size)} Tokens` : `~${compactTokens(total)} Tokens`}
+        </span>
       </div>
+      {overWindow && (
+        <div role="status" className="mt-2 rounded-md border border-warn/35 bg-warn/10 px-2.5 py-1.5 text-[12px] text-warn">
+          {t(
+            'Current context exceeds the estimated window limit. The runtime may report a different window size or counting basis.',
+            '当前上下文已超过当前估算窗口上限，可能因运行环境未上报真实窗口或统计口径不同所致。'
+          )}
+        </div>
+      )}
       <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-hover">
-        {rows.map((part) => <span key={part.key} className="h-full rounded-full" style={{ width: `${((values[part.key] ?? 0) / size) * 100}%`, minWidth: 4, background: part.color }} />)}
+        {rows.map((part) => <span key={part.key} className="h-full rounded-full" style={{ width: `${Math.min(100, ((values[part.key] ?? 0) / denom) * 100)}%`, minWidth: 4, background: part.color }} />)}
       </div>
       <div className="mt-3 flex flex-col">
         {rows.map((part) => (
@@ -524,11 +557,20 @@ function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number;
           </div>
         ))}
       </div>
+      {cumulative && (cumulative.inputTokens > 0 || cumulative.outputTokens > 0) && (
+        <div className="mt-2 border-t border-line pt-2 text-[11.5px] text-subtle tabular-nums">
+          {t(
+            `Session cumulative: ${compactTokens(cumulative.inputTokens)} in / ${compactTokens(cumulative.outputTokens)} out (separate from current window)`,
+            `会话累计消耗：输入 ${compactTokens(cumulative.inputTokens)} / 输出 ${compactTokens(cumulative.outputTokens)}（与当前上下文窗口分开统计）`
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-function ContextRing({ used, size, subscription, breakdown }: { used: number; size: number; subscription: string; breakdown?: ContextBreakdown }): ReactNode {
+function ContextRing({ used, size, subscription, cumulative, breakdown }: { used: number; size: number | null; subscription: string; cumulative?: { inputTokens: number; outputTokens: number }; breakdown?: ContextBreakdown }): ReactNode {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -539,16 +581,31 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
     window.addEventListener('keydown', escape)
     return () => { window.removeEventListener('mousedown', outside); window.removeEventListener('keydown', escape) }
   }, [open])
-  const limit = Math.floor(size * 0.9)
-  const ratio = Math.min(1, used / limit)
+  const limit = size !== null ? Math.floor(size * 0.9) : null
+  const ratio = limit !== null ? Math.min(1, used / limit) : 0.25
+  const rawPercent = size !== null ? Math.round((used / size) * 100) : null
   const radius = 6
   const circumference = 2 * Math.PI * radius
   const auto = usesGalaxyTools(subscription)
-  const summary = `Context: ${used.toLocaleString()} of ${size.toLocaleString()} tokens (${Math.round((used / size) * 100)}%)`
-  const hint = auto ? `Compacts automatically at ${limit.toLocaleString()} (90%). Type /compact to do it now.` : subscription === 'Claude' ? 'Type /compact to compact the conversation now.' : ''
+  const summary = size !== null && rawPercent !== null
+    ? t(
+        `Context: ${used.toLocaleString()} of ${size.toLocaleString()} tokens (${rawPercent}%)`,
+        `上下文：${used.toLocaleString()} / ${size.toLocaleString()} tokens（${rawPercent}%）`
+      )
+    : t(
+        `Context: ${used.toLocaleString()} tokens (window size unknown)`,
+        `上下文：${used.toLocaleString()} tokens（窗口上限未知）`
+      )
+  const hint = size !== null && limit !== null
+    ? auto
+      ? t(`Compacts automatically at ${limit.toLocaleString()} (90%). Type /compact to do it now.`, `将在 ${limit.toLocaleString()}（90%）时自动压缩，输入 /compact 可立即压缩。`)
+      : subscription === 'Claude'
+        ? t('Type /compact to compact the conversation now.', '输入 /compact 可立即压缩当前对话。')
+        : ''
+    : ''
   return (
     <span ref={root} className="relative mx-1 flex h-7 w-5 shrink-0 items-center justify-center">
-      {open && <ContextCard used={used} size={size} breakdown={breakdown} anchor={root.current} onClose={() => setOpen(false)} />}
+      {open && <ContextCard used={used} size={size} cumulative={cumulative} breakdown={breakdown} anchor={root.current} onClose={() => setOpen(false)} />}
       <button type="button" aria-label={`${summary}${hint ? `. ${hint}` : ''}`} aria-expanded={open} onClick={() => setOpen(!open)} className="group/ring flex h-7 w-5 items-center justify-center">
       {!open && <span className="pointer-events-none absolute bottom-full right-0 z-30 mb-1 w-max max-w-[280px] rounded-lg border border-line bg-elev px-2.5 py-1.5 text-[12px] leading-snug text-fg opacity-0 shadow-sm transition-opacity group-hover/ring:opacity-100">
         <span className="block tabular-nums">{summary}</span>
@@ -556,7 +613,7 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
       </span>}
       <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
         <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" className="text-line-strong" />
-        <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} className={ratio >= 0.85 ? 'text-warn' : 'text-subtle'} />
+        <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} className={size !== null && ratio >= 0.85 ? 'text-warn' : 'text-subtle'} />
       </svg>
       </button>
     </span>
@@ -564,7 +621,16 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
 }
 
 function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): ReactNode {
-  const { label, description, icon: Icon, tone } = MODES[mode]
+  const t = useT()
+  const { label: rawLabel, description: rawDescription, icon: Icon, tone } = MODES[mode]
+  const label = mode === 'plan' ? t('Plan', '方案对齐') : mode === 'ask' ? t('Ask', '只读问答') : mode === 'multitask' ? t('Multitask', '并行多任务') : rawLabel
+  const description = mode === 'plan'
+    ? t('Research and draft a proposal for approval before building.', '先只读调研并生成待审阅方案，批准后再执行。')
+    : mode === 'ask'
+      ? t('Answer questions with read-only tools. Nothing is changed.', '使用只读工具回答问题，不会修改项目文件。')
+      : mode === 'multitask'
+        ? t('Split the request into tasks that subagents work on in parallel.', '将任务拆分为子任务并行执行。')
+        : rawDescription
   return (
     <span
       title={description}
@@ -575,8 +641,8 @@ function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): Reac
       <span>{label}</span>
       <button
         type="button"
-        title={`Turn off ${label} mode`}
-        aria-label={`Turn off ${label} mode`}
+        title={t(`Turn off ${rawLabel} mode`, `退出${label}模式`)}
+        aria-label={t(`Turn off ${rawLabel} mode`, `退出${label}模式`)}
         onMouseDown={(event) => event.preventDefault()}
         onClick={onClear}
         className="flex h-5 w-5 items-center justify-center rounded-full opacity-80 transition-opacity hover:opacity-100"
@@ -1414,6 +1480,12 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             })}
           </div>
         )}
+        {!edit && mode === 'plan' && (
+          <div role="status" className="flex items-center gap-2 rounded-t-2xl border-b border-accent/20 bg-accent/8 px-3.5 py-1.5 text-[12px] text-fg">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+            <span>{t('Pre-work alignment active · Read-only research first; edits wait for your proposal approval.', '工作前对齐已开启 · 先只读调研并输出方案，经你审阅批准后才会执行修改。')}</span>
+          </div>
+        )}
         <div className="composer-input relative">
         {chipTokens.length > 0 && (
           <div ref={mirror} aria-hidden="true" className={cn('composer-mention-mirror pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-4 pb-1 text-[14px] leading-[1.55] text-fg', centered ? 'pt-3.5' : 'pt-2.5')}>
@@ -1543,7 +1615,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
               submit()
             }
           }}
-          placeholder={agent ? (agent.running ? t('Message this subagent', '向此子 Agent 发送消息') : t('This subagent has finished', '此子 Agent 已完成')) : mode ? MODES[mode].placeholder : compact ? t('Send follow-up', '继续对话') :
+          placeholder={agent ? (agent.running ? t('Message this subagent', '向此子 Agent 发送消息') : t('This subagent has finished', '此子 Agent 已完成')) : mode === 'plan' ? t('Describe your goal — the agent will draft a proposal for your approval before editing', '描述任务目标：Agent 将先调研并生成待审阅方案，批准后再执行') : mode === 'ask' ? t('Ask questions', '输入只读问答问题') : mode === 'multitask' ? t('Describe the tasks', '描述要并行拆分的任务') : compact ? t('Send follow-up', '继续对话') :
             acp && model
               ? chat
                 ? running ? t(`Queue a follow-up for ${model.name}…`, `为 ${model.name} 追加下一条消息…`) : t('Send follow-up', '继续对话')
@@ -1558,6 +1630,17 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             <AddMenu onAdd={insertMention} />
             <span ref={extraSlot} className="composer-extra flex min-w-0 items-center gap-0.5 empty:hidden">
               {mode && <ModeChip mode={mode} onClear={() => { setComposerMode(key, undefined); textarea.current?.focus() }} />}
+              {!edit && !agent && modesAvailable && mode !== 'plan' && (
+                <button
+                  type="button"
+                  onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }}
+                  title={t('Pre-work alignment: research and draft a proposal for approval before editing (⇧Tab)', '工作前对齐：先只读调研并生成待审阅方案，批准后再执行（⇧Tab）')}
+                  className="ml-1 flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-accent/35 bg-accent/8 px-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/15"
+                >
+                  <FileText size={12} />
+                  <span>{t('Align plan', '先对齐方案')}</span>
+                </button>
+              )}
               {/* ACP agents bring their own session options. The model picker shows their model and effort; the rest sit here. */}
               {acp && <AcpOptions inline={compact} />}
             </span>
@@ -1602,7 +1685,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
             {isClaudeRuntimeModel(model) && <ClaudePersistentStatus />}
             {chat && !chat.side && <WorkspaceToggle chat={chat} />}
-            {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
+            {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} cumulative={{ inputTokens: chat.usage.inputTokens, outputTokens: chat.usage.outputTokens }} breakdown={chat.usage.contextBreakdown} size={resolveContextSize(chat.usage.contextWindow, runConfig.context, chat.usage.contextTokens)} subscription={model.subscription} /></span>}
           </div>
         )}
       </div>}
@@ -1614,15 +1697,20 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
       {centered && !edit && modesAvailable && (
         <div className="mt-2.5 flex min-h-6.5 flex-wrap items-center justify-start gap-1.5">
           {mode !== 'plan' && (
-            <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
+            <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={cn(MODE_PILL, 'border-accent/40 bg-accent/8 text-accent hover:bg-accent/15')}>
               {t('Plan a new idea', '制定实施计划')}
-              <kbd className="font-sans text-[11px] text-subtle">⇧Tab</kbd>
+              <kbd className="font-sans text-[11px] opacity-75">⇧Tab</kbd>
             </button>
           )}
           {supportedModes.includes('multitask') && mode !== 'multitask' && (
             <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
               {t('Multitask', '并行多任务')}
             </button>
+          )}
+          {mode !== 'plan' && (
+            <span className="ml-1 text-[11.5px] text-subtle">
+              {t('Tip: Align on a proposal first, then approve to Build', '建议：先「制定实施计划」对齐方案，确认批准后再 Build 执行')}
+            </span>
           )}
         </div>
       )}
