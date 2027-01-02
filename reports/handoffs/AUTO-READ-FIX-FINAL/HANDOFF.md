@@ -12,6 +12,8 @@
 | P1-2 | 非 Bridge ACP 调用仅凭 `kind === 'read' \| 'search'` 就设置 `verifiedReadOnly` | 移除 `acp.ts` `session/request_permission` 中的 `verifiedReadOnly` 赋值，非 Bridge ACP 调用完整保留原有 `gate()` 审批流程（不信任外部运行时自报 kind）；同时加固 `approval.ts` `extractReadPaths()` 同步检查 `action.args`。 |
 | P1-3 | 审批结果缓存覆盖非只读操作，且指纹未包含 `args` | 新增递归键排序 `canonicalValue()` 与 `acpPermissionFingerprint()`（覆盖 `name`、`kind`、`title`、`rawInput`、`args`、`_meta`、`locations`、`content`、`permissionMode`、`cwd`）；用 `createInFlightPermissionTracker()` 替代原结果缓存，仅合并**并发中的相同在途请求**，并在 `.finally()` 立即清理，结算后绝不复用任何审批决定。 |
 
+- **补充加固（`d2edf87`）**：`isBridgeCall()` 增加 `{ allowTitleFallback?: boolean }` 选项；`isBridgePermissionCall()` 与 `applyToolCall()` 的 `bridgeCallIds` 记录均传 `{ allowTitleFallback: false }`，纯标题匹配仅保留用于时间线展示去重；`session/request_permission` 在非 bridge 路径先清理 `skipped` 并以 `allowTitleDedupe = false` 调用 `applyToolCall`，确保纯标题权限请求始终进入 `gate()`。
+
 ## 2. 修改文件
 
 - `galaxy-code/src/main/engines/acp.ts`
@@ -22,12 +24,12 @@
 ## 3. 自动化与真实 `agy acp 1.6.7` 验收结果
 
 - **TypeScript (`npm run typecheck`)**：exit 0，通过。
-- **全量 Vitest (`npm test`)**：exit 0，**59 passed \| 1 skipped (60)**，**403 passed \| 2 skipped (405)**，0 failed。
+- **全量 Vitest (`npm test`)**：exit 0，**59 passed \| 1 skipped (60)**，**404 passed \| 2 skipped (406)**，0 failed。
 - **Electron 构建 (`npm run build`)**：exit 0，通过（嵌套沙箱下 `computer-helper.swift` 打印非致命缓存警告）。
 - **启动器测试 (`node --test tests/open-omniharness.test.mjs`)**：exit 0，**6/6 通过**。
 - **Diff 检查 (`git diff --check`)**：exit 0，通过。
 - **真实 `agy acp 1.6.7` 复验（Auto 模式、无 OpenRouter key）**：
-  - 连续 6 次工作区 `Read`/`List`/`Grep`/`Glob`：**0 次审批**（修复前 `72e90e1` 为 6 次），0 条重复伪造 `bash` 项（10 条工具项 = 4 条 schema 读 + 6 条真实 bridge 调用），3 个 token 全部准确返回。
+  - 连续 6 次工作区 `Read`/`List`/`Grep`/`Glob`：**0 次审批**（修复前 `72e90e1` 为 6 次），0 条重复伪造 `bash` 项（6 条真实 bridge 调用），3 个 token 全部准确返回。
   - 工作区外 `../outside/secret.txt` + 符号链接越界 `escape.txt`：**2 次审批**（各 1 次，均拒绝，`leakedSecret: false`）。
   - 工作区 `Edit alpha.txt`：**1 次审批**（拒绝，`alphaUnchanged: true`）。
 
@@ -36,8 +38,8 @@
 ## 4. Git 状态与提交
 
 - 分支：`fix/auto-read-approval`（`main` 基线 `72e90e1`）
-- 本轮代码提交：`fcc55af` (`fcc55af2cd7f4802a8b8efc7e04b745402353775`)
-- 前序提交：`9b335ba`（首轮修复）、`4e8efd4`（首轮报告与证据）
+- 本轮代码提交：`d2edf87`（限制纯标题匹配仅用于时间线去重，严禁作为审批放行依据）
+- 前序提交：`9b335ba`（首轮修复）、`4e8efd4`（首轮报告与证据）、`fcc55af`（三项 P1 加固）、`5ae55a3`（P1 报告与证据）
 - 本轮报告与证据提交：紧随其后的独立 `docs(auto-read-fix-final)` 提交
 
 ## 5. 剩余风险与合并建议

@@ -9,9 +9,11 @@
     "previous_branch_commit": "4e8efd4",
     "previous_code_commit": "9b335ba",
     "branch": "fix/auto-read-approval",
-    "code_commit": "fcc55af",
-    "code_commit_full": "fcc55af2cd7f4802a8b8efc7e04b745402353775",
+    "code_commit": "d2edf87",
+    "code_commit_full": "d2edf87da5e7c0d5bfb549a58ee4812fed360a97",
+    "previous_final_code_commit": "fcc55af",
     "p1_fixes_completed": 3,
+    "title_fallback_restricted_to_display_dedupe": true,
     "before_fix_live_reads_approvals": 6,
     "after_fix_final_live_reads_approvals": 0,
     "after_fix_final_live_outside_and_symlink_approvals": 2,
@@ -19,7 +21,7 @@
     "vitest_files_passed": 59,
     "vitest_files_skipped": 1,
     "vitest_files_total": 60,
-    "vitest_passed": 403,
+    "vitest_passed": 404,
     "vitest_skipped": 2,
     "vitest_failed": 0,
     "typecheck": "passed",
@@ -48,6 +50,7 @@
   ],
   "deliverables": [
     "fcc55af",
+    "d2edf87",
     "reports/agents/integration/AUTO-READ-FIX-FINAL.json",
     "reports/handoffs/AUTO-READ-FIX-FINAL/HANDOFF.md",
     "reports/evidence/AUTO-READ-FIX-FINAL/live-after-fix-final-reads.json",
@@ -75,7 +78,7 @@
       "files_passed": 59,
       "files_skipped": 1,
       "files_total": 60,
-      "passed": 403,
+      "passed": 404,
       "skipped": 2,
       "failed": 0,
       "not_run": 0,
@@ -112,7 +115,7 @@
         "after_fix_final_6_workspace_reads": {
           "status": "passed",
           "approval_count": 0,
-          "tool_item_count": 10,
+          "tool_item_count": 6,
           "duplicate_fake_bash_items": 0,
           "tokens_returned": true,
           "evidence": "reports/evidence/AUTO-READ-FIX-FINAL/live-after-fix-final-reads.json"
@@ -140,8 +143,8 @@
   },
   "git": {
     "branch": "fix/auto-read-approval",
-    "commit": "fcc55af",
-    "commit_full": "fcc55af2cd7f4802a8b8efc7e04b745402353775",
+    "commit": "d2edf87",
+    "commit_full": "d2edf87da5e7c0d5bfb549a58ee4812fed360a97",
     "base_commit": "72e90e1",
     "working_tree_clean": true,
     "uncommitted_changes": []
@@ -153,5 +156,5 @@
     "Manual Electron GUI click-through with Antigravity was not executed; real verification used the production runAcp/bridge/runTool/gate stack directly against agy acp 1.6.7.",
     "Standard sandbox causes computer-helper.swift clang module cache warning during prebuild (non-fatal, pre-existing)."
   ],
-  "next_action": "等待项目所有者审查 fix/auto-read-approval（代码提交 fcc55af）及最终报告，决定是否合并至 main。不自动合并 main、不推送 GitHub、不启动 B8。"
+  "next_action": "已按用户指令完成纯标题匹配限制（d2edf87）与复验，合并至 main 后停止，不推送 GitHub、不启动 B8。"
 }

@@ -17,7 +17,7 @@
       "files_passed": 59,
       "files_skipped": 1,
       "files_total": 60,
-      "tests_passed": 403,
+      "tests_passed": 404,
       "tests_skipped": 2,
       "tests_failed": 0,
       "skip_reason": "governedOpenCode.test.ts requires explicit OMNI_TEST_OPENCODE opt-in; 1 non-macOS case skipped in restrictedSandbox.test.ts."
@@ -45,6 +45,7 @@
     "cli": "agy acp 1.6.7",
     "before_fix_reads_approvals": 6,
     "after_fix_final_reads_approvals": 0,
+    "after_fix_final_reads_tool_items": 6,
     "after_fix_final_outside_and_symlink_approvals": 2,
     "after_fix_final_edit_approvals": 1,
     "all_passed": true
