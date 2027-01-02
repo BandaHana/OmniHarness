@@ -91,7 +91,7 @@ node --test tests/open-omniharness.test.mjs
 
 [源码快照](snapshots/) 中的 `custom-api-setup.patch` 对应默认开发版，`ui-03-redesign.patch` 是基于较早功能版本的中文界面预览。两份补丁独立使用，不能叠加。安装包仍待验证。
 
-[旧预览源码归档](https://github.com/BandaHana/OmniHarness/tree/archive/local-previews/candidates) 保留了快照之后的本地界面变化。[试用反馈修复](https://github.com/BandaHana/OmniHarness/tree/fix/b75-dogfood) 基于统一开发版，独立于 C4。
+[旧预览源码归档](https://github.com/BandaHana/OmniHarness/tree/2624d64c7354a91b98e62802ed8603d01662dfaa/candidates) 保留了快照之后的本地界面变化。[试用反馈修复](https://github.com/BandaHana/OmniHarness/tree/1261602cd3af449be055c1793e3821dacbc9bad5) 基于统一开发版，独立于 C4。
 
 ## 许可
 
