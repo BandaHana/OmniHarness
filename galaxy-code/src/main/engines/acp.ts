@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { AcpAgents, type AcpAgentSpec } from '@shared/acp-registry'
 import { ACCOUNT_LABELS, type AccountId, type AgentMode, type AcpConfigChoice, type AcpConfigOption, type FileDiff, type TaskEntry, type ToolItem, type ToolKind, type ToolMeta } from '@shared/types'
@@ -14,17 +14,20 @@ import { ALL_TOOLS, type ToolDef, type ToolEnv } from '../tools'
 import { makeDiff } from '../tools/diff'
 import { displayPath, errorMessage, isImagePath, oneLine, resolvePath, truncateEnd, which } from '../util'
 import { RpcError, RpcProcess } from './jsonrpc'
-import { observeRuntimeCapabilities } from '../omniharness/runtime/capabilityRegistry'
+import { hostExecutionEvent } from '../omniharness/governance/events'
+import { runtimeCapabilityRegistry } from '../omniharness/runtime/capabilityRegistry'
 import { opaqueFingerprint, readAcpLaunchPermissions } from '../omniharness/runtime/capabilityModel'
 import { readRestrictedText, restrictedReadSupported, verifyReadBoundary, type ReadBoundary } from '../omniharness/runtime/restrictedRead'
-import { RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools } from '../omniharness/runtime/restrictedPolicy'
+import { governedOpenCodeConfig, isRestrictedExternalPermission, RESTRICTED_OPENCODE_CONFIG, restrictedBridgeTools, restrictedTaskPermission, type RestrictedTaskPermission } from '../omniharness/runtime/restrictedPolicy'
+import { prepareRestrictedLaunch } from '../omniharness/runtime/restrictedSandbox'
+import { realpath } from 'node:fs/promises'
 import { verifyRestrictedWorktree } from '../services/git'
 import type { AcpLaunchPermissions } from '@shared/omniharness'
 
 type Json = Record<string, unknown>
 
 /** Every Galaxy Code tool, lent to ACP agents, which pick between them and their own. */
-const ACP_TOOLS: ToolDef[] = ALL_TOOLS
+const ACP_TOOLS: ToolDef[] = ALL_TOOLS.filter((tool) => tool.name !== 'Memory')
 
 export function acpAgent(id: AccountId): AcpAgentSpec | null {
   return AcpAgents.find((agent) => agent.ID === id) ?? null
@@ -88,6 +91,15 @@ export async function acpLaunch(id: AccountId, mode: Turn['permissionMode']): Pr
   const found = await acpCommand(id)
   if (!found) throw new Error(`${agent.DisplayName} CLI was not found. Install it${agent.Runner ? ` or ${agent.Runner.Command}` : ''}, or set its path in Settings → ACP agents.`)
   return { command: found.command, args: [...found.prefix, ...launch.args], env: launch.env }
+}
+
+/** Restricted launches use an installed executable and never install or run a package runner. */
+async function restrictedOpenCodeLaunch(): Promise<{ command: string; args: string[] }> {
+  const found = await acpCommand('opencode')
+  if (!found) throw new Error('Install the OpenCode CLI before using Restricted OpenCode.')
+  const command = await which(found.command)
+  if (!command) throw new Error('Restricted OpenCode requires an installed executable.')
+  return { command, args: [...found.prefix, ...requireAgent('opencode').Args] }
 }
 
 // Session config options
@@ -224,12 +236,15 @@ export function probeAcpOptions(id: AccountId, cwd: string, fresh = false): Prom
   const probe = (async () => {
     // Metadata discovery has no task or host services. Do not start OpenCode in a user's
     // project (or home folder) just to populate the model picker.
-    const scratch = id === 'opencode' ? await mkdtemp(join(tmpdir(), 'omni-acp-options-')) : null
+    const scratch = id === 'opencode' ? await realpath(await mkdtemp(join(tmpdir(), 'omni-acp-options-'))) : null
     let rpc: RpcProcess | undefined
     try {
-      const launch = await acpLaunch(id, 'ask')
-      if (scratch) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
-      const probeCwd = scratch ?? cwd
+      const probeCwd = scratch ? join(scratch, 'workspace') : cwd
+      if (scratch) await mkdir(probeCwd)
+      const launch = scratch
+        ? await prepareRestrictedLaunch({ ...await restrictedOpenCodeLaunch(), root: probeCwd,
+          state: join(scratch, 'state'), config: RESTRICTED_OPENCODE_CONFIG })
+        : await acpLaunch(id, 'ask')
       rpc = new RpcProcess({ ...launch, cwd: probeCwd, strict: true })
       await rpc.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'galaxy-code', title: 'Galaxy Code', version: '2.0.0' } }, 30000)
       const opened = await rpc.request<Json>('session/new', { cwd: probeCwd, mcpServers: [] }, 60000)
@@ -275,6 +290,7 @@ interface Connection {
 interface RestrictedConnection {
   readonly boundary: ReadBoundary
   readonly workspaceId: string
+  readonly permission?: RestrictedTaskPermission
   active: boolean
   verified: boolean
 }
@@ -338,10 +354,21 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
   if (existing) disposeAcp(session.id)
 
   const label = ACCOUNT_LABELS[account]
-  const launch = await acpLaunch(account, mode)
-  if (restricted) launch.env.OPENCODE_CONFIG_CONTENT = RESTRICTED_OPENCODE_CONFIG
-  const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS) : ACP_TOOLS, env, restricted ? {
+  const launch = restricted
+    ? await prepareRestrictedLaunch({
+      ...await restrictedOpenCodeLaunch(), root: restricted.boundary.root,
+      state: join(await realpath(store.dataDir), 'omniharness', 'runtime-state',
+        restricted.permission ? randomUUID() : restricted.workspaceId),
+      source: session.chat.worktree!.restricted!.repoRoot,
+      worktreesParent: dirname(restricted.boundary.root),
+      config: restricted.permission ? governedOpenCodeConfig(restricted.permission) : RESTRICTED_OPENCODE_CONFIG,
+      governed: !!restricted.permission
+    })
+    : await acpLaunch(account, mode)
+  const handle = await bridge.register(restricted ? restrictedBridgeTools(ACP_TOOLS, restricted.permission) : ACP_TOOLS, env, restricted ? {
     runtimeId: 'opencode-acp', taskId: session.id, workspaceId: restricted.workspaceId,
+    permission: restricted.permission,
+    execution: env.execution ? { taskId: env.execution.taskId, generation: env.execution.generation } : undefined,
     isActive: () => restricted.active && connections.get(session.id)?.restricted === restricted
   } : undefined)
   const clientCapabilities = { fs: { readTextFile: !restricted || restrictedReadSupported, writeTextFile: !restricted }, terminal: false }
@@ -349,6 +376,7 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
     try {
       await verifyReadBoundary(restricted.boundary)
       if (env.signal.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before launch.')
+      env.execution?.assertActive()
     } catch (err) {
       handle.dispose()
       throw err
@@ -361,7 +389,10 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
     env: launch.env,
     strict: true
   })
+  const stopStarting = () => rpc.kill()
+  if (restricted) env.signal.addEventListener('abort', stopStarting, { once: true })
   try {
+    if (env.signal.aborted) throw new Error('ACP startup cancelled.')
     const init = await rpc.request<Json>(
       'initialize',
       {
@@ -402,7 +433,14 @@ async function connect(account: AccountId, session: Session, env: ToolEnv, mode:
   } catch (err) {
     handle.dispose()
     rpc.kill()
+    if (env.execution) {
+      const closed = await rpc.waitForClose(3000)
+      env.noteRuntimeExit?.(closed)
+      await env.execution.record(hostExecutionEvent('acp.process', closed ? 'closed' : 'unknown', { directChild: true }), true)
+    }
     throw new Error(`Could not start ${label}: ${errorMessage(err)}`)
+  } finally {
+    env.signal.removeEventListener('abort', stopStarting)
   }
 }
 
@@ -431,15 +469,37 @@ function titleFor(kindName: string, rawTitle: string, path: string): string {
 }
 
 const BRIDGE_TOOL_NAMES = ACP_TOOLS.map((t) => t.name).join('|')
-const BRIDGE_TITLE = new RegExp(`^(?:mcp__)?${BRIDGE_SERVER_NAME}(?:__|[_.:/ ])(?:${BRIDGE_TOOL_NAMES})$`, 'i')
+const BRIDGE_TOOL_NAME_SET = new Set(ACP_TOOLS.map((t) => t.name.toLowerCase()))
+const BRIDGE_TITLE = new RegExp(
+  `^(?:mcp\\s+tool\\s*[:/-]?\\s*)?(?:mcp[_-]{1,2})?${BRIDGE_SERVER_NAME}(?:\\s*(?:__|[_.:/-])\\s*|\\s+)(?:${BRIDGE_TOOL_NAMES})$`,
+  'i'
+)
 
 /**
  * True for calls to Galaxy Code's own bridge tools, which draw their own
- * timeline items. Matches the tool name exactly: titles are often file paths,
- * and a loose match would wave real edits through without approval.
+ * timeline items. Matches the server and tool name strictly: titles are often
+ * file paths, and a loose match would wave real edits through without approval.
  */
-function isBridgeCall(update: Json): boolean {
-  return BRIDGE_TITLE.test(String(update.title ?? '').trim())
+export function isBridgeCall(update: Json): boolean {
+  if (BRIDGE_TITLE.test(String(update.title ?? '').trim())) return true
+  const meta = update._meta
+  if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
+    const m = meta as Json
+    const toolName = String(m.toolName ?? m.tool ?? m.name ?? '').trim()
+    if (toolName && BRIDGE_TITLE.test(toolName)) return true
+    const server = String(m.serverName ?? m.mcpServer ?? m.server ?? '').trim().toLowerCase()
+    if (server === BRIDGE_SERVER_NAME && toolName && BRIDGE_TOOL_NAME_SET.has(toolName.toLowerCase())) return true
+  }
+  return false
+}
+
+export function parseAcpUsageUpdate(update: Json): { used?: number; size?: number } {
+  const rawUsed = Number(update.used ?? 0)
+  const rawSize = Number(update.size ?? update.contextWindow ?? update.context_window ?? update.limit ?? 0)
+  return {
+    ...(Number.isFinite(rawUsed) && rawUsed > 0 ? { used: Math.round(rawUsed) } : {}),
+    ...(Number.isFinite(rawSize) && rawSize > 0 ? { size: Math.round(rawSize) } : {})
+  }
 }
 
 /** A call's input in a fixed key order, to match an agent's report of a call with the bridge's; empty for no input. */
@@ -484,7 +544,7 @@ const MODE_PATTERNS: Record<'ask' | 'plan', RegExp> = {
 const MODE_NOTES: Record<AgentMode, string> = {
   multitask: '<mode>Multitask: split this request into independent tasks and give each to its own subagent with the galaxy Agent tool, all in one turn so they run in parallel. Then collect their reports with the galaxy Message tool (action wait) and answer from them.</mode>',
   ask: '<mode>Ask: answer with read-only actions. Do not create, edit or delete files, and do not run commands that change anything.</mode>',
-  plan: '<mode>Plan: research and write a plan for this request before building it. Do not change project files; give the plan in your reply.</mode>'
+  plan: '<mode>Plan: research read-only and write a complete plan for this request before building it. Do not change project files; if galaxy.Edit is available, save the structured plan to plan.md in the chat artifacts folder, and give a concise summary in your reply for user review and approval.</mode>'
 }
 
 /** The agent's own session mode that matches Galaxy Code's Ask or Plan, if it has one. */
@@ -505,7 +565,6 @@ export async function runAcp(account: AccountId, session: Session, turn: Turn): 
 }
 
 async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Promise<void> {
-  const label = ACCOUNT_LABELS[account]
   let restricted: RestrictedConnection | undefined
   if (account === 'opencode') {
     if (turn.mode) throw new Error('Restricted OpenCode currently supports worktree execution. Use Galaxy Native for Ask, Plan or Multitask.')
@@ -515,23 +574,55 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
       throw new Error('Restricted OpenCode requires a verified independent Git worktree.')
     }
     const boundary = await verifyRestrictedWorktree(project, session.id, worktree)
-    restricted = { boundary, workspaceId: worktree.restricted.workspaceId, active: false, verified: true }
+    const permission = restrictedTaskPermission(turn)
+    if (permission && turn.proposalBinding?.executionWorktreeId !== worktree.restricted.workspaceId) {
+      throw new Error('Restricted OpenCode task does not match the approved worktree.')
+    }
+    restricted = { boundary, workspaceId: worktree.restricted.workspaceId, permission, active: false, verified: true }
     // Full access and remembered broad grants do not apply to this external connection.
     if (turn.permissionMode !== 'ask') session.notice('info', 'Restricted OpenCode uses per-request permission decisions for external operations. The runtime itself controls enforcement.')
     turn = { ...turn, permissionMode: 'ask' }
   }
   const ctx = await gatherContext(session, {
-    permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode,
+    permissionMode: turn.permissionMode, modelName: turn.model.name, ultra: turn.ultra && !turn.mode, mode: turn.mode,
     ...(restricted ? { restrictedRead: (path: string) => readRestrictedText(restricted!.boundary, path) } : {})
   })
   const cwd = ctx.cwd
   if (restricted && cwd !== restricted.boundary.root) throw new Error('Restricted OpenCode worktree changed before launch.')
-  const env: ToolEnv = { session, cwd, signal: turn.signal, permissionMode: turn.permissionMode, skills: ctx.skills }
+  const execution = turn.execution
+  const env: ToolEnv = { session, cwd, signal: turn.signal, proposalSignal: turn.proposalSignal, execution, runtimeId: 'opencode-acp',
+    permissionMode: turn.permissionMode, skills: ctx.skills, noteRuntimeExit: turn.noteRuntimeExit }
   const connection = await connect(account, session, env, turn.permissionMode, restricted)
   if (connection.idleTimer) clearTimeout(connection.idleTimer)
   const { rpc } = connection
-  const assertActive = (params: Json): void => {
-    if (restricted && (!restricted.active || turn.signal.aborted || session.removed ||
+  const abortSetup = () => { if (restricted) rpc.kill() }
+  if (restricted) turn.signal.addEventListener('abort', abortSetup, { once: true })
+  if (restricted?.permission) turn.proposalSignal?.addEventListener('abort', abortSetup, { once: true })
+  try {
+    if (turn.signal.aborted && restricted) throw new Error('Restricted OpenCode was stopped during setup.')
+    await promptAcpTurn(account, session, turn, ctx, connection, abortSetup)
+  } finally {
+    turn.signal.removeEventListener('abort', abortSetup)
+    turn.proposalSignal?.removeEventListener('abort', abortSetup)
+    if (restricted) {
+      restricted.active = false
+      if (connections.get(session.id) === connection) disposeAcp(session.id)
+      rpc.kill()
+      if (execution) {
+        const closed = await rpc.waitForClose(3000)
+        turn.noteRuntimeExit?.(closed)
+        await execution.record(hostExecutionEvent('acp.process', closed ? 'closed' : 'unknown', { directChild: true }), true)
+      }
+    }
+  }
+}
+
+async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, ctx: Awaited<ReturnType<typeof gatherContext>>, connection: Connection, abortSetup: () => void): Promise<void> {
+  const label = ACCOUNT_LABELS[account]
+  const { rpc, restricted, cwd } = connection
+  const execution = turn.execution
+  const assertActive = async (params: Json): Promise<void> => {
+    if (restricted && (!restricted.active || turn.signal.aborted || turn.proposalSignal?.aborted || session.removed ||
         connections.get(session.id) !== connection || !connection.sessionId || params.sessionId !== connection.sessionId ||
         session.chat.worktree?.restricted?.workspaceId !== restricted.workspaceId ||
         session.chat.worktree.restricted.taskId !== session.id ||
@@ -539,10 +630,14 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
         session.chat.worktree.path !== restricted.boundary.root)) {
       throw new RpcError('Restricted ACP request has no active matching session.', -32603)
     }
+    if (turn.execution) {
+      await turn.execution.validate(session, cwd, 'opencode-acp')
+      turn.execution.assertActive()
+    }
   }
-  const observeCapabilities = (): void => {
+  const observeCapabilities = () => {
     if (account !== 'opencode' || !connection.sessionId) return
-    observeRuntimeCapabilities('opencode-acp', {
+    return runtimeCapabilityRegistry.observe('opencode-acp', {
       session, turn, cwd, tools: connection.handle.toolCatalog,
       externalMcpCount: connection.externalMcpCount, externalMcpFingerprint: connection.externalMcpFingerprint,
       protocolCapabilities: connection.capabilities, reportedAgentVersion: connection.reportedAgentVersion,
@@ -556,6 +651,7 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
         ...(restricted ? { restrictedPolicy: {
           readHandlerEnabled: restrictedReadSupported, writeHandlerEnabled: false,
           bridgeAllowlist: connection.handle.toolCatalog.map((tool) => tool.name),
+          ...(restricted.permission ? { taskPermission: restricted.permission, hostEditOnly: true } : {}),
           workspaceId: restricted.workspaceId, worktreeVerified: restricted.verified, active: restricted.active
         } } : {})
       }
@@ -666,6 +762,13 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
         break
       case 'tool_call':
       case 'tool_call_update':
+        if (execution && restricted?.active && (rawParams as Json).sessionId === connection.sessionId &&
+            connections.get(session.id) === connection) {
+          const kind = typeof update.kind === 'string' && Object.hasOwn(KIND_MAP, update.kind) ? update.kind : 'other'
+          const status = typeof update.status === 'string' && ['pending', 'in_progress', 'completed', 'failed'].includes(update.status) ? update.status : 'reported'
+          execution.report({ eventType: 'AgentActivity', source: 'acp-runtime', evidence: 'reported',
+            operation: `acp.tool.${kind}`, status, result: null, filePath: null, metadata: {} })
+        }
         applyToolCall(update)
         break
       case 'plan': {
@@ -706,8 +809,8 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
         break
       }
       case 'usage_update': {
-        const used = Number(update.used ?? 0)
-        if (used > 0) session.addUsage(0, 0, 0, used)
+        const { used, size } = parseAcpUsageUpdate(update)
+        if (used !== undefined || size !== undefined) session.addUsage(0, 0, 0, used, true, size)
         break
       }
       default:
@@ -728,10 +831,20 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
           option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : { outcome: { outcome: 'cancelled' } }
 
         if (restricted) {
-          assertActive(params)
+          await assertActive(params)
           const once = options.find((option) => option?.kind === 'allow_once' && typeof option.optionId === 'string')
           const denied = options.find((option) => (option?.kind === 'reject_once' || option?.kind === 'reject_always') && typeof option.optionId === 'string')
-          if (!once) return select(denied)
+          if (restricted.permission || isRestrictedExternalPermission(call, restricted.boundary.root)) {
+            await execution?.record(hostExecutionEvent('acp.permission', 'denied', {
+              taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+              permissionScope: restricted.permission ?? 'legacy', reason: 'native-operation-denied', authority: 'host'
+            }), true)
+            return select(denied)
+          }
+          if (!once) {
+            await execution?.record(hostExecutionEvent('acp.permission', 'denied'), true)
+            return select(denied)
+          }
           // External reports cannot grant host authorization or suppress a user decision.
           applyToolCall({ ...call, status: 'pending' })
           const itemId = items.get(String(call.toolCallId ?? '')) ?? session.add<ToolItem>({
@@ -742,7 +855,10 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
           const decision = await session.requestApproval(itemId, {
             source: 'ask', reason: 'OpenCode requests permission for its own operation. The external runtime controls enforcement.'
           })
-          assertActive(params)
+          await assertActive(params)
+          await execution?.record(hostExecutionEvent('acp.permission', decision.allowed ? 'allowed' : 'denied', { itemId }))
+          await assertActive(params)
+          execution?.assertActive()
           return select(decision.allowed ? once : denied)
         }
 
@@ -783,7 +899,7 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
       case 'fs/read_text_file': {
         let text: string
         if (restricted) {
-          assertActive(params)
+          await assertActive(params)
           if ((params.line !== undefined && (!Number.isSafeInteger(params.line) || Number(params.line) < 1)) ||
               (params.limit !== undefined && (!Number.isSafeInteger(params.limit) || Number(params.limit) < 0))) {
             throw new RpcError('Invalid file read range.', -32602)
@@ -791,9 +907,13 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
           try {
             text = await readRestrictedText(restricted.boundary, params.path)
           } catch {
+            await execution?.record(hostExecutionEvent('acp.fs.read_text_file', 'denied'), true)
             throw new RpcError('Restricted ACP file read denied.', -32603)
           }
-          assertActive(params)
+          await assertActive(params)
+          await execution?.record(hostExecutionEvent('acp.fs.read_text_file', 'completed', {}, relative(cwd, resolve(cwd, String(params.path)))))
+          await assertActive(params)
+          execution?.assertActive()
         } else {
           const path = resolvePath(cwd, String(params.path ?? ''))
           text = await readFile(path, 'utf8')
@@ -805,7 +925,19 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
         return { content: lines.slice(line - 1, limit !== undefined ? line - 1 + limit : undefined).join('\n') }
       }
       case 'fs/write_text_file': {
-        if (restricted) throw new RpcError(`Method not supported: ${method}`, -32601)
+        if (restricted) {
+          if (execution) {
+            try {
+              await assertActive(params)
+              await execution.record(hostExecutionEvent('acp.fs.write_text_file', 'denied', {
+                taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+                permissionScope: restricted.permission ?? 'legacy', reason: 'native-write-disabled', authority: 'host'
+              }), true)
+            }
+            catch { /* The hard denial also applies to stale or unauditable requests. */ }
+          }
+          throw new RpcError(`Method not supported: ${method}`, -32601)
+        }
         const path = resolvePath(cwd, String(params.path ?? ''))
         await mkdir(dirname(path), { recursive: true })
         await writeFile(path, String(params.content ?? ''), 'utf8')
@@ -819,11 +951,14 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
   // Session setup
 
   if (!connection.sessionId) {
+    if (restricted?.permission && !(connection.capabilities.mcpCapabilities as Json | undefined)?.http) {
+      throw new Error('Governed OpenCode requires HTTP MCP support to avoid spawning a subprocess.')
+    }
     const servers = mcpServerList(connection.handle.url, connection.capabilities, !!restricted)
     connection.externalMcpCount = servers.length - 1
     connection.externalMcpFingerprint = opaqueFingerprint(servers.slice(1).map((server) => [server.name, server.type ?? 'stdio']))
     connection.bridgeTransport = servers[0].type === 'http' ? 'http' : 'stdio'
-    const saved = session.doc.engine.acpAccount === account &&
+    const saved = !turn.execution && session.doc.engine.acpAccount === account &&
       (!restricted || session.doc.engine.restrictedAcpBindingId === restricted.workspaceId) ? session.doc.engine.acpSessionId : undefined
     const open = async (): Promise<Json & { sessionId?: string }> => {
       if (saved && connection.capabilities.loadSession) {
@@ -890,28 +1025,45 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
     others.push(attachment.path)
   }
   const note = others.length ? `\n\nAttached files:\n${others.map((p) => `- ${p}`).join('\n')}` : ''
-  const systemPrompt = restricted ? restrictedAcpSystemPrompt(ctx, connection.handle.toolCatalog.map((tool) => tool.name)) :
+  const systemPrompt = restricted ? restrictedAcpSystemPrompt(ctx, connection.handle.toolCatalog.map((tool) => tool.name), restricted.permission) :
     acpSystemPrompt(ctx, ACP_TOOLS.map((t) => t.name))
   prompt.unshift({ type: 'text', text: [systemPrompt, inlineMentionsBlock(turn.mentions), modeNote, (turn.text || 'See the attached files.') + note].filter(Boolean).join('\n\n') })
 
-  const onAbort = (): void => rpc.notify('session/cancel', { sessionId })
-  turn.signal.addEventListener('abort', onAbort, { once: true })
+  let cancelDeadline: ReturnType<typeof setTimeout> | undefined
+  let expire!: () => void
+  const cancelled = new Promise<null>((resolve) => { expire = () => resolve(null) })
+  const onAbort = (): void => {
+    if (cancelDeadline) return
+    rpc.notify('session/cancel', { sessionId })
+    cancelDeadline = setTimeout(expire, 5000)
+  }
   let failure: string | null = null
   try {
     if (restricted) {
       await verifyReadBoundary(restricted.boundary)
-      if (turn.signal.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before prompting.')
+      if (turn.signal.aborted || turn.proposalSignal?.aborted || session.removed) throw new Error('Restricted OpenCode was stopped before prompting.')
       restricted.active = true
-      observeCapabilities()
+      const snapshot = observeCapabilities()
+      if (execution) {
+        if (!snapshot) throw new Error('Missing active ACP capability snapshot.')
+        await execution.start(snapshot, opaqueFingerprint([connection.capabilityConnectionId, sessionId]), cwd)
+        execution.assertActive()
+      }
     }
-    const result = await Promise.race([
-      rpc.request<{ stopReason?: string }>('session/prompt', { sessionId, prompt }),
-      new Promise<{ stopReason: string }>((resolve) => {
-        // Give a cancelled agent a moment to wind down, then stop waiting.
-        turn.signal.addEventListener('abort', () => setTimeout(() => resolve({ stopReason: 'cancelled' }), 5000), { once: true })
-      })
-    ])
+    if (turn.signal.aborted) throw new Error('ACP prompt cancelled before launch.')
+    turn.signal.removeEventListener('abort', abortSetup)
+    turn.proposalSignal?.removeEventListener('abort', abortSetup)
+    turn.signal.addEventListener('abort', onAbort, { once: true })
+    turn.proposalSignal?.addEventListener('abort', onAbort, { once: true })
+    const send = (memory: string) => rpc.request<{ stopReason?: string }>('session/prompt', {
+      sessionId, prompt: memory ? [{ type: 'text', text: 'Authorized project memory for this turn:\n' + memory }, ...prompt] : prompt
+    })
+    const result = await Promise.race([turn.dispatchMemory ? turn.dispatchMemory(send) : send(''), cancelled])
+    if (turn.signal.aborted && execution) await execution.record(hostExecutionEvent('acp.cancel',
+      result ? 'responded' : 'timeout'), true)
+    if (!result) return
     if (result.stopReason === 'refusal') failure = `${label} declined to continue.`
+    else if (execution && result.stopReason !== 'end_turn' && !turn.signal.aborted) failure = `${label} did not complete the execution turn.`
     else if (result.stopReason === 'max_tokens') session.notice('error', 'The response hit the model output limit and was cut off.')
     else if (result.stopReason === 'max_turn_requests') session.notice('error', `${label} reached its step limit. Send a message to continue.`)
   } catch (err) {
@@ -920,6 +1072,8 @@ async function runAcpTurn(account: AccountId, session: Session, turn: Turn): Pro
     }
   } finally {
     turn.signal.removeEventListener('abort', onAbort)
+    turn.proposalSignal?.removeEventListener('abort', onAbort)
+    clearTimeout(cancelDeadline)
     writer.end()
     if (restricted) {
       restricted.active = false

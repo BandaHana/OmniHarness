@@ -36,13 +36,13 @@ async function readManifest(chatId: string, id: string): Promise<Manifest> {
 const lastManifest = new Map<string, Manifest>()
 
 /** Records the folder's current state and returns the snapshot id, or null when it is too large to track. */
-export async function snapshot(chatId: string, root: string): Promise<string | null> {
+export async function snapshot(chatId: string, root: string, fresh = false): Promise<string | null> {
   const files = await fg('**/*', { cwd: root, dot: true, onlyFiles: true, followSymbolicLinks: false, ignore: SKIPPED, suppressErrors: true, stats: true })
   if (files.length > MAX_FILES) return null
   const base = dir(chatId)
   await mkdir(join(base, 'blobs'), { recursive: true })
   await mkdir(join(base, 'snapshots'), { recursive: true })
-  const previous = lastManifest.get(chatId) ?? {}
+  const previous = fresh ? {} : lastManifest.get(chatId) ?? {}
   const manifest: Manifest = {}
   for (const file of files) {
     const size = file.stats?.size ?? 0
@@ -92,4 +92,15 @@ export async function restoreFiles(chatId: string, root: string, id: string, pat
 export async function removeCheckpoints(chatId: string): Promise<void> {
   lastManifest.delete(chatId)
   await rm(dir(chatId), { recursive: true, force: true })
+}
+
+/** Read only the paths actually represented in both saved manifests.
+ * Missing entries may have been skipped and cannot establish absence or unchanged state. */
+export async function checkpointEvidence(chatId: string, before: string, after: string, paths: string[]) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(chatId) || !/^cp_[a-zA-Z0-9_-]+$/.test(before) || !/^cp_[a-zA-Z0-9_-]+$/.test(after)) {
+    throw new Error('Invalid checkpoint identity.')
+  }
+  const [a, b] = await Promise.all([readManifest(chatId, before), readManifest(chatId, after)])
+  const valid = (value: Entry | undefined) => value && /^[a-f0-9]{40}$/.test(value.hash) ? value.hash : null
+  return paths.map((path) => ({ path, before: valid(a[path]), after: valid(b[path]) }))
 }

@@ -1,5 +1,5 @@
 import type {
-  CapabilityRoute, CapabilityRoutes, HostConfiguration, ProtocolReport, RuntimeId
+  CapabilityRoute, CapabilityRoutes, HostConfiguration, ProtocolReport, RuntimeId, RuntimeType
 } from '@shared/omniharness'
 import type { Session, Turn } from '../../agent/session'
 import type { ToolDef } from '../../tools/types'
@@ -10,6 +10,8 @@ export interface RuntimeObservation {
   readonly turn: Pick<Turn, 'mode' | 'permissionMode'>
   readonly cwd: string
   readonly tools: readonly Pick<ToolDef, 'name' | 'kind'>[]
+  readonly codex?: NonNullable<HostConfiguration['codex']>
+  readonly claude?: NonNullable<HostConfiguration['claude']>
   readonly acp?: NonNullable<HostConfiguration['acp']>
   readonly externalMcpCount?: number
   readonly externalMcpFingerprint?: string
@@ -20,7 +22,7 @@ export interface RuntimeObservation {
 
 export interface RuntimeAdapter {
   readonly runtimeId: RuntimeId
-  readonly runtimeType: 'native' | 'acp'
+  readonly runtimeType: RuntimeType
   readonly profile: 'managed' | 'restricted'
   configuration(observation?: RuntimeObservation): HostConfiguration
   protocolReport(observation?: RuntimeObservation): ProtocolReport | null
@@ -116,18 +118,18 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
         ['Approval is conditional on the resolved path.'])),
     route('fileWriteCapability', `${prefix}.edit`, plan ? 'unsupported' : 'host-controlled', plan ? 'none' : 'host',
       plan ? 'disabled' : toolAvailability(config, 'Edit'), plan ? 'none' : 'pre-operation',
-      'main/tools/fs.ts#editTool.approval; main/tools/index.ts#artifactOnly',
+      'main/tools/fs.ts#prepareEdit; main/tools/index.ts#runTool',
       [...gateLimits, 'Ordinary project patch only; artifact edits have separate rules.'],
       plan ? 'none' : 'host', bridge ? 'both' : 'execution'),
     route('fileWriteCapability', `${prefix}.artifact-edit`, 'restricted', 'host', toolAvailability(config, 'Edit'),
-      'none', 'main/tools/fs.ts#editTool.beforeApproval; main/tools/index.ts#artifactOnly',
-      ['Free Markdown artifact writes may occur before ordinary edit approval.']),
+      'pre-operation', 'main/tools/fs.ts#prepareEdit; main/tools/editPaths.ts#commitEditChanges',
+      ['The approval exemption covers verified current-chat artifact additions and updates. Mixed patches use the ordinary gate. Physical path rechecks cannot make multi-file changes atomic.']),
     gated('fileWriteCapability', 'Delete', 'delete', 'main/tools/fs.ts#deleteTool.approval'),
     route('fileWriteCapability', `${prefix}.notebook-in-workspace`, 'host-controlled', 'host', toolAvailability(config, 'EditNotebook'),
       'none', 'main/tools/fs.ts#notebookTool.approval', ['In-workspace edits skip the approval gate.']),
     gated('fileWriteCapability', 'EditNotebook', 'notebook-outside-workspace', 'main/tools/fs.ts#notebookTool.approval'),
-    route('fileWriteCapability', `${prefix}.memory`, 'host-controlled', 'host', toolAvailability(config, 'Memory'),
-      'none', 'main/tools/galaxy.ts#memoryTool.execute', ['Memory writes do not request tool approval.']),
+    route('fileWriteCapability', `${prefix}.memory`, 'unsupported', 'none', 'disabled',
+      'none', 'main/tools/galaxy.ts#memoryTool.execute', ['Memory tool only suggests notes. Saving requires separate Main confirmation.']),
     gated('externalToolControl', 'Bash', 'bash-launch', 'main/tools/shell.ts#bashTool.approval',
       ['Gate covers the command request; individual subprocess operations are not inspected.']),
     delegated('fileWriteCapability', 'Bash', 'main/tools/shell.ts#startShell',
@@ -140,8 +142,13 @@ function galaxyRoutes(config: HostConfiguration, bridge: boolean): RouteDefiniti
       ['Desktop actions can affect files outside the workspace.']),
     delegated('externalToolControl', 'Browser', 'main/tools/galaxy.ts#browserTool.execute',
       ['Browser effects are not covered by file-level approval.']),
-    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host', config.acp?.restrictedPolicy ? 'disabled' : 'enabled', 'pre-operation',
-      'main/tools/index.ts#runTool; main/agent/approval.ts#gate', gateLimits),
+    route('hostApprovalCapability', `${prefix}.gate`, 'host-controlled', 'host',
+      config.acp?.restrictedPolicy ? (config.acp.restrictedPolicy.active &&
+        config.acp.restrictedPolicy.taskPermission === 'controlled-edit' && config.acp.restrictedPolicy.hostEditOnly &&
+        config.acp.restrictedPolicy.bridgeAllowlist.includes('Edit') ? 'enabled' : 'disabled') : 'enabled', 'pre-operation',
+      'main/tools/index.ts#runTool; main/agent/approval.ts#gate',
+      config.acp?.restrictedPolicy?.taskPermission === 'controlled-edit' && config.acp.restrictedPolicy.hostEditOnly
+        ? ['Controlled Edit requires a fresh host approval for each operation.'] : gateLimits),
     route('externalToolControl', `${prefix}.catalog`, 'restricted', 'host', config.tools === null ? 'unknown' : 'enabled',
       'pre-operation', bridge ? 'main/services/bridge.ts#register' : 'main/tools/index.ts#toolsForMode',
       [config.acp?.restrictedPolicy ? 'Restricted Bridge validates the active connection, task, worktree and tool name before runTool.' :
@@ -223,7 +230,10 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
           bridgeAllowlist: [...new Set(acp.restrictedPolicy.bridgeAllowlist.filter((name) => BUILT_INS.includes(name)))].sort(),
           workspaceId: acp.restrictedPolicy.workspaceId,
           worktreeVerified: verified,
-          active: acp.restrictedPolicy.active && acp.connected && verified
+          active: acp.restrictedPolicy.active && acp.connected && verified,
+          ...(acp.restrictedPolicy.taskPermission ? {
+            taskPermission: acp.restrictedPolicy.taskPermission, hostEditOnly: acp.restrictedPolicy.hostEditOnly === true
+          } : {})
         } } : {})
       } : null
     }
@@ -237,13 +247,20 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
 
   routes(config: HostConfiguration): readonly RouteDefinition[] {
     const policy = config.acp?.restrictedPolicy
+    const governed = !!policy?.taskPermission && policy.hostEditOnly === true
     // The host policy and actual handler availability are independent of the initialize advertisement.
     const fileServiceAvailability: CapabilityRoute['availability'] = config.acp === null
       ? 'unknown' : config.acp.connected ? 'enabled' : 'disabled'
     const own = (group: keyof CapabilityRoutes, name: string) =>
-      route(group, `acp.external.${name}`, 'runtime-controlled', 'runtime', 'unknown', 'runtime-policy', null,
-        ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'], 'runtime', 'both',
-        { executionOwner: name === 'shell' ? 'external-process' : 'runtime' })
+      route(group, `acp.external.${name}`, governed && (name === 'write' || name === 'shell') ? 'unsupported' : 'runtime-controlled',
+        governed && (name === 'write' || name === 'shell') ? 'none' : 'runtime',
+        governed && (name === 'write' || name === 'shell') ? 'disabled' : 'unknown',
+        governed && (name === 'write' || name === 'shell') ? 'pre-operation' : 'runtime-policy', null,
+        governed && (name === 'write' || name === 'shell')
+          ? ['Governed native writes and subprocesses are denied by the process sandbox. Controlled edits use the host Bridge.']
+          : ['OpenCode manages this behavior; actual enforcement by the external process is unverified.'], 'runtime', 'both',
+        { executionOwner: name === 'shell' ? 'external-process' : 'runtime',
+          enforcementAuthority: governed && (name === 'write' || name === 'shell') ? 'operating-system' : 'runtime' })
     return [
       ...galaxyRoutes(config, true),
       route('fileReadCapability', 'acp.fs.read_text_file', policy ? 'restricted' : 'host-controlled', 'host',
@@ -285,6 +302,58 @@ export class OpenCodeAcpAdapter implements RuntimeAdapter {
       route('sessionResumeCapability', 'acp.session.new', 'runtime-controlled', 'runtime',
         config.acp?.sessionEstablished ? 'enabled' : 'unknown', 'none',
         'main/engines/acp.ts#runAcp', ['Session setup path exists; a session ID alone does not prove model execution.'])
+    ]
+  }
+}
+
+export class CodexRuntimeAdapter implements RuntimeAdapter {
+  readonly runtimeId = 'codex-app-server'
+  readonly runtimeType = 'app-server'
+  readonly profile = 'managed'
+
+  configuration(observation?: RuntimeObservation): HostConfiguration {
+    return { ...configuration(observation), ...(observation?.codex ? { codex: observation.codex } : {}) }
+  }
+
+  protocolReport(): null { return null }
+
+  routes(config: HostConfiguration): readonly RouteDefinition[] {
+    const external = { operationOrigin: 'external-runtime' } as const
+    return [
+      route('fileReadCapability', 'codex.sandbox.read', 'runtime-controlled', 'runtime',
+        config.codex?.threadReadOnly ? 'enabled' : 'unknown', 'runtime-policy', 'main/engines/codex.ts', [], 'runtime', 'both', external),
+      route('fileWriteCapability', 'codex.host.Edit', 'host-controlled', 'host',
+        toolAvailability(config, 'Edit'), 'pre-operation', 'main/tools/fs.ts', ['Workspace only. Each edit requires confirmation.'], 'host', 'execution', external),
+      route('hostApprovalCapability', 'codex.host.approval', 'host-controlled', 'host',
+        toolAvailability(config, 'Edit'), 'pre-operation', 'main/omniharness/governance/executionGovernance.ts', [], 'host', 'execution', external),
+      route('eventReportingCapability', 'codex.turn.events', 'runtime-controlled', 'runtime',
+        config.codex?.threadReadOnly ? 'enabled' : 'unknown', 'post-observation', 'main/engines/codex.ts', [], 'runtime', 'both', external)
+    ]
+  }
+}
+
+export class ClaudeRuntimeAdapter implements RuntimeAdapter {
+  readonly runtimeId = 'claude-agent-sdk'
+  readonly runtimeType = 'agent-sdk'
+  readonly profile = 'managed'
+
+  configuration(observation?: RuntimeObservation): HostConfiguration {
+    return { ...configuration(observation), ...(observation?.claude ? { claude: observation.claude } : {}) }
+  }
+
+  protocolReport(): null { return null }
+
+  routes(config: HostConfiguration): readonly RouteDefinition[] {
+    const external = { operationOrigin: 'external-runtime' } as const
+    return [
+      route('fileReadCapability', 'claude.host.read', 'host-controlled', 'host',
+        config.claude?.hostToolsOnly ? 'enabled' : 'unknown', 'pre-operation', 'main/engines/claudeGoverned.ts',
+        ['Host reads during governed turns.'], 'host', 'both', external),
+      route('fileWriteCapability', 'claude.host.Edit', 'host-controlled', 'host',
+        toolAvailability(config, 'Edit'), 'pre-operation', 'main/tools/fs.ts',
+        ['Workspace only. Each edit requires confirmation.'], 'host', 'execution', external),
+      route('hostApprovalCapability', 'claude.host.approval', 'host-controlled', 'host',
+        toolAvailability(config, 'Edit'), 'pre-operation', 'main/omniharness/governance/executionGovernance.ts', [], 'host', 'execution', external)
     ]
   }
 }

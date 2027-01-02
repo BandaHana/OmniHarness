@@ -96,9 +96,9 @@ export function modelKey(subscription: string, id: string): string {
   return `${subscription}:${id}`
 }
 
-/** Whether Galaxy Code's own engine and tools run the subscription: its own models, and Codex on the ChatGPT login. */
+/** Whether Galaxy Code's own engine and tools run the subscription. */
 export function usesGalaxyTools(subscription: Subscription | null | undefined): boolean {
-  return subscription === 'Default' || subscription === 'Codex'
+  return subscription === 'Default'
 }
 
 function pickDefaultEffort(spec: AgentModelSpec): Effort | null {
@@ -287,7 +287,7 @@ export function resolveModels(settings: Pick<Settings, 'customModels' | 'customP
     ...AgentModel.filter((spec) => !spec.Hidden).map((spec) => fromSpec(spec, disabled, enabled)),
     ...AcpAgents.map((agent) => fromAcpAgent(agent.DisplayName)),
     ...settings.customModels.filter((custom) => !ACP_ACCOUNTS.includes(SUBSCRIPTION_ACCOUNT[custom.subscription] ?? '')).map((custom) => fromCustom(custom, disabled)),
-    ...settings.customProviders.filter((provider) => provider.enabled && provider.api !== 'decisions' && provider.api !== 'images').flatMap((provider) => provider.models.map((model) => fromCustom({ name: model, id: customModelId(provider.id, model), subscription: 'Default' }, disabled)))
+    ...settings.customProviders.filter((provider) => provider.enabled && provider.api !== 'decisions' && provider.api !== 'images').flatMap((provider) => provider.models.map((model) => fromCustom({ name: `${model} (${provider.name})`, id: customModelId(provider.id, model), subscription: 'Default' }, disabled)))
   ]) {
     if (seen.has(model.key)) continue
     seen.add(model.key)

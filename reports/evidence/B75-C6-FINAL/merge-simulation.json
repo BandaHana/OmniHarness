@@ -1,0 +1,39 @@
+{
+  "target_branch": "main",
+  "target_commit": "ebfd2a5",
+  "source_branch": "fix/b75-c6-final",
+  "source_code_commit": "80d3c425a29c8332e9362a2d9a45f4947c489f8d",
+  "merge_base": "69ca4354f84db19eb1b525b550e436a88e4885d9",
+  "contains_c6_commit": "a1c1fbd233b79ec676678864cef6af4ca981fb35",
+  "c6_is_ancestor": true,
+  "main_only_commits": 2,
+  "source_only_commits_at_code_commit": 43,
+  "main_changed_files_since_merge_base": [
+    "AGENTS.md",
+    "README.md",
+    "reports/agents/integration/B75-DOCS-SYNC-20270101.json",
+    "reports/handoffs/B75-DOCS-SYNC-20270101/HANDOFF.md"
+  ],
+  "overlapping_files": [],
+  "correction_to_c6_plan": "C6 INTEGRATION_PLAN.md inaccurately listed AGENTS.md and README.md as two-sided merge conflicts; verified comm -12 shows 0 overlapping files and git merge --no-commit --no-ff succeeds cleanly with exit 0.",
+  "simulation_method": "Isolated git clone --no-hardlinks in <TEST_WORKSPACE>; git merge --no-commit --no-ff FETCH_HEAD; temp repo removed afterwards.",
+  "merge_exit_code": 0,
+  "conflicts": [],
+  "verified_hashes": {
+    "AGENTS_md_matches_main_sha256": "b77b72dfd7e7e5065dcd1bc1d855fde143642825a2763cf0eb28e3225abfb8ae",
+    "README_md_matches_main_sha256": "8c8f06a03bf13a07147d738172064e9a3e4557f6e368377bb892a09d956b9a7f",
+    "Open_OmniHarness_command_matches_final_sha256": "7d000ff7c1a02fe60c41ec93fbae1d9ec39fd7306bba23b6681332387554c5dc",
+    "merged_galaxy_code_tree_matches_80d3c42": "290922dc0a8b7c73364d15c57fcc78c54d2ad3d6"
+  },
+  "docs_sync_preserved": true,
+  "launcher_test_in_merged_tree": {
+    "command": "node --test tests/open-omniharness.test.mjs",
+    "exit_code": 0,
+    "passed": 6,
+    "failed": 0
+  },
+  "git_diff_check_in_merged_tree": {
+    "exit_code": 0
+  },
+  "formal_merge_performed": false
+}

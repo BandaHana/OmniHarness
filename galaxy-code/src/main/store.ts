@@ -261,6 +261,11 @@ class Store {
     }, 250)
   }
 
+  /** Read-only search projection. Loading a historical chat must not change its cached state. */
+  peekChatItems(chatId: string): ChatDoc['items'] {
+    return (this.docs.get(chatId) ?? readJson<ChatDoc>(join(this.dir, 'chats', `${chatId}.json`), { items: [], engine: {} })).items ?? []
+  }
+
   doc(chatId: string): ChatDoc {
     let doc = this.docs.get(chatId)
     if (!doc) {

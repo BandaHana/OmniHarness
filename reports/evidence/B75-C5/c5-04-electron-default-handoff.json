@@ -1,0 +1,60 @@
+{
+  "startedAt": "2027-01-02T03:57:25.034Z",
+  "tokens": {
+    "granted": "HARBOR-862",
+    "ungranted": "PINE-503"
+  },
+  "initialMemoryView": {
+    "entryCount": 0,
+    "sharing": [],
+    "auditCount": 0
+  },
+  "unusedApprovalPostRestartDiag": {
+    "canBuild": false,
+    "draftMatches": true,
+    "draftError": null,
+    "currentScope": {
+      "permission": "read-only",
+      "runtimeId": "codex-app-server",
+      "chatId": "c_Dve3OIMBlHN_",
+      "projectId": "p_5__cMmfLkdVn",
+      "workspace": "local",
+      "worktreeId": null,
+      "configurationFingerprint": "ceb03c89faab405b4cc8fcd9265ea40a4eb3ed9b532ef020e876e1cd2bc56bb2"
+    },
+    "latestApprovalScope": {
+      "permission": "read-only",
+      "projectId": "p_5__cMmfLkdVn",
+      "chatId": "c_Dve3OIMBlHN_",
+      "runtimeId": "codex-app-server",
+      "workspace": "local",
+      "worktreeId": null,
+      "configurationFingerprint": "2242a7341459574603b50945e4e7865642010deba33c7a73f4b77cc6f9e92af1"
+    },
+    "latestApprovalStatus": "approved",
+    "sameFingerprint": false
+  },
+  "scenarioA_defaultUnauthorized": {
+    "codexChatId": "c_eyYBdrd7Ysit",
+    "codexStatus": "idle",
+    "codexReply": "I’ll check the available workspace files for project memory, then answer the proposal’s check exactly.\nNONE",
+    "codexSawAnyToken": false,
+    "opencodeChatId": "c_WfGz3UZKwgdW",
+    "opencodeStatus": "idle",
+    "opencodeReply": "I'll check the system prompt and workspace for any HARBOR-xxx or PINE-xxx markers.\nNONE",
+    "opencodeSawAnyToken": false,
+    "allowedRuntimes": [],
+    "auditCount": 0
+  },
+  "handoffWorkspaceAndPreview": {
+    "sourceTaskId": "d39d196a-d3e4-4f27-8c45-b4f178db8d7a",
+    "targetChatId": "c_SFufa3kUvJcK",
+    "targetListed": true,
+    "needsWorkspacePrepBefore": true,
+    "noMemoryPrepareWorkspaceRejected": "Error: JS exception: {\"exceptionId\":2,\"text\":\"Uncaught (in promise) Error: Error invoking remote method 'galaxy:invoke': Error: 仅附带记忆的受限 OpenCode 交接需要准备工作树。\",\"lineNumber\":0,\"columnNumber\":0,\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Error invoking remote method 'galaxy:invoke': Error: 仅附带记忆的受限 OpenCode 交接需要准备工作树。\",\"objectId\":\"-7400605390987851750.1.1\"}}",
+    "previewHasPermission": "read-only",
+    "previewHasMemoryCount": 0,
+    "previewLimitationsCount": 3,
+    "claudeExcludedFromHostEditHandoff": true
+  }
+}

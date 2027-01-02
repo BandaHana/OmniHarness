@@ -43,13 +43,19 @@ function fixture(t) {
   return { root, addApp, launch }
 }
 
-test('a bare launch starts the custom API candidate from outside the repository', (t) => {
+test('a bare launch prefers the unified galaxy-code app even when candidates exist', (t) => {
   const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'galaxy-code'))
+  const unified = addApp(join(root, 'galaxy-code'))
+  addApp(join(root, 'candidates/ui-03-redesign/galaxy-code'))
+  addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
+  const result = launch()
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(result.stdout.includes(`npm: run dev in ${unified}\n`))
+})
+
+test('when root galaxy-code is absent, falls back to custom-api-setup first', (t) => {
+  const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
-  addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
-  addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
-  addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
   addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
   const latest = addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
   const result = launch()
@@ -57,7 +63,7 @@ test('a bare launch starts the custom API candidate from outside the repository'
   assert.ok(result.stdout.includes(`npm: run dev in ${latest}\n`))
 })
 
-test('project memory remains the first launch fallback', (t) => {
+test('project memory remains the next fallback when custom-api-setup is absent', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
   const app = addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
@@ -66,65 +72,38 @@ test('project memory remains the first launch fallback', (t) => {
   assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
 })
 
-test('Claude Build remains a launch fallback', (t) => {
-  const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
-  const app = addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
-  const result = launch()
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
-})
-
-test('Codex Build remains a launch fallback', (t) => {
-  const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
-  const app = addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
-  const result = launch()
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
-})
-
-test('the Codex read-only candidate remains a launch fallback', (t) => {
+test('Claude Build, Codex Build, Codex read-only, and UI-02 remain launch fallbacks', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
-  const app = addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
-  const result = launch()
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
+  const ro = addApp(join(root, 'candidates/codex-app-server-read-only/galaxy-code'))
+  assert.ok(launch().stdout.includes(`npm: run dev in ${ro}\n`))
+  const codex = addApp(join(root, 'candidates/codex-app-server-build/galaxy-code'))
+  assert.ok(launch().stdout.includes(`npm: run dev in ${codex}\n`))
+  const claude = addApp(join(root, 'candidates/claude-agent-sdk-build/galaxy-code'))
+  assert.ok(launch().stdout.includes(`npm: run dev in ${claude}\n`))
 })
 
-test('an earlier local workspace starts the UI candidate', (t) => {
+test('an explicit directory can launch original candidates or custom worktrees', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'galaxy-code'))
-  const app = addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
-  const result = launch()
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
-})
-
-test('a fresh checkout starts its own application', (t) => {
-  const { root, addApp, launch } = fixture(t)
-  const app = addApp(join(root, 'galaxy-code'))
-  const result = launch()
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
-})
-
-test('an explicit checkout or app directory can override the default', (t) => {
-  const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
-  const app = addApp(join(root, 'worktrees/development branch/galaxy-code'))
-  for (const target of ['worktrees/development branch', app]) {
-    const result = launch(target)
+  const customApi = addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
+  const ui03 = addApp(join(root, 'candidates/ui-03-redesign/galaxy-code'))
+  const branchApp = addApp(join(root, 'worktrees/development branch/galaxy-code'))
+  for (const [arg, expected] of [
+    ['candidates/custom-api-setup', customApi],
+    ['candidates/ui-03-redesign', ui03],
+    ['worktrees/development branch', branchApp],
+    [branchApp, branchApp]
+  ]) {
+    const result = launch(arg)
     assert.equal(result.status, 0, result.stderr)
-    assert.ok(result.stdout.includes(`npm: run dev in ${app}\n`))
+    assert.ok(result.stdout.includes(`npm: run dev in ${expected}\n`))
   }
 })
 
 test('invalid paths and missing dependencies are reported before npm runs', (t) => {
   const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'galaxy-code'))
-  addApp(join(root, 'candidates/ui-02-polish/galaxy-code'), false)
+  addApp(join(root, 'galaxy-code'), false)
   const missingDependencies = launch()
   assert.equal(missingDependencies.status, 1)
   assert.match(missingDependencies.stderr, /npm ci/)

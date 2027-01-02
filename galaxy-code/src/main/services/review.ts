@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
-import { open } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { open, realpath, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
 import { parsePatch } from 'diff'
 import type { FileDiff } from '@shared/types'
 import type { ReviewCommit, ReviewOptions } from '@shared/api'
-import { isReviewBinaryPath, isReviewTextDiff } from '@shared/review'
+import { isReviewBinaryPath, isReviewTextDiff, type TaskReviewEvidence } from '@shared/review'
 import { diffFromUnified, makeDiff } from '../tools/diff'
 import { gitInfo, repoRoots } from './git'
 import { looksBinary } from '../util'
@@ -46,8 +47,12 @@ async function parallelMap<T, R>(values: T[], limit: number, work: (value: T) =>
 async function untrackedDiff(cwd: string, path: string): Promise<FileDiff | null> {
   if (isReviewBinaryPath(path)) return null
   const absolute = resolve(cwd, path)
-  const file = await open(absolute, 'r').catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error
+  // Git may list a symlink as untracked. Never read its target for a diff.
+  const root = await realpath(cwd).catch(() => null)
+  const canonical = await realpath(absolute).catch(() => null)
+  if (!root || !canonical || canonical !== resolve(root, path) || !canonical.startsWith(root + sep)) return null
+  const file = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT' && error.code !== 'ELOOP') throw error
     return null
   })
   if (!file) return null
@@ -56,7 +61,7 @@ async function untrackedDiff(cwd: string, path: string): Promise<FileDiff | null
     const { bytesRead } = await file.read(sample, 0, sample.length, 0)
     if (looksBinary(sample.subarray(0, bytesRead))) return null
     const diff = makeDiff(absolute, null, await file.readFile('utf8'))
-    return isReviewTextDiff(diff) ? diff : null
+    return isReviewTextDiff(diff) ? { ...diff, gitSource: 'untracked' } : null
   } finally {
     await file.close()
   }
@@ -139,8 +144,70 @@ async function loadReview(cwd: string, options?: ReviewOptions): Promise<{ isRep
   return { isRepo: true, diffs: results.flatMap((result) => result.diffs) }
 }
 
-async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ isRepo: boolean; diffs: FileDiff[] }> {
-  if (!(await gitInfo(cwd)).isRepo) return { isRepo: false, diffs: [] }
+interface RepoReview { isRepo: boolean; diffs: FileDiff[]; discoveredPaths?: string[] }
+
+export async function readTaskReview(cwd: string, baseCommit: string | null): Promise<{
+  isRepo: boolean; diffs: FileDiff[]; evidence: TaskReviewEvidence
+}> {
+  const evidence: TaskReviewEvidence = { status: 'incomplete', comparison: 'unknown', unpreviewedPaths: [] }
+  const result = { isRepo: false, diffs: [] as FileDiff[], evidence }
+  if (!(await stat(cwd).then(info => info.isDirectory(), () => false))) {
+    evidence.status = 'unavailable'
+    return result
+  }
+  try {
+    result.isRepo = (await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim() === 'true'
+    if (!result.isRepo) {
+      evidence.status = 'not-git'
+      return result
+    }
+  } catch (error) {
+    // Do not describe Git failures (permissions, corruption, missing executable) as clean.
+    if (error instanceof Error && /not a git repository/i.test(error.message)) evidence.status = 'not-git'
+    return result
+  }
+  try {
+    const fixed = baseCommit && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(baseCommit)
+    const base = fixed ? await git(cwd, ['rev-parse', '--verify', '--end-of-options', baseCommit + '^{commit}']).then(v => v.trim(), () => '') : ''
+    let comparison = base
+    if (base) evidence.comparison = 'task-base'
+    else {
+      comparison = await git(cwd, ['rev-parse', '--verify', 'HEAD^{commit}']).then(v => v.trim(), () => '')
+      if (comparison) evidence.comparison = 'current-head'
+      else {
+        const headRef = (await git(cwd, ['symbolic-ref', '--quiet', 'HEAD'])).trim()
+        if (!headRef || (await git(cwd, ['for-each-ref', '--format=%(refname)', headRef])).trim()) return result
+        // Git's empty tree describes the current unborn index/worktree only;
+        // it is not a snapshot of the task start. No object is written.
+        comparison = (await git(cwd, ['hash-object', '-t', 'tree', '--', process.platform === 'win32' ? 'NUL' : '/dev/null'])).trim()
+        evidence.comparison = 'empty-tree'
+      }
+    }
+    const review = await loadRepoReview(cwd, { mode: 'branch', base: comparison }, true, true)
+    result.diffs = review.diffs.filter(diff => diff.patch.length > 0)
+    const paths = new Set(review.discoveredPaths)
+    const updateUnpreviewed = () => {
+      const previewed = new Set(result.diffs.map(diff => relative(cwd, diff.path)))
+      evidence.unpreviewedPaths = [...paths].filter(path => !previewed.has(path)).sort()
+    }
+    updateUnpreviewed()
+    // Index or unstaged changes can cancel out in a net diff. Inventory them
+    // too so an empty net patch cannot hide a changed index or working tree.
+    const flags = ['--relative', '--no-renames', '--no-ext-diff', '--no-textconv', '--name-only', '-z', '--', '.']
+    for (const args of [['diff', '--cached', ...flags], ['diff', ...flags]]) {
+      for (const path of (await git(cwd, args)).split('\0').filter(Boolean)) paths.add(path)
+      updateUnpreviewed()
+    }
+    if (base) evidence.status = 'complete'
+  } catch {
+    // A failed enumeration or comparison is never a confirmed clean result.
+    evidence.status = 'incomplete'
+  }
+  return result
+}
+
+async function loadRepoReview(cwd: string, options?: ReviewOptions, includeUntracked = true, taskEvidence = false): Promise<RepoReview> {
+  if (!taskEvidence && !(await gitInfo(cwd)).isRepo) return { isRepo: false, diffs: [] }
   const mode = options?.mode ?? 'uncommitted'
   const flags = ['--relative', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--no-quiet', '--no-exit-code', '--src-prefix=a/', '--dst-prefix=b/']
   let args: string[]
@@ -167,13 +234,16 @@ async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ i
   const diffArgs = args.slice(0, split)
   const [stats, untracked] = await Promise.all([
     git(cwd, [...diffArgs, '--numstat', '-z', '--', '.'], 0),
-    mode === 'uncommitted' || mode === 'unstaged' || mode === 'branch' ? git(cwd, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']) : Promise.resolve('')
+    includeUntracked && (mode === 'uncommitted' || mode === 'unstaged' || mode === 'branch') ? git(cwd, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']) : Promise.resolve('')
   ])
   // Discover text files first; do not generate image or binary patches at all.
-  const paths = stats.split('\0').flatMap((entry) => {
-    const match = entry.match(/^(\d+)\t(\d+)\t([\s\S]+)$/)
-    return match && !isReviewBinaryPath(match[3]) ? [match[3]] : []
+  const entries = stats.split('\0').filter(Boolean).map((entry) => {
+    const match = entry.match(/^(\d+|-)\t(\d+|-)\t([\s\S]+)$/)
+    if (!match) throw new Error('Unrecognized Git change inventory.')
+    return { path: match[3], binary: match[1] === '-' || match[2] === '-' }
   })
+  const paths = entries.filter(entry => !entry.binary && !isReviewBinaryPath(entry.path)).map(entry => entry.path)
+  const untrackedPaths = untracked.split('\0').filter(Boolean)
   const batches: string[][] = []
   let batch: string[] = []
   let bytes = 0
@@ -190,9 +260,10 @@ async function loadRepoReview(cwd: string, options?: ReviewOptions): Promise<{ i
   if (batch.length) batches.push(batch)
   const [tracked, added] = await Promise.all([
     parallelMap(batches, 2, (paths) => trackedDiffBatch(cwd, diffArgs, paths)),
-    parallelMap(untracked.split('\0').filter((path) => path && !isReviewBinaryPath(path)), 4, (path) => untrackedDiff(cwd, path))
+    parallelMap(untrackedPaths.filter((path) => !isReviewBinaryPath(path)), 4, (path) => untrackedDiff(cwd, path))
   ])
-  return { isRepo: true, diffs: [...tracked.flat(), ...added.filter((diff): diff is FileDiff => diff !== null)] }
+  return { isRepo: true, diffs: [...tracked.flat().map((diff) => ({ ...diff, gitSource: 'tracked' as const })), ...added.filter((diff): diff is FileDiff => diff !== null)],
+    ...(taskEvidence ? { discoveredPaths: [...entries.map(entry => entry.path), ...untrackedPaths] } : {}) }
 }
 
 const pendingReviews = new Map<string, Promise<{ isRepo: boolean; diffs: FileDiff[] }>>()

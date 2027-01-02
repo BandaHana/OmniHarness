@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-C",
+  "report_type": "live_acceptance",
+  "status": "review_required",
+  "progress": {
+    "initialized": 3,
+    "live_inference": 2,
+    "completed": 3,
+    "cancelled": 1,
+    "events": 39
+  },
+  "summary": "Codex 和 OpenCode 实际推理、独立审批、并发取消及单轮记忆验证通过。新工作树携带记忆的交接预览被拒绝，交接上下文含错误同步假设。Claude 缺少可用 API 密钥。",
+  "deliverables": [
+    "reports/agents/integration/B75-C.json",
+    "reports/handoffs/B75-C/HANDOFF.md"
+  ],
+  "changed_files": [
+    "reports/agents/integration/B75-C.json",
+    "reports/handoffs/B75-C/HANDOFF.md"
+  ],
+  "method": "在已有 B2 构建副本中加入临时 Renderer 驱动，通过真实 preload 与主进程调用。未替换模型、授权或确认框。Skydive 操作交接与共享原生弹窗。方案与单文件精确补丁经 IPC 测试驱动批准。仅在临时 Git 项目内推理。测试副本已移出项目。",
+  "tests": [
+    {
+      "kind": "protocol",
+      "command": "cd galaxy-code && node scripts/golden-path/runtime-init.mjs",
+      "result": "首次受限环境下 OpenCode 启动失败",
+      "status": "failed"
+    },
+    {
+      "kind": "protocol",
+      "command": "cd galaxy-code && node scripts/golden-path/runtime-init.mjs",
+      "result": "允许本机服务后 Codex、Claude SDK、OpenCode 均初始化成功",
+      "status": "passed"
+    },
+    {
+      "kind": "live",
+      "command": "cd galaxy-code && node /private/tmp/b75c.9cmfgO/setup.cjs && OPENCODE_DISABLE_AUTOUPDATE=true XDG_CONFIG_HOME=/private/tmp/b75c.9cmfgO/config XDG_DATA_HOME=/private/tmp/b75c.9cmfgO/data XDG_CACHE_HOME=/private/tmp/b75c.9cmfgO/cache ./node_modules/.bin/electron --user-data-dir=/private/tmp/b75c.9cmfgO/profile out/main/b75c-probe.cjs",
+      "result": "Codex gpt-6.2-astra 和 OpenCode opencode/deepseek-v4.1-flash-free 两端返回。OpenCode 回复 OPEN_READY_732",
+      "status": "passed"
+    },
+    {
+      "kind": "live",
+      "command": "JointCheck / Claude:claude-haiku-5-5 / Ask",
+      "result": "Add an Anthropic API key in Settings → Providers, or set ANTHROPIC_API_KEY before launching OmniHarness. No inference.",
+      "status": "failed"
+    },
+    {
+      "kind": "live",
+      "command": "JointCheck / handoff.preview + confirm, proposals.review + decide, chats.send",
+      "result": "源修改命中预计路径，目标新方案未获批准，旧审批被拒，独立审批后读取 NAVY-318。失效交接令牌被拒。",
+      "status": "passed"
+    },
+    {
+      "kind": "live",
+      "command": "JointCheck / memory.grant + revoke + parallel chats.send",
+      "result": "撤销后的 Codex 回复 NONE，只有 OpenCode 收到标记。重新授权后 Codex 收到标记。",
+      "status": "passed"
+    },
+    {
+      "kind": "live",
+      "command": "JointCheck / execution.listRuntimes + cancelTask",
+      "result": "两端同时 running，取消等待编辑的 Codex 后 OpenCode 完成，文件未出现 WAIT-320。",
+      "status": "passed"
+    },
+    {
+      "kind": "live",
+      "command": "Electron restart / execution.listEvents + memory.view",
+      "result": "4 个任务 39 条事件的运行环境及任务标识均匹配，分发历史 2 条，最终共享为空。",
+      "status": "passed"
+    },
+    {
+      "kind": "integration",
+      "command": "handoff.preview with current memory r1 on blank OpenCode target",
+      "result": "Error: Error invoking remote method 'galaxy:invoke': Error: A verified project and workspace are required for memory sharing. 同一空白会话不带记忆可预览，未创建任务。",
+      "status": "failed"
+    },
+    {
+      "kind": "manual",
+      "command": "Skydive handoff confirmation + Git worktree comparison",
+      "result": "交接上下文称目标已包含源修改。源为 SKY-319，目标实际为 NAVY-318。",
+      "status": "failed"
+    },
+    {
+      "kind": "integration",
+      "command": "cd galaxy-code && npm test -- tests/main/omniharness/proposalIntegration.test.ts tests/main/omniharness/memory/projectMemory.test.ts tests/main/omniharness/runtime/engineObservation.test.ts tests/main/omniharness/runtime/restrictedBridge.test.ts tests/main/omniharness/runtime/restrictedWorktree.test.ts",
+      "result": "39/39，包括模拟协议测试",
+      "status": "passed"
+    },
+    {
+      "kind": "typecheck",
+      "command": "cd galaxy-code && npm run typecheck",
+      "result": "passed",
+      "status": "passed"
+    },
+    {
+      "kind": "build",
+      "command": "npm run build",
+      "result": "复用 B2 工作区构建，本轮未重建",
+      "status": "not_run"
+    }
+  ],
+  "evidence": {
+    "bundle_sha256": "ba703e22fb1d40e7ea27cb700bb33e5734a81567ff6b34f48227adbc5c7d15d8",
+    "tasks": [
+      {
+        "task_id": "b7e9b34f-5518-4978-8d51-f18fc9757a8e",
+        "runtime": "codex-app-server",
+        "status": "completed",
+        "approval_id": "d809715b-eebc-44cd-92a9-3a607ec20297",
+        "proposal_id": "d01317ea-acf0-4e8b-a74b-8891d3e88500",
+        "started": "2026-12-31T11:01:23.743Z",
+        "finished": "2026-12-31T11:01:37.083Z",
+        "events": 10,
+        "types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "workspace": "JointCheck",
+        "final_token": "SKY-319\n"
+      },
+      {
+        "task_id": "c03b45fd-d257-4c83-8727-c77711132d48",
+        "runtime": "opencode-acp",
+        "status": "completed",
+        "approval_id": "c686d86d-f3f5-443f-9123-0b8ac7209f13",
+        "proposal_id": "454af3ee-ba1a-4aac-92b5-450ae72ac273",
+        "started": "2026-12-31T11:01:52.122Z",
+        "finished": "2026-12-31T11:01:59.625Z",
+        "events": 10,
+        "types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "workspace": "03d1d2a5-e008-4828-a033-ca5890f284c6",
+        "final_token": "NAVY-318\n"
+      },
+      {
+        "task_id": "ff2e511f-b278-4cdc-a5e4-0c7638b7e20c",
+        "runtime": "codex-app-server",
+        "status": "cancelled",
+        "approval_id": "5ab2f26d-7777-473a-a5da-68532c6cff9b",
+        "proposal_id": "2ec4b4e4-e327-4048-8f39-19af79a85d61",
+        "started": "2026-12-31T11:03:25.080Z",
+        "finished": "2026-12-31T11:03:35.706Z",
+        "events": 9,
+        "types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "workspace": "JointCheck",
+        "final_token": "SKY-319\n"
+      },
+      {
+        "task_id": "e8738a2b-8e6c-429c-856f-900ec6016f8c",
+        "runtime": "opencode-acp",
+        "status": "completed",
+        "approval_id": "78341023-bfc5-4c1f-a96c-d567b8c24713",
+        "proposal_id": "ce47f401-4816-440f-9394-aeb37e34b79d",
+        "started": "2026-12-31T11:03:35.651Z",
+        "finished": "2026-12-31T11:03:40.344Z",
+        "events": 10,
+        "types": [
+          "HostExecutionEvent",
+          "AgentActivity",
+          "WorkspaceChangeEvent"
+        ],
+        "workspace": "27e38a0a-3876-4030-896c-22a67db4ac55",
+        "final_token": "NAVY-318\n"
+      }
+    ],
+    "parallel": [
+      "running",
+      "running",
+      [
+        [
+          "galaxy-native",
+          0
+        ],
+        [
+          "opencode-acp",
+          1
+        ],
+        [
+          "codex-app-server",
+          1
+        ],
+        [
+          "claude-agent-sdk",
+          0
+        ]
+      ]
+    ],
+    "audit_after_revoked_turn": [
+      [
+        "opencode-acp",
+        "attached",
+        "i_y7bxE1cv7WkN"
+      ]
+    ],
+    "audits_after_restart": [
+      [
+        "opencode-acp",
+        "attached",
+        "i_y7bxE1cv7WkN"
+      ],
+      [
+        "codex-app-server",
+        "attached",
+        "i_WWxSqmA2tB4C"
+      ]
+    ],
+    "sharing_final": []
+  },
+  "git": {
+    "branch": "integration/b75-unified",
+    "commit": "b28c9a68674767e45b71441b58f4a6c9b7d9339a",
+    "working_tree_clean": false,
+    "uncommitted_changes": [
+      " M galaxy-code/src/main/agent/approval.ts",
+      " M galaxy-code/src/main/agent/manager.ts",
+      " M galaxy-code/src/main/agent/session.ts",
+      " M galaxy-code/src/main/engines/acp.ts",
+      " M galaxy-code/src/main/engines/claude.ts",
+      " M galaxy-code/src/main/engines/codex.ts",
+      " M galaxy-code/src/main/services/bridge.ts",
+      " M galaxy-code/src/renderer/src/components/Composer.tsx",
+      " M galaxy-code/src/renderer/src/components/PlanReview.tsx",
+      " M galaxy-code/src/shared/types.ts",
+      "?? galaxy-code/tests/main/engines/acpDogfoodFixes.test.ts",
+      "?? galaxy-code/tests/renderer/ui/dogfoodFixes.test.ts"
+    ]
+  },
+  "blockers": [
+    "Claude 适配器需要已配置的 Anthropic API 密钥。",
+    "新 OpenCode 工作树在 Build 时才创建，带记忆预览提前要求工作区身份。"
+  ],
+  "risks": [
+    "交接上下文错误描述文件同步。",
+    "仅验证 Codex 到 OpenCode 方向。工作树不是操作系统沙箱。",
+    "含已有未提交变更；实测使用 B2 构建，未覆盖全部界面交互。"
+  ],
+  "next_action": "审阅交接缺陷，确认修复范围。Claude 配置可用后另行补测。"
+}

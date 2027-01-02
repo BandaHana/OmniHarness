@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-B2",
+  "report_type": "implementation_and_acceptance",
+  "status": "completed",
+  "progress": {
+    "live_codex_builds_completed": 1,
+    "live_codex_builds_interrupted": 1,
+    "worktree_tests": 341,
+    "isolated_commit_tests": 334
+  },
+  "summary": "Codex 按进程禁用 MCP 并在建线程前复核，要求方案包含范围段。监控区分已完成任务与能力验证，修正 ETA、审批与恢复中文提示。",
+  "deliverables": [
+    "fb23df7",
+    "reports/agents/integration/B75-B2.json",
+    "reports/handoffs/B75-B2/HANDOFF.md"
+  ],
+  "changed_files": [
+    "galaxy-code/scripts/golden-path/electron-probe.mjs",
+    "galaxy-code/src/main/engines/codex.ts",
+    "galaxy-code/src/main/ipc.ts",
+    "galaxy-code/src/main/omniharness/experience/estimate.ts",
+    "galaxy-code/src/preload/index.ts",
+    "galaxy-code/src/renderer/src/components/ApprovalPrompt.tsx",
+    "galaxy-code/src/renderer/src/components/Composer.tsx",
+    "galaxy-code/src/renderer/src/components/PlanReview.tsx",
+    "galaxy-code/src/renderer/src/components/ProjectMemoryDialog.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ExecutionMonitorPane.tsx",
+    "galaxy-code/src/renderer/src/components/execution/ProgressPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RecoveryPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/TaskDetail.tsx",
+    "galaxy-code/src/renderer/src/components/timeline/Timeline.tsx",
+    "galaxy-code/src/renderer/src/components/timeline/Tools.tsx",
+    "galaxy-code/tests/main/omniharness/codexReadOnly.test.ts",
+    "galaxy-code/tests/main/omniharness/experience/estimate.test.ts",
+    "galaxy-code/tests/renderer/execution/components.test.ts",
+    "reports/agents/integration/B75-B2.json",
+    "reports/handoffs/B75-B2/HANDOFF.md"
+  ],
+  "tests": [
+    {
+      "kind": "integration",
+      "command": "cd galaxy-code && npm test",
+      "status": "passed",
+      "result": "50 files, 341/341 with pre-existing worktree changes, local loopback enabled"
+    },
+    {
+      "kind": "build",
+      "command": "cd galaxy-code && npm run typecheck && npm run build",
+      "status": "passed",
+      "result": "passed with existing ::highlight CSS warning"
+    },
+    {
+      "kind": "isolated",
+      "command": "git checkout-index --all --prefix=/private/tmp/b75-clean.UGhTNz/ then npm run typecheck, npm run build and npm test in exported galaxy-code using linked node_modules",
+      "status": "passed",
+      "result": "48 files, 334/334 without the two previously untracked test files. Typecheck and build passed."
+    },
+    {
+      "kind": "launcher",
+      "command": "node --test tests/open-omniharness.test.mjs",
+      "status": "passed",
+      "result": "6/6"
+    },
+    {
+      "kind": "fixture",
+      "command": "cd galaxy-code && node scripts/golden-path/electron-probe.mjs /private/tmp/b75-ui.0U7ou5/verifiedprobe.json",
+      "status": "passed",
+      "result": "Electron IPC with synthetic model and stubbed title and expected memory prompts. Approval, stale reference rejection, edit, cancellation and restart passed."
+    },
+    {
+      "kind": "live",
+      "command": "cd galaxy-code && env -u CODEX_HOME ./node_modules/.bin/electron --user-data-dir=/private/tmp/b75-ui.0U7ou5/profile .",
+      "status": "passed",
+      "result": "Skydive, existing Codex login, default user config. SkydiveCheck only. Task ab0b09fc-0c0d-4c7d-b4b1-3fb6f73c2fd1 completed, v1 Build disabled until approval, single edit confirmed, greeting.txt Welcome LF to B2_OK LF. Scope expected 1 uncertain 0, completed ETA, separate capability badge."
+    },
+    {
+      "kind": "live_crash",
+      "command": "kill -KILL 76740 after checking host and child identity, ps -p 77806 -o pid,ppid,stat,comm after 3s, restart same profile",
+      "status": "passed",
+      "result": "Task 96131a25-dd63-4de0-8dd2-45433d4ef565 awaiting B2_PENDING patch. Observed Codex child no longer listed. File remained B2_OK LF before and after restart. No pending approval in UI, recovery_required."
+    },
+    {
+      "kind": "manual",
+      "command": "Skydive final build, reopen persisted interrupted task, cancel native Codex memory sharing dialog",
+      "status": "passed",
+      "result": "Chinese recovery and cancellation prompts, no error on cancellation, sharing disabled, one previous attachment."
+    },
+    {
+      "kind": "live",
+      "command": "Claude, OpenCode, cross-runtime inference and revoke-before-use",
+      "status": "not_run",
+      "result": "Outside current Codex verification"
+    }
+  ],
+  "git": {
+    "branch": "integration/b75-unified",
+    "commit": "fb23df70059f1a93d7d9c15e0a1ea88ae9ebcbdb",
+    "working_tree_clean": false,
+    "uncommitted_changes": [
+      " M galaxy-code/src/main/agent/approval.ts",
+      " M galaxy-code/src/main/agent/manager.ts",
+      " M galaxy-code/src/main/agent/session.ts",
+      " M galaxy-code/src/main/engines/acp.ts",
+      " M galaxy-code/src/main/engines/claude.ts",
+      " M galaxy-code/src/main/engines/codex.ts",
+      " M galaxy-code/src/main/services/bridge.ts",
+      " M galaxy-code/src/renderer/src/components/Composer.tsx",
+      " M galaxy-code/src/renderer/src/components/PlanReview.tsx",
+      " M galaxy-code/src/shared/types.ts",
+      "?? galaxy-code/tests/main/engines/acpDogfoodFixes.test.ts",
+      "?? galaxy-code/tests/renderer/ui/dogfoodFixes.test.ts"
+    ]
+  },
+  "blockers": [],
+  "risks": [
+    "仅验证当前 Codex 和默认配置。无法验证有效配置或覆盖失败时会拒绝启动。",
+    "既有非结构化方案未改写，未知路径保持不确定。范围核对只提供事后证据。",
+    "进程退出是单次外部观测，应用重启后仍需人工核查。",
+    "真实桌面使用含原有变更的工作区。核心流程实测后进一步调整文案并复查，未重跑付费写入。",
+    "局部汉化，仍有英文术语。"
+  ],
+  "next_action": "等待用户审阅。新的会话可按授权范围验证其他运行环境与使用前撤销。"
+}

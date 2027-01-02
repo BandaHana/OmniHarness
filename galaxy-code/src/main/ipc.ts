@@ -29,6 +29,14 @@ import type {
   AgentRunPatch
 } from '@shared/types'
 import { manager } from './agent/manager'
+import { projectMemory } from './omniharness/memory'
+import { scopeVerification } from './omniharness/verification'
+import { experience } from './omniharness/experience'
+import type { ExperienceSearchQuery } from '@shared/executionExperience'
+import type { TaskEvidenceQuery } from '@shared/scopeVerification'
+import type { HandoffRequest } from '@shared/runtimeHandoff'
+import type { MemoryEdit, MemoryRef } from '@shared/projectMemory'
+import type { MemoryRuntimeId } from '@shared/projectMemory'
 import { pythonCore } from './omniharness/sidecar/core'
 import { initReviewRepository, readReview, reviewCommits } from './services/review'
 import { accountStatuses, loginAccount } from './services/accounts'
@@ -42,6 +50,7 @@ import { copyProjectEntries, createProjectEntry, listProjectFiles, renameProject
 import { gitInfo, gitState, instantCommit, listBranches, pushBranch, switchBranch } from './services/git'
 import { disposeAccountWorkers } from './services/accountWorkers'
 import { mcp } from './services/mcp'
+import { discoverCustomModels } from './services/customApi'
 import { creditsLocked, onCreditLock, signInWithOpenRouter, testKey, testProviderKey } from './services/openrouter'
 import { analyticsRows } from './services/analytics'
 import { cancelInlineEdit, completeCode, inlineEdit, saveFile, suggestEdit, terminalCommand, type CompletionRequest, type EditSuggestionRequest, type InlineEditRequest, type TerminalCommandRequest } from './services/editor'
@@ -123,6 +132,13 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
   const tabWindows = new Map<string, number>()
   const unownedOutput = new Map<string, UiEvent[]>()
   const requestWindow = (): BrowserWindow | null => source.getStore() ?? getWindow()
+  const confirmMemoryAction = async (message: string, detail: string, zh: boolean): Promise<void> => {
+    const win = requestWindow()
+    if (!win || win.isDestroyed()) throw new Error('Confirmation window is unavailable.')
+    const decision = await dialog.showMessageBox(win, { type: 'question', message, detail,
+      buttons: zh ? ['取消', '确认'] : ['Cancel', 'Confirm'], defaultId: 0, cancelId: 0, noLink: true })
+    if (decision.response !== 1) throw new Error(zh ? '操作已取消。' : 'Action cancelled.')
+  }
   const byId = (id?: number): BrowserWindow | null => getWindows().find((win) => win.id === id && !win.isDestroyed()) ?? null
   const chatWindow = (chatId: string): BrowserWindow | null => byId(chatWindows.get(chatId)) ?? getWindow()
   const sendUi = (win: BrowserWindow | null, event: UiEvent): void => {
@@ -266,6 +282,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
       store.setProviderKey(id, key)
       emitSettings()
     },
+    'settings.discoverCustomModels': (baseUrl: string, key: string | null) => discoverCustomModels(baseUrl, key),
     'settings.testProviderKey': (id: ProviderId) => testProviderKey(id),
     'settings.usage': () => usageReport(),
     'settings.analytics': () => analyticsRows(),
@@ -341,9 +358,75 @@ export function registerIpc(getWindow: () => BrowserWindow | null, getWindows: (
     'chats.items': (chatId: string) => manager.items(chatId),
     'pythonCore.status': () => pythonCore.status(),
     'pythonCore.ping': () => pythonCore.ping(),
+    'experience.estimate': (taskId: string, generation: number) => experience.estimate(taskId, generation),
+    'experience.projection': async (taskId: string) => experience.projection(taskId, await manager.experienceScope(taskId)),
+    'experience.search': (chatId: string, query: ExperienceSearchQuery) => experience.search(manager.memoryProject(chatId), query),
+    'handoff.targets': (chatId: string) => manager.handoffTargets(chatId),
+    'handoff.prepareWorkspace': (chatId: string, request: HandoffRequest) => manager.prepareHandoffWorkspace(chatId, request),
+    'handoff.preview': (chatId: string, request: HandoffRequest) => manager.previewHandoff(chatId, request),
+    'handoff.cancel': async (chatId: string, token: string) => manager.cancelHandoff(chatId, token),
+    'handoff.confirm': async (chatId: string, token: string, zh = false) => {
+      const brief = manager.handoffConfirmation(chatId, token)
+      try {
+        await confirmMemoryAction(zh ? '确认跨运行环境交接' : 'Confirm cross-runtime handoff', JSON.stringify(brief, null, 2), zh)
+        return await manager.confirmHandoff(chatId, token)
+      } finally { manager.cancelHandoff(chatId, token) }
+    },
+    'verification.history': (chatId: string, query?: TaskEvidenceQuery) => scopeVerification.history(manager.memoryProject(chatId), query),
+    'verification.inspect': (chatId: string, taskId: string) => scopeVerification.inspect(manager.memoryProject(chatId), taskId),
+    'memory.view': (chatId: string) => projectMemory.view(manager.memoryProject(chatId)),
+    'memory.prepareEdit': (chatId: string, edit: MemoryEdit) => projectMemory.prepare(manager.memoryProject(chatId), chatId, edit),
+    'memory.confirmEdit': async (chatId: string, token: string, zh = false) => {
+      const projectId = manager.memoryProject(chatId)
+      const edit = await projectMemory.confirmation(projectId, chatId, token)
+      await confirmMemoryAction(zh ? '确认修改项目记忆' : 'Confirm project memory change', JSON.stringify(edit, null, 2), zh)
+      if (manager.memoryProject(chatId) !== projectId) throw new Error('Project changed.')
+      return projectMemory.confirm(projectId, chatId, token)
+    },
+    'memory.setSharing': async (chatId: string, runtimeId: MemoryRuntimeId, allowed: boolean, zh = false) => {
+      const projectId = manager.memoryProject(chatId)
+      if (allowed === true) await confirmMemoryAction(zh ? '允许共享项目记忆' : 'Allow project memory sharing',
+        zh ? '目标运行环境：' + runtimeId + '\n每轮仍需单独选择共享内容。' : 'Runtime: ' + runtimeId + '\nEach turn still requires a separate selection.', zh)
+      if (manager.memoryProject(chatId) !== projectId) throw new Error('Project changed.')
+      return projectMemory.sharing(projectId, runtimeId, allowed)
+    },
+    'memory.grant': async (chatId: string, runtimeId: MemoryRuntimeId, refs: MemoryRef[], zh = false) => {
+      const target = await manager.memoryGrantRecipient(chatId)
+      if (target.runtimeId !== runtimeId) throw new Error('Select the recipient runtime in this chat first.')
+      const entries = await projectMemory.previewGrant(target, refs)
+      await confirmMemoryAction((zh ? '向以下运行环境共享项目记忆：' : 'Share project memory with ') + runtimeId,
+        entries.map((e) => 'r' + e.revision + ': ' + e.content).join('\n\n'), zh)
+      if (JSON.stringify(await manager.memoryGrantRecipient(chatId)) !== JSON.stringify(target)) throw new Error('Memory recipient changed.')
+      return projectMemory.grant(target, refs)
+    },
+    'memory.revoke': (chatId: string, runtimeId: MemoryRuntimeId) => projectMemory.revoke(manager.memoryProject(chatId), chatId, runtimeId),
+    'execution.listRuntimes': manager.execution.listRuntimes,
+    'execution.listTasks': manager.execution.listTasks,
+    'execution.getTask': manager.execution.getTask,
+    'execution.listEvents': manager.execution.listEvents,
+    'execution.reviewWorkspace': manager.execution.reviewWorkspace,
+    'execution.resolveWorkspaceFile': manager.execution.resolveWorkspaceFile,
+    'execution.cancelTask': manager.execution.cancelTask,
     'proposals.review': (chatId: string, path: string) => manager.reviewProposal(chatId, path),
     'proposals.decide': (chatId: string, input: ProposalDecisionInput) => manager.decideProposal(chatId, input),
+    'proposals.revisePermission': (chatId: string, ref: import('@shared/proposals').ProposalRef, permission: import('@shared/proposals').TaskPermission) => manager.reviseProposalPermission(chatId, ref, permission),
     'proposals.compare': (chatId: string, from: number, to: number) => manager.compareProposal(chatId, from, to),
+    'proposals.getPreview': async (chatId: string, ref: import('@shared/proposals').ProposalRef) => {
+      try { const data = await manager.getProposalPreview(chatId, ref); return data ? { ok: true as const, data } : { ok: false as const, error: { code: 'NOT_FOUND' as const, message: 'Proposal version not found.' } } }
+      catch (err) { return { ok: false as const, error: { code: /stale|hash/i.test(String(err)) ? 'STALE_PROPOSAL' as const : /belong|conflict/i.test(String(err)) ? 'CONFLICT' as const : 'INVALID_ARGUMENT' as const, message: err instanceof Error ? err.message : 'Proposal request failed.' } } }
+    },
+    'proposals.getReviewState': async (chatId: string) => {
+      try { return { ok: true as const, data: await manager.getProposalReviewState(chatId) } }
+      catch (err) { return { ok: false as const, error: { code: 'UNAVAILABLE' as const, message: err instanceof Error ? err.message : 'Proposal state unavailable.' } } }
+    },
+    'proposals.revise': async (input: import('@shared/b7C01').CorrectionRequest) => {
+      try { return { ok: true as const, data: await manager.reviseProposal(input) } }
+      catch (err) { const message = err instanceof Error ? err.message : 'Proposal revision failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /draft changed|different chat|different project/i.test(message) ? 'CONFLICT' as const : /active|queued|busy|already being accepted/i.test(message) ? 'BUSY' as const : /Native/i.test(message) ? 'RUNTIME_UNSUPPORTED' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
+    },
+    'proposals.compareRefs': async (input: import('@shared/b7C01').ProposalComparisonRequest) => {
+      try { return { ok: true as const, data: await manager.compareProposalRefs(input) } }
+      catch (err) { const message = err instanceof Error ? err.message : 'Proposal comparison failed.'; return { ok: false as const, error: { code: /stale|hash/i.test(message) ? 'STALE_PROPOSAL' as const : /conflict|belong/i.test(message) ? 'CONFLICT' as const : /not found/i.test(message) ? 'NOT_FOUND' as const : 'INVALID_ARGUMENT' as const, message } } }
+    },
     'chats.send': (input: SendInput) => {
       const win = requestWindow()
       const status = store.chats.get(input.chatId)?.status

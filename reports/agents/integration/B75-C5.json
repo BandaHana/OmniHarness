@@ -1,0 +1,286 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-C5",
+  "report_type": "implementation_and_live_acceptance",
+  "status": "review_required",
+  "progress": {
+    "baseline_commit": "8f4f7d0",
+    "code_commits": [
+      "1b6ac35",
+      "94fe946"
+    ],
+    "vitest_files_passed": 53,
+    "vitest_files_skipped": 1,
+    "vitest_files_total": 54,
+    "vitest_passed": 361,
+    "vitest_skipped": 2,
+    "vitest_failed": 0,
+    "launcher_passed": 6,
+    "typecheck": "passed",
+    "build": "passed",
+    "git_diff_check": "passed",
+    "claude_live_inference": "skipped_user_approved",
+    "native_os_dialog_automation": "blocked_by_macos_permissions"
+  },
+  "summary": "基于 fix/b75-c4 (8f4f7d0) 在独立工作树 fix/b75-c5 完成 B7.5-C5：新增 Claude Agent SDK 实验性未经真实验证标签、强提醒弹窗、持续状态条、全入口风险确认拦截及会话恢复拦截（未持久化、无“不再提醒”、不影响仅名称含 Claude 的自定义 API 模型），并完成 3 项目视 UI 细节修复；在隔离临时项目与 profile 的真实 Electron 实例中完成 C5-02 权限界面与真实 Codex/OpenCode 读写审批、C5-03 全入口与重启恢复拦截、C5-04 默认未授权与无记忆交接预览、C5-05 批准后切换 Runtime 及重启诊断、C5-06 取消/同项目隔离/重启 recovery_required 回归验收。Claude 真实推理按用户决定跳过。原生系统弹窗（dialog.showMessageBox）自动化点击与屏幕录制受本机 macOS 辅助功能/屏幕录制权限阻塞，因此 C5-04 需原生弹窗确认的场景 B/C/E 尚未在真实 Electron UI 中重跑（已有自动化测试覆盖）。未合并、未推送、未启动 B8。",
+  "deliverables": [
+    "1b6ac35",
+    "94fe946",
+    "reports/agents/integration/B75-C5.json",
+    "reports/handoffs/B75-C5/HANDOFF.md",
+    "reports/evidence/B75-C5/"
+  ],
+  "changed_files": [
+    "galaxy-code/src/shared/omniharness.ts",
+    "galaxy-code/src/renderer/src/lib/runtimeValidation.ts",
+    "galaxy-code/src/renderer/src/components/ClaudeUnverifiedNotice.tsx",
+    "galaxy-code/src/renderer/src/store.ts",
+    "galaxy-code/src/renderer/src/lib/plan.ts",
+    "galaxy-code/src/renderer/src/App.tsx",
+    "galaxy-code/src/renderer/src/components/SubscriptionPicker.tsx",
+    "galaxy-code/src/renderer/src/components/Composer.tsx",
+    "galaxy-code/src/renderer/src/components/ModelPicker.tsx",
+    "galaxy-code/src/renderer/src/components/Settings.tsx",
+    "galaxy-code/src/renderer/src/components/ProjectMemoryDialog.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RuntimeHandoffPanel.tsx",
+    "galaxy-code/src/renderer/src/components/execution/RuntimeStatusPanel.tsx",
+    "galaxy-code/src/renderer/src/execution/adapter.ts",
+    "galaxy-code/tests/renderer/ui/claudeUnverified.test.ts",
+    "reports/agents/integration/B75-C5.json",
+    "reports/handoffs/B75-C5/HANDOFF.md",
+    "reports/evidence/B75-C5/"
+  ],
+  "tests": {
+    "unit_and_integration": {
+      "command": "cd galaxy-code && npm test",
+      "exit_code": 0,
+      "status": "passed",
+      "files_passed": 53,
+      "files_skipped": 1,
+      "tests_passed": 361,
+      "tests_failed": 0,
+      "tests_skipped": 2,
+      "skip_reason": "1 skipped file (governedOpenCode.test.ts) and 1 skipped non-macOS test in restrictedSandbox.test.ts.",
+      "notes": "Executed outside nested CLI sandbox so macOS sandbox-exec tests run normally; inside nested sandbox, sandbox-exec returns Operation not permitted."
+    },
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    "build": {
+      "command": "cd galaxy-code && npm run build",
+      "exit_code": 0,
+      "status": "passed",
+      "notes": "Retains 1 pre-existing CSS warning (::highlight(comment-mark))."
+    },
+    "launcher": {
+      "command": "node --test tests/open-omniharness.test.mjs",
+      "exit_code": 0,
+      "status": "passed",
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0
+    },
+    "diff_check": {
+      "command": "git diff --check 8f4f7d0",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    "claude_live_inference": {
+      "status": "skipped",
+      "reason": "User-approved exclusion due to unavailable Anthropic API credentials.",
+      "validation_state": "unverified",
+      "release_blocking": false
+    }
+  },
+  "regression_results": {
+    "b0_to_b7_5_c4": "passed (53/54 files, 361 passed, 0 failed, 2 skipped)",
+    "claude_unverified_suite": "passed (6 tests in tests/renderer/ui/claudeUnverified.test.ts)",
+    "settings_no_nested_modal": "passed (designPrinciples.test.ts & b75UnifiedRegression.test.ts & claudeUnverified.test.ts)",
+    "project_memory_unit_integration": "passed (projectMemory.test.ts & proposalIntegration.test.ts)"
+  },
+  "user_approved_exclusions": [
+    {
+      "item": "Claude Agent SDK live model inference and live governed execution",
+      "status": "skipped",
+      "reason": "User-approved exclusion due to unavailable Anthropic API credentials.",
+      "validation_state": "unverified",
+      "release_blocking": false
+    }
+  ],
+  "skipped_tests": [
+    {
+      "name": "tests/main/omniharness/runtime/governedOpenCode.test.ts",
+      "reason": "Pre-existing opt-in live test skipped in default Vitest run."
+    },
+    {
+      "name": "Non-macOS fail-closed test in restrictedSandbox.test.ts",
+      "reason": "Host OS is macOS."
+    },
+    {
+      "name": "Claude Agent SDK live inference",
+      "status": "skipped",
+      "reason": "User-approved exclusion due to unavailable Anthropic API credentials.",
+      "validation_state": "unverified",
+      "release_blocking": false
+    }
+  ],
+  "runtime_validation_matrix": {
+    "galaxy-native": {
+      "integration": "implemented",
+      "live_inference": "not_run_in_c5",
+      "read_only": "automated_tests_passed",
+      "controlled_edit": "automated_tests_passed",
+      "memory_sharing": "automated_tests_passed",
+      "cancel_recovery": "automated_tests_passed"
+    },
+    "opencode-acp": {
+      "integration": "implemented",
+      "live_inference": "live_passed_in_c5",
+      "read_only": "live_passed_in_c5 (task f983b82d)",
+      "controlled_edit": "historical_live_passed_in_c4 (task 8132ca28)",
+      "memory_sharing": "partial (Scenario A default-deny live passed; Scenarios B/C/E automated only due to macOS native dialog automation blocker)",
+      "cancel_recovery": "live_passed_in_c5 (task 35c24096 -> recovery_required gen 3)"
+    },
+    "codex-app-server": {
+      "integration": "implemented",
+      "live_inference": "live_passed_in_c5",
+      "read_only": "live_passed_in_c5 (task 0bd7ac7f)",
+      "controlled_edit": "live_passed_in_c5 (deny 97624a0d in auto mode, allow aaef1f57)",
+      "memory_sharing": "partial (Scenario A default-deny live passed; Scenarios B/C/E automated only due to macOS native dialog automation blocker)",
+      "cancel_recovery": "live_passed_in_c5 (sibling task 1e5fe399 unaffected)"
+    },
+    "claude-agent-sdk": {
+      "integration": "implemented",
+      "validation_state": "unverified",
+      "live_inference": "skipped (user-approved exclusion due to unavailable Anthropic API credentials)",
+      "ui_warning_and_gate": "live_ui_passed_in_c5",
+      "read_only": "unverified",
+      "controlled_edit": "unverified",
+      "memory_sharing": "unverified",
+      "cancel_recovery": "unverified"
+    }
+  },
+  "permission_validation_matrix": {
+    "read_only_ui_and_no_direct_edit": "live_ui_passed (c5-02-readonly-plan.png, c5-02-readonly-monitor.png)",
+    "controlled_edit_per_edit_host_approval": "live_passed (c5-02-controlled-edit-approval.png)",
+    "auto_mode_cannot_bypass_controlled_edit": "live_passed (task 97624a0d & aaef1f57 ran with permissionMode='auto')",
+    "deny_keeps_file_unchanged": "live_passed (token.txt remained ORBIT-741\\n, HostExecutionEvent tool.Edit denied recorded)",
+    "allow_matches_approved_diff": "live_passed (token.txt updated to ORBIT-852\\n)",
+    "permission_revision_creates_new_version_without_inheriting_approval": "live_ui_passed (c5-02-permission-revision.png, v1 superseded, v2 awaiting-approval, canBuild=false)",
+    "duplicate_build_with_consumed_approval_rejected": "live_passed",
+    "themes_and_i18n_usability": "live_ui_passed (zh-CN/en, light/dark checked; 3 Claude UI polish fixes applied)",
+    "native_showMessageBox_click_and_capture": "blocked_by_macos_permissions (screencapture: could not create image from display; osascript System Events unresponsive)"
+  },
+  "live_test_evidence": {
+    "isolated_project": "/private/tmp/omniharness-c5-live/project",
+    "isolated_profile": "/private/tmp/omniharness-c5-live/profile",
+    "c5_02_readonly_codex_task": "0bd7ac7f-d04a-48f8-bea6-ba89bd373ec1",
+    "c5_02_controlled_edit_deny_codex_task": "97624a0d-2bad-4573-858a-b26c270f49d2",
+    "c5_02_controlled_edit_allow_codex_task": "aaef1f57-a9a3-40e1-98b6-a906fed905f6",
+    "c5_02_readonly_opencode_task": "f983b82d-6462-4ccb-97a8-f15067d3",
+    "c5_06_cancelled_opencode_task": "35c24096-b3d0-4e4e-b4c7-520f05b47950",
+    "c5_06_sibling_codex_task": "1e5fe399-c3e6-4fec-8b5b-1b0ad6713573",
+    "c5_04_default_deny_codex_chat": "c_eyYBdrd7Ysit",
+    "c5_04_default_deny_opencode_chat": "c_WfGz3UZKwgdW",
+    "c5_04_handoff_source_task": "d39d196a-d3e4-4f27-8c45-b4f178db8d7a",
+    "c5_04_handoff_target_chat": "c_SFufa3kUvJcK",
+    "c5_05_switch_chat": "c_CQxXqtJ50qRo",
+    "c5_05_unused_restart_chat": "c_Dve3OIMBlHN_",
+    "c5_03_missing_key_and_resume_chat": "c__SieBtpTAReT",
+    "note_on_c5_05_restart": "Unused Codex approval c_Dve3OIMBlHN_ had status='approved' after restart but canBuild=false because configurationFingerprint changed from 2242a734... to ceb03c89... across restart.",
+    "evidence_files": [
+      "reports/evidence/B75-C5/c5-setup-check.json",
+      "reports/evidence/B75-C5/c5-03-ui-results.json",
+      "reports/evidence/B75-C5/c5-02-05-checks.json",
+      "reports/evidence/B75-C5/c5-02-live-codex.json",
+      "reports/evidence/B75-C5/c5-remaining-ui.json",
+      "reports/evidence/B75-C5/c5-post-restart.json",
+      "reports/evidence/B75-C5/c5-04-electron-default-handoff.json",
+      "reports/evidence/B75-C5/c5-02-readonly-plan.png",
+      "reports/evidence/B75-C5/c5-02-permission-revision.png",
+      "reports/evidence/B75-C5/c5-02-dark-theme.png",
+      "reports/evidence/B75-C5/c5-02-controlled-edit-approval.png",
+      "reports/evidence/B75-C5/c5-02-controlled-edit-monitor.png",
+      "reports/evidence/B75-C5/c5-02-readonly-monitor.png",
+      "reports/evidence/B75-C5/c5-03-claude-picker-badge.png",
+      "reports/evidence/B75-C5/c5-03-claude-warning-modal.png",
+      "reports/evidence/B75-C5/c5-03-claude-modal-en-dark.png",
+      "reports/evidence/B75-C5/c5-03-claude-persistent-status.png",
+      "reports/evidence/B75-C5/c5-03-claude-settings-badge.png",
+      "reports/evidence/B75-C5/c5-03-claude-runtime-status.png",
+      "reports/evidence/B75-C5/c5-03-claude-memory-dialog.png",
+      "reports/evidence/B75-C5/c5-03-claude-resume-modal.png",
+      "reports/evidence/B75-C5/c5-06-recovery-monitor.png"
+    ]
+  },
+  "dogfood_branch_audit": {
+    "branch": "fix/b75-dogfood",
+    "commit": "1261602",
+    "merged_into_c4_or_c5": false,
+    "items": [
+      {
+        "feature": "Auto-allow inside-workspace read tools (workspaceRead, isWorkspaceReadCall, bridgeToolDescriptor)",
+        "compatibility": "Needs careful governance audit before cherry-pick so it never bypasses C3/C4 restricted ACP read checks or requireUser controlled-edit approvals.",
+        "recommendation": "Do not blind-merge; review separately in a follow-up task."
+      },
+      {
+        "feature": "Runtime-reported context window (ChatUsage.contextWindow, ACP/Codex/Claude parsers)",
+        "compatibility": "Orthogonal to C4 permission governance.",
+        "recommendation": "Safe to cherry-pick later."
+      },
+      {
+        "feature": "Context usage >100% display fix (resolveContextSize in Composer.tsx)",
+        "compatibility": "Pure UI display change.",
+        "recommendation": "Safe to cherry-pick later."
+      },
+      {
+        "feature": "Pre-work alignment card visibility in PlanReview.tsx",
+        "compatibility": "Touches PlanReview.tsx which also holds C4 TaskPermissionControl.",
+        "recommendation": "Manually merge after reviewing conflicts with C4 permission controls."
+      }
+    ]
+  },
+  "pending_product_decisions": [
+    {
+      "id": "DEC-C5-01",
+      "topic": "Runtime switch A -> B -> identical A round-trip policy for unused, unrevoked approvals",
+      "observed_behavior": "In c_CQxXqtJ50qRo: A(Codex) approve -> switch to B(OpenCode) rejects Build (canBuild=false) -> switch back to identical A(Codex, same model/config/workspace) re-matches old approval (canBuild=true). Changing model within Codex or changing OpenCode acpConfig/permissionMode sets canBuild=false. Explicit revoke keeps canBuild=false across round-trip and restart.",
+      "options": {
+        "scheme_a": "Immediately revoke unused approval on any Runtime switch; returning to A requires fresh approval. Higher safety/mental-model simplicity, slightly more clicks, requires small change in manager.ts update().",
+        "scheme_b": "Keep strictly-bound approval (current behavior); only matches if runtimeId, model, workspace, worktree, permission, and configurationFingerprint are all identical. Lower friction, zero code change, but can surprise users expecting switch to invalidate approval."
+      },
+      "recommendation": "Scheme A (explicit revocation on Runtime switch) for stronger auditability and zero surprise before broader dogfooding; unchanged pending user decision."
+    }
+  ],
+  "git": {
+    "branch": "fix/b75-c5",
+    "worktree": "/Users/mirrorjiang/Projects/OmniHarness/worktrees/b75-c5",
+    "base_branch": "fix/b75-c4",
+    "base_commit": "8f4f7d0",
+    "code_commits": [
+      "1b6ac35",
+      "94fe946"
+    ],
+    "commit": "94fe946",
+    "docs_commit_note": "This report, HANDOFF.md, and reports/evidence/B75-C5/ are committed immediately after this snapshot in a dedicated docs(c5) commit.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "merged": false,
+    "pushed": false
+  },
+  "blockers": [
+    "macOS native dialog.showMessageBox click/capture is blocked in this CLI environment (screencapture: 'could not create image from display'; osascript System Events unresponsive). Consequently, live UI verification of native memory confirmation dialogs and C5-04 live Scenarios B/C/D-confirm/E require manual confirmation on desktop or granting macOS Accessibility/Screen Recording permissions."
+  ],
+  "risks": [
+    "Claude Agent SDK remains unverified (validation_state: unverified); user confirmation only allows switching/attempting and never marks it verified or approves tasks/edits.",
+    "OS isolation for governed OpenCode/Codex is macOS-only and fails closed elsewhere; Native and Claude rely on host tool gating without an OS-level process/filesystem sandbox; OpenCode network is not isolated.",
+    "Runtime switch A -> B -> identical A currently re-matches unused unrevoked approvals until user decides Scheme A vs Scheme B.",
+    "Unused Codex approval c_Dve3OIMBlHN_ showed configurationFingerprint drift across Electron restart (canBuild=false); worth checking if account/settings normalization differs between pre- and post-restart before relying on cross-restart unused approvals.",
+    "fix/b75-dogfood (1261602) fixes are not yet merged into C4/C5.",
+    "recovery_required on cancelled OpenCode task is intentional conservative behavior because direct child exit does not prove descendant termination."
+  ],
+  "next_action": "等待用户评审并决定：(1) Runtime 切换 A→B→A 的方案 A/B 策略；(2) 是否在桌面手工补点 C5-04 记忆授权/撤销的原生弹窗验收；(3) 是否合并 fix/b75-c5 及何时按需 cherry-pick fix/b75-dogfood。不得自动进入 B8。"
+}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { FileDiff } from '@shared/types'
+import { useT } from '../lib/i18n'
 import { cn } from '../lib/utils'
 
 interface Row {
@@ -103,13 +104,14 @@ export function LiveDiffStat({ added, removed, live = false, className }: { adde
 }
 
 export function DiffView({ diff, maxHeight = 420, monochrome = false }: { diff: FileDiff; maxHeight?: number | null; monochrome?: boolean }): ReactNode {
+  const t = useT()
   const rows = useMemo(() => parse(diff.patch), [diff.patch])
   const chunks = useMemo(() => {
     const result: Row[][] = []
     for (let start = 0; start < rows.length; start += 200) result.push(rows.slice(start, start + 200))
     return result
   }, [rows])
-  if (rows.length === 0) return <div className="px-3 py-2 text-[12px] text-subtle">No textual changes.</div>
+  if (rows.length === 0) return <div className="px-3 py-2 text-[12px] text-subtle">{t('No textual changes.', '无文本变更。')}</div>
   // Spreading every line into Math.max exceeds the argument limit on long diffs.
   const width = String(rows.reduce((largest, row) => Math.max(largest, row.newNo ?? row.oldNo ?? 0), 0)).length
   return (

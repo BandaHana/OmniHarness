@@ -17,8 +17,10 @@ import { killBackgroundProcesses } from './tools/shell'
 import { terminals } from './services/terminal'
 import { hydrateShellPath } from './util'
 import { pythonCore } from './omniharness/sidecar/core'
+import { legacyPythonEnabled } from './omniharness/sidecar/policy'
 
 app.setName('Galaxy Code')
+const enableLegacyPython = legacyPythonEnabled(process.env)
 
 let mainWindow: BrowserWindow | null = null
 const windows = new Map<number, BrowserWindow>()
@@ -57,7 +59,7 @@ function createWindow(): void {
     minWidth: 860,
     minHeight: 560,
     show: false,
-    title: 'Galaxy Code',
+    title: 'OmniHarness · based on Galaxy Code',
     backgroundColor: sidebarMaterial === 'none' ? backgroundColor() : '#00000000',
     ...(sidebarMaterial === 'blur' ? { vibrancy: 'sidebar' as const, visualEffectState: 'followWindow' as const } : {}),
     ...(sidebarMaterial === 'mica' ? { backgroundMaterial: 'mica' as const } : {}),
@@ -107,7 +109,7 @@ function buildMenu(): void {
     ...(isMac
       ? [
           {
-            label: 'Galaxy Code',
+            label: 'OmniHarness',
             submenu: [
               { role: 'about' },
               { type: 'separator' },
@@ -178,7 +180,9 @@ if (!gotLock) {
     await hydrateShellPath()
     if (coreQuitStarted) return
     store.init()
-    void pythonCore.start().catch((error) => console.error('Python Core startup failed', error instanceof Error ? error.message : 'Unknown error'))
+    await manager.recoverTasks().catch(() => console.error('Execution recovery could not read or update the task store.'))
+    if (coreQuitStarted) return
+    if (enableLegacyPython) void pythonCore.start().catch((error) => console.error('Python Core startup failed', error instanceof Error ? error.message : 'Unknown error'))
     if (process.platform === 'darwin' && isDev) app.dock?.setIcon(nativeImage.createFromPath(iconPath))
 
     const ipc = registerIpc(currentWindow, () => [...windows.values()], createWindow)
@@ -213,8 +217,9 @@ if (!gotLock) {
     disposeAllAcp()
     bridge.shutdown()
     void mcp.shutdown()
-    void pythonCore.stop().then(() => {
-      console.info('Python Core stopped')
+    const stopping = enableLegacyPython ? pythonCore.stop() : Promise.resolve()
+    void stopping.then(() => {
+      if (enableLegacyPython) console.info('Python Core stopped')
     }, (error) => {
       console.error('Python Core shutdown failed', error instanceof Error ? error.message : 'Unknown error')
     }).finally(() => {

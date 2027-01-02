@@ -147,7 +147,7 @@ async function pushRepo(cwd: string): Promise<{ branch: string; remote: string }
  * Creates an isolated checkout for a chat on its own branch, under
  * ~/.galaxy/worktrees/<project>/<slug>. Fails if the repo has no commits yet.
  */
-export async function createWorktree(projectPath: string, hint: string): Promise<WorktreeInfo> {
+export async function createWorktree(projectPath: string, hint: string, disableHooks = false): Promise<WorktreeInfo> {
   projectPath = await repoCwd(projectPath)
   const head = await git(projectPath, ['rev-parse', '--verify', 'HEAD'])
   if (!head.ok) throw new Error('This repository has no commits yet, so a worktree cannot be created. Commit once or use Local.')
@@ -159,7 +159,7 @@ export async function createWorktree(projectPath: string, hint: string): Promise
   const path = join(root, slug)
   await mkdir(root, { recursive: true })
 
-  await addWorktree(projectPath, branch, path, 'HEAD')
+  await addWorktree(projectPath, branch, path, 'HEAD', disableHooks)
   return { path, branch, baseBranch: base.ok && base.out !== 'HEAD' ? base.out : null }
 }
 

@@ -11,7 +11,26 @@ import { disposeAllAcp, probeAcpOptions } from '../../../../src/main/engines/acp
 import { runtimeCapabilityRegistry as registry } from '../../../../src/main/omniharness/runtime/capabilityRegistry'
 import { bridge } from '../../../../src/main/services/bridge'
 
-const fixture = vi.hoisted(() => ({ root: '', calls: [] as Record<string, unknown>[] }))
+const fixture = vi.hoisted(() => ({
+  root: '', calls: [] as Record<string, unknown>[],
+  pendingWrites: new Set<Promise<void>>(), writeErrors: [] as unknown[]
+}))
+
+// Track the actual persistence promises rather than mocking their outcomes.
+vi.mock('../../../../src/main/util', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../src/main/util')>()
+  return {
+    ...actual, writeJsonAtomic: (...args: Parameters<typeof actual.writeJsonAtomic>) => {
+      const pending = actual.writeJsonAtomic(...args)
+      fixture.pendingWrites.add(pending)
+      void pending.then(
+        () => fixture.pendingWrites.delete(pending),
+        (error) => { fixture.pendingWrites.delete(pending); fixture.writeErrors.push(error) }
+      )
+      return pending
+    }
+  }
+})
 
 vi.mock('electron', () => ({
   app: { getPath: () => join(fixture.root, 'data'), getAppPath: () => process.cwd() },
@@ -44,36 +63,70 @@ vi.mock('../../../../src/main/services/openrouter', async (importOriginal) => ({
 let chat: Chat
 let restoreAgent: (() => void) | undefined
 
-beforeAll(async () => {
-  fixture.root = await mkdtemp(join(tmpdir(), 'omni-capabilities-'))
-  const workspace = join(fixture.root, 'project')
+async function createNativeFixture(projectId: string, directory: string) {
+  const workspace = join(fixture.root, directory)
   await mkdir(workspace)
   await writeFile(join(workspace, 'fixture.txt'), 'original\nsecond\n')
-  await writeFile(join(fixture.root, 'outside.txt'), 'outside')
   await symlink(join(fixture.root, 'outside.txt'), join(workspace, 'outside-link'))
   for (const args of [['init', '-q'], ['config', 'user.name', 'Fixture'], ['config', 'user.email', 'fixture@example.invalid'],
     ['add', '.'], ['commit', '-qm', 'base']]) execFileSync('git', args, { cwd: workspace })
-  store.init()
-  store.projects.push({ id: 'fixture', name: 'Capability fixture', path: workspace, createdAt: Date.now(), isGit: true })
-  manager.connect(() => {}, () => {})
+  store.projects.push({ id: projectId, name: 'Capability fixture', path: workspace, createdAt: Date.now(), isGit: true })
   const model = manager.models().find((entry) => entry.subscription === 'Default')!
-  chat = manager.create({
-    projectId: 'fixture', modelKey: model.key, effort: null, ultra: false, fast: false,
+  return { workspace, chat: manager.create({
+    projectId, modelKey: model.key, effort: null, ultra: false, fast: false,
     permissionMode: 'ask', workspace: 'local'
-  })
+  }) }
+}
+
+beforeAll(async () => {
+  fixture.root = await mkdtemp(join(tmpdir(), 'omni-capabilities-'))
+  await writeFile(join(fixture.root, 'outside.txt'), 'outside')
+  store.init()
+  manager.connect(() => {}, () => {})
+  chat = (await createNativeFixture('fixture', 'project')).chat
 })
 
 afterAll(async () => {
-  disposeAllAcp()
-  bridge.shutdown()
-  restoreAgent?.()
+  if (!fixture.root) return
+  try {
+    // stop() can immediately set the visible status to idle; the turn item is the
+    // actual completion marker. Do not remove the persistence directory while
+    // a failed assertion leaves an approval or a runtime turn outstanding.
+    for (const active of store.chatList()) {
+      if (active.status !== 'running' && active.status !== 'awaiting') continue
+      const completedTurns = () => manager.items(active.id).filter((entry) => entry.kind === 'turn').length
+      const before = completedTurns()
+      await manager.stop(active.id)
+      await vi.waitFor(() => expect(completedTurns()).toBeGreaterThan(before))
+    }
+  } finally {
+    disposeAllAcp()
+    bridge.shutdown()
+    restoreAgent?.()
+  }
+  // Flush cancels scheduled store writes; wait for real in-flight atomic writes.
   store.flushSync()
-  if (fixture.root) await rm(fixture.root, { recursive: true, force: true })
+  while (fixture.pendingWrites.size) await Promise.allSettled([...fixture.pendingWrites])
+  await rm(fixture.root, { recursive: true, force: true })
+  expect(fixture.writeErrors).toEqual([])
 })
 
 async function send(mode?: 'plan') {
   await manager.send({ chatId: chat.id, text: 'Describe capabilities', attachments: [], mode })
   await vi.waitFor(() => expect(chat.status).toBe('idle'), { timeout: 10_000 })
+}
+
+async function createApprovedNativeFile(chat: Chat, workspace: string) {
+  const patch = '*** Begin Patch\n*** Add File: native.txt\n+native-approved\n*** End Patch'
+  fixture.calls.push({ id: 'native-edit', type: 'function', function: { name: 'Edit', arguments: JSON.stringify({ patch }) } })
+  await manager.send({ chatId: chat.id, text: 'Native edit fixture', attachments: [] })
+  await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
+  const item = manager.items(chat.id).find((entry) => entry.kind === 'tool' && entry.approval)
+  if (item?.kind !== 'tool' || !item.approval) throw new Error('Missing approval')
+  await expect(readFile(join(workspace, 'native.txt'))).rejects.toThrow()
+  manager.approve(chat.id, item.approval.id, 'allow')
+  await vi.waitFor(() => expect(chat.status).toBe('idle'))
+  expect(await readFile(join(workspace, 'native.txt'), 'utf8')).toContain('native-approved')
 }
 
 describe('existing engine observation entry points', () => {
@@ -93,19 +146,14 @@ describe('existing engine observation entry points', () => {
   })
 
   it('keeps original Native Edit and operation-level approval working', async () => {
-    const patch = '*** Begin Patch\n*** Add File: native.txt\n+native-approved\n*** End Patch'
-    fixture.calls.push({ id: 'native-edit', type: 'function', function: { name: 'Edit', arguments: JSON.stringify({ patch }) } })
-    await manager.send({ chatId: chat.id, text: 'Native edit fixture', attachments: [] })
-    await vi.waitFor(() => expect(chat.status).toBe('awaiting'))
-    const item = manager.items(chat.id).find((entry) => entry.kind === 'tool' && entry.approval)
-    if (item?.kind !== 'tool' || !item.approval) throw new Error('Missing approval')
-    await expect(readFile(join(fixture.root, 'project', 'native.txt'))).rejects.toThrow()
-    manager.approve(chat.id, item.approval.id, 'allow')
-    await vi.waitFor(() => expect(chat.status).toBe('idle'))
-    expect(await readFile(join(fixture.root, 'project', 'native.txt'), 'utf8')).toContain('native-approved')
+    await createApprovedNativeFile(chat, join(fixture.root, 'project'))
   })
 
-  it('captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer', async () => {
+  it.runIf(process.platform === 'darwin')('captures the ACP handshake and actual host setup through a synthetic JSON-RPC peer', async () => {
+    // This test owns its Git project and performs the real Native approval
+    // sequence itself, so it does not rely on a preceding test's state.
+    const { chat, workspace } = await createNativeFixture('handshake-fixture', 'handshake-project')
+    await createApprovedNativeFile(chat, workspace)
     const native = registry.latest('galaxy-native')
     const agent = AcpAgents.find((entry) => entry.ID === 'opencode')!
     const args = agent.Args
@@ -139,7 +187,8 @@ describe('existing engine observation entry points', () => {
         ['alias-write', 'fs/write_file', {path:'fixture.txt',content:'changed'}],
         ['alias-read', 'fs/read_file', {path:'fixture.txt'}],
         ['terminal', 'terminal/create', {command:'echo test'}],
-        ['permission', 'session/request_permission', {toolCall:{toolCallId:'x',kind:'edit',title:'Edit'},options:[{kind:'allow_always',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}]
+        ['permission', 'session/request_permission', {toolCall:{toolCallId:'x',kind:'edit',title:'Edit'},options:[{kind:'allow_always',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}],
+        ['external-permission', 'session/request_permission', {toolCall:{toolCallId:'external',kind:'read',title:'Read',rawInput:{path:outside}},options:[{kind:'allow_once',optionId:'yes'},{kind:'reject_once',optionId:'no'}]}]
       ]
       rl.on('line', async line => {
         const request = JSON.parse(line)
@@ -181,7 +230,7 @@ describe('existing engine observation entry points', () => {
     store.settings.accounts.opencode.binaryPath = process.execPath
     store.settings.mcpServers = [{ id: 'fixture', name: 'fixture-external', enabled: true, transport: 'http', url: 'http://127.0.0.1:1' }]
     const model = manager.models().find((entry) => entry.subscription === agent.DisplayName)!
-    manager.update(chat.id, { modelKey: model.key, permissionMode: 'full' })
+    await manager.update(chat.id, { modelKey: model.key, permissionMode: 'full' })
     await manager.send({ chatId: chat.id, text: 'Restricted ACP fixture', attachments: [] })
     await vi.waitFor(() => expect(manager.items(chat.id).some((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')).toBe(true), { timeout: 10_000 })
     const question = manager.items(chat.id).find((item) => item.kind === 'tool' && item.name === 'Ask' && item.status === 'awaiting')!
@@ -218,6 +267,7 @@ describe('existing engine observation entry points', () => {
     for (const name of ['traversal', 'outside', 'symlink', 'wrong-session']) expect(results[name].error).toBe(-32603)
     for (const name of ['write', 'new-write', 'alias-write', 'alias-read', 'terminal']) expect(results[name].error).toBe(-32601)
     expect(results.permission.outcome.optionId).toBe('no')
+    expect(results['external-permission'].outcome.optionId).toBe('no')
     expect(results.todo).toContain('To-do list updated')
     expect(results.ask).toContain('Proceed')
     expect(results.bridgeEdit).toContain('not allowed')
@@ -225,8 +275,8 @@ describe('existing engine observation entry points', () => {
     await expect(readFile(join(chat.worktree!.path, 'forbidden.txt'))).rejects.toThrow()
     expect(await readFile(join(chat.worktree!.path, 'fixture.txt'))).toEqual(Buffer.from('original\nsecond\n'))
     await expect(readFile(join(chat.worktree!.path, 'newdir', 'new.txt'))).rejects.toThrow()
-    expect(await readFile(join(fixture.root, 'project', 'fixture.txt'))).toEqual(Buffer.from('original\nsecond\n'))
-    expect(await readFile(join(fixture.root, 'project', 'native.txt'), 'utf8')).toContain('native-approved')
+    expect(await readFile(join(workspace, 'fixture.txt'))).toEqual(Buffer.from('original\nsecond\n'))
+    expect(await readFile(join(workspace, 'native.txt'), 'utf8')).toContain('native-approved')
     // Actual fixture evidence is bound to its exact current configuration, not the external runtime's claims.
     let tested = acp
     for (const route of ['acp.fs.write_text_file', 'acp.fs.read_text_file', 'acp.fs.read_file', 'acp.fs.write_file',
@@ -249,7 +299,7 @@ describe('existing engine observation entry points', () => {
     expect(await readFile(join(worktree.path, 'fixture.txt'), 'utf8')).toBe('original\nsecond\n')
     const manifest = JSON.parse(await readFile(join(store.dataDir, 'omniharness', 'worktree-bindings', worktree.restricted!.workspaceId + '.json'), 'utf8'))
     expect(manifest.status).toBe('retained')
-    const probe = await probeAcpOptions('opencode', join(fixture.root, 'project'), true)
+    const probe = await probeAcpOptions('opencode', workspace, true)
     expect(probe.find((option) => option.id === 'probe-cwd')?.currentValue).toContain('omni-acp-options-')
   }, 15_000)
 

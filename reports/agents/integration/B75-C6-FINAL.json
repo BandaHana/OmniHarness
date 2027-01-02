@@ -1,0 +1,257 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "B75-C6-FINAL",
+  "report_type": "final_defect_fix_and_merge_readiness",
+  "status": "review_required",
+  "progress": {
+    "baseline_branch": "fix/b75-c6",
+    "baseline_commit": "a1c1fbd",
+    "code_commit": "80d3c42",
+    "sanitization_commit": "cdc8e21",
+    "vitest_files_passed": 58,
+    "vitest_files_skipped": 1,
+    "vitest_files_total": 59,
+    "vitest_passed": 394,
+    "vitest_skipped": 2,
+    "vitest_failed": 0,
+    "repeat_concurrency_20x": "20/20 passed",
+    "launcher_passed": 6,
+    "typecheck": "passed",
+    "build": "passed",
+    "git_diff_check": "passed",
+    "clean_online_npm_ci": "passed",
+    "standalone_launch": "passed",
+    "merge_simulation": "passed_zero_conflicts",
+    "claude_live_inference": "skipped_user_approved"
+  },
+  "summary": "在独立分支 fix/b75-c6-final（基于 fix/b75-c6 a1c1fbd）完成 B7.5-C6-FIX 最终缺陷修复与交付准备：(1) 修复前稳定复现审批与 Runtime 切换并发 Bug；(2) 在主进程引入按会话 FIFO 异步互斥队列 ChatManager.withChatLock 与 ProposalManager 动态上下文 getter + 事务内/readDraft 后二次 scope 校验，恢复 prepareHandoffWorkspace/deliverHandoff 并发立即拒绝语义；(3) 新增 10 类可控并发与屏障回归测试，并在全新安装依赖上针对最终代码提交 80d3c42 连续重复运行 20/20 全部通过；(4) 从干净 git archive 导出执行全新联网 npm ci（712 packages, 28s, exit 0）、typecheck、全量 Vitest（58/59 文件, 394 passed, 2 skipped, 0 failed）、build、启动器 6/6 与独立隔离启动验收（主窗口成功渲染并截图）；(5) 脱敏 B75-C6 JSON 证据并扫描历史提交（未发现真实凭据/密钥/邮箱，仅记录旧历史及旧截图包含本机用户名）；(6) 在隔离临时仓库完成与 main (ebfd2a5) 的非提交合并演练（共同祖先 69ca435，0 个重叠文件，0 冲突，完整保留 main 文档与 B75-DOCS-SYNC-20270101，纠正原 C6 INTEGRATION_PLAN.md 错误描述）。未合并 main、未推送 GitHub、未修改 AGENTS.md、未进入 B8。",
+  "deliverables": [
+    "80d3c42",
+    "cdc8e21",
+    "reports/agents/integration/B75-C6-FINAL.json",
+    "reports/handoffs/B75-C6-FINAL/HANDOFF.md",
+    "reports/handoffs/B75-C6-FINAL/MERGE_CHECKLIST.md",
+    "reports/evidence/B75-C6-FINAL/"
+  ],
+  "changed_files": [
+    "galaxy-code/src/main/agent/manager.ts",
+    "galaxy-code/src/main/omniharness/collaboration/proposalManager.ts",
+    "galaxy-code/tests/main/omniharness/runtimeSwitchRevocation.test.ts",
+    "reports/evidence/B75-C6/c6-live-phase1.json",
+    "reports/evidence/B75-C6/c6-05-memory-live.json",
+    "reports/evidence/B75-C6-FINAL/repro-before-fix.txt",
+    "reports/evidence/B75-C6-FINAL/concurrent-after-fix.txt",
+    "reports/evidence/B75-C6-FINAL/repeat-20.json",
+    "reports/evidence/B75-C6-FINAL/clean-install-summary.json",
+    "reports/evidence/B75-C6-FINAL/standalone-launch.png",
+    "reports/evidence/B75-C6-FINAL/merge-simulation.json",
+    "reports/evidence/B75-C6-FINAL/final-regression-summary.json",
+    "reports/agents/integration/B75-C6-FINAL.json",
+    "reports/handoffs/B75-C6-FINAL/HANDOFF.md",
+    "reports/handoffs/B75-C6-FINAL/MERGE_CHECKLIST.md"
+  ],
+  "tests": {
+    "unit_and_integration": {
+      "command": "cd galaxy-code && npm test",
+      "commit": "80d3c42",
+      "exit_code": 0,
+      "status": "passed",
+      "files_passed": 58,
+      "files_skipped": 1,
+      "files_total": 59,
+      "tests_passed": 394,
+      "tests_failed": 0,
+      "tests_skipped": 2,
+      "skip_reason": "governedOpenCode.test.ts requires explicit live OpenCode opt-in; 1 skipped case in restrictedSandbox.test.ts."
+    },
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    "build": {
+      "command": "cd galaxy-code && npm run build",
+      "exit_code": 0,
+      "status": "passed",
+      "notes": "computer-helper.swift prints a non-fatal module cache warning inside nested sandbox; builds cleanly outside sandbox during standalone launch."
+    },
+    "launcher": {
+      "command": "node --test tests/open-omniharness.test.mjs",
+      "exit_code": 0,
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  },
+  "concurrency_bug": {
+    "severity": "P0",
+    "status": "fixed",
+    "root_cause": "ChatManager.decideProposal() checked revisionReservations without acquiring a per-chat lock, then awaited proposals.getDocument(chatId). A concurrent manager.update(chatId, { modelKey }) ran revokeUnusedForRuntimeChange() before any approval existed, released the reservation and switched the runtime. decideProposal() resumed with a stale pre-evaluated ProposalContext and persisted an approved record bound to the old runtime after the switch completed.",
+    "fix_summary": [
+      "Added ChatManager.withChatLock(chatId, operation) FIFO async mutex covering decideProposal, update, reviseProposalPermission, reviseProposal, send, prepareHandoffWorkspace and deliverHandoff (removed scattered revisionReservations; kept fail-fast rejection on prepareHandoffWorkspace/deliverHandoff via chatLocks.has()).",
+      "Updated ProposalManager methods to accept ProposalContextSource (static or dynamic getter), re-resolve context inside ProposalRepository.transaction, and re-verify current runtime/workspace scope after async readDraft() in decide() and withApproved() before saving or admitting.",
+      "Updated update() to reject runtime switching when queued governed tasks exist and keep revocation persistence fail-closed before mutating modelKey.",
+      "Removed void-awaited deadlock risks: send() and reviseProposal() release chatLock immediately after runTurn() installs controller/activeBuilds synchronously; reviseProposalPermission() calls reviewProposal() after releasing the lock."
+    ],
+    "commit": "80d3c425a29c8332e9362a2d9a45f4947c489f8d"
+  },
+  "reproduction_before_fix": {
+    "reproduced": true,
+    "baseline_commit": "a1c1fbd",
+    "exit_code": 1,
+    "observed": {
+      "results": ["fulfilled", "fulfilled"],
+      "currentRuntime": "codex-app-server",
+      "approvalRuntime": "galaxy-native",
+      "approvalStatus": "approved",
+      "canBuild": false
+    },
+    "evidence": "reports/evidence/B75-C6-FINAL/repro-before-fix.txt"
+  },
+  "regression_after_fix": {
+    "status": "passed",
+    "tests_total_in_file": 17,
+    "tests_passed_in_file": 17,
+    "added_scenarios": [
+      "Unbarriered concurrent approve and runtime switch with strict semantic assertions (A or B only)",
+      "Barrier-controlled approve paused at getDocument colliding with runtime switch",
+      "Reverse concurrency (switch then approve) plus barrier inside revokeUnusedForRuntimeChange",
+      "Rapid concurrent A -> B -> A switching without resurrecting old approvals",
+      "Concurrent runtime switch and Build (both orders) plus duplicate Build task prevention",
+      "Concurrent repeated switches within the same runtime",
+      "Cross-chat lock isolation (paused chatA does not block chatB)",
+      "manager.update() fail-closed on revocation persistence error and lock release",
+      "Lock release after errors in decideProposal, update, send and reviseProposalPermission",
+      "Independent ExecutionTask creation from fresh approval after concurrent switch revocation"
+    ],
+    "test_cleanup_fix": "Replaced fixed 50ms sleep before stop() with waitForIdle(chatId) after 20x repeat caught 1 ENOTEMPTY afterAll race when runTurn finally was still writing to dataDir.",
+    "evidence": "reports/evidence/B75-C6-FINAL/concurrent-after-fix.txt"
+  },
+  "repeated_test_results": {
+    "code_commit": "80d3c425a29c8332e9362a2d9a45f4947c489f8d",
+    "environment": "clean_npm_ci",
+    "command": "npx vitest run tests/main/omniharness/runtimeSwitchRevocation.test.ts (20 iterations)",
+    "total_runs": 20,
+    "passed_runs": 20,
+    "failed_runs": 0,
+    "evidence": "reports/evidence/B75-C6-FINAL/repeat-20.json"
+  },
+  "clean_install_verification": {
+    "status": "passed",
+    "method": "git archive HEAD (80d3c42) into isolated <TEST_WORKSPACE> with zero node_modules, zero symlinks, zero candidates/",
+    "npm_ci": {
+      "exit_code": 0,
+      "duration_s": 28,
+      "packages_added": 712,
+      "packages_audited": 713,
+      "audit_vulnerabilities": "27 (13 moderate, 10 high, 4 critical) — upstream deps unchanged"
+    },
+    "typecheck_exit_code": 0,
+    "vitest_exit_code": 0,
+    "vitest_summary": "58 passed | 1 skipped (59), 394 passed | 2 skipped (396), 0 failed",
+    "build_exit_code": 0,
+    "launcher_test_exit_code": 0,
+    "evidence": "reports/evidence/B75-C6-FINAL/clean-install-summary.json"
+  },
+  "standalone_launch_verification": {
+    "status": "passed",
+    "launcher_command": "./\"Open OmniHarness.command\"",
+    "launcher_pointed_to_clean_galaxy_code": true,
+    "computer_helper_built_cleanly": true,
+    "electron_main_and_preload_built": true,
+    "renderer_http_status": 200,
+    "electron_started_without_blocking_errors": true,
+    "renderer_ui_verified_with_isolated_user_data_dir": true,
+    "ui_entries_confirmed": [
+      "新建对话",
+      "智能体监控",
+      "项目记忆",
+      "自定义与扩展",
+      "工作区",
+      "先对齐方案",
+      "Galaxy Native",
+      "制定实施计划",
+      "打开设置"
+    ],
+    "screenshot": "reports/evidence/B75-C6-FINAL/standalone-launch.png",
+    "lingering_processes": 0
+  },
+  "privacy_review": {
+    "high_risk_secrets_found": false,
+    "credential_scan_summary": "Scanned repository tree and Git history for real API keys, bearer tokens, private keys, emails and fingerprint.key; zero matches found.",
+    "sanitized_files_in_this_branch": [
+      "reports/evidence/B75-C6/c6-live-phase1.json",
+      "reports/evidence/B75-C6/c6-05-memory-live.json",
+      "reports/evidence/B75-C6-FINAL/*",
+      "reports/agents/integration/B75-C6-FINAL.json",
+      "reports/handoffs/B75-C6-FINAL/*"
+    ],
+    "historical_disclosure": "Previous Git commits (a1c1fbd and earlier C4/C5 commits) and older C6 screenshots still contain the local OS username and worktree/temp paths. Subsequent commit sanitization does not erase earlier Git history; if full removal is required before public release, project owner must decide whether to rewrite history.",
+    "standalone_screenshot_sanitized": true
+  },
+  "merge_simulation": {
+    "status": "passed_zero_conflicts",
+    "merge_base": "69ca4354f84db19eb1b525b550e436a88e4885d9",
+    "main_commit": "ebfd2a5",
+    "source_code_commit": "80d3c42",
+    "c6_included": true,
+    "main_only_commits": 2,
+    "source_only_commits_at_code_commit": 43,
+    "overlapping_files": [],
+    "correction_note": "Original C6 INTEGRATION_PLAN.md inaccurately claimed AGENTS.md and README.md had two-sided conflicts. Actual overlap is 0 files.",
+    "merge_exit_code": 0,
+    "main_agents_md_preserved": true,
+    "main_readme_md_preserved": true,
+    "docs_sync_preserved": true,
+    "merged_galaxy_code_tree_matches_80d3c42": true,
+    "launcher_matches_final": true,
+    "launcher_test_passed": "6/6",
+    "evidence": "reports/evidence/B75-C6-FINAL/merge-simulation.json"
+  },
+  "release_readiness": {
+    "verdict": "READY TO MERGE",
+    "p0_blockers": 0,
+    "p1_blockers": 0,
+    "all_p0_gates_passed": true,
+    "all_p1_gates_passed": true,
+    "formal_merge_performed": false,
+    "pushed_to_remote": false
+  },
+  "deferred_to_b8": [
+    "Native handoff confirmation dialog displays raw JSON and can grow tall on macOS screens.",
+    "Auto-mode read-only tool deduplication (workspaceRead/inferredReadKind) deferred pending strict tool-identity and requireUser design.",
+    "Non-blocking CSS optimizer warning for ::highlight(comment-mark).",
+    "Non-fatal Swift module cache warning for computer-helper.swift when building inside nested sandbox.",
+    "Upstream npm audit advisories (27 reported by npm ci) — handle in a dedicated dependency maintenance pass, not during final release freeze.",
+    "Extended real-world dogfooding across more runtimes and post-restart shared memory checks.",
+    "Claude Agent SDK live inference verification (currently unverified due to user-approved exclusion of Anthropic API credentials)."
+  ],
+  "git": {
+    "branch": "fix/b75-c6-final",
+    "worktree": "<REPO_ROOT>/worktrees/b75-c6-final",
+    "base_branch": "fix/b75-c6",
+    "base_commit": "a1c1fbd",
+    "code_commit": "80d3c42",
+    "sanitization_commit": "cdc8e21",
+    "commit": "cdc8e21",
+    "docs_commit_note": "This report, HANDOFF.md, MERGE_CHECKLIST.md and reports/evidence/B75-C6-FINAL/ are committed immediately after in a dedicated docs(c6-final) commit.",
+    "working_tree_clean": true,
+    "uncommitted_changes": [],
+    "merged": false,
+    "pushed": false
+  },
+  "blockers": [],
+  "risks": [
+    "Claude Agent SDK remains unverified (validation_state: unverified) per user-approved exclusion.",
+    "macOS-only OS isolation for governed Codex/OpenCode; OpenCode network not isolated; Native and Claude rely on host tool gating without OS sandboxing.",
+    "Earlier Git history commits and C6 screenshots still contain local OS username/paths (no real credentials or keys).",
+    "27 upstream npm audit advisories reported during clean npm ci (not upgraded to preserve verified lockfile)."
+  ],
+  "next_action": "请项目所有者审阅 MERGE_CHECKLIST.md，确认是否按 --no-ff 方式将 fix/b75-c6-final 合并至 main（合并前打回退标签 pre-c6-final-merge），并在合并后决定是否更新 README.md/AGENTS.md 状态及启动小范围 B8 Dogfooding。本阶段已完成并停止，不自动合并、不推送、不启动 B8。"
+}

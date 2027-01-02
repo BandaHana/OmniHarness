@@ -410,6 +410,8 @@ export interface ChatUsage {
   cost: number
   /** Prompt size of the latest request, a rough context gauge. */
   contextTokens: number
+  /** Runtime-reported context window size in tokens (e.g. ACP usage_update.size, Codex modelContextWindow). */
+  contextWindow?: number
   /** Estimated tokens by source in the latest main-agent request; the rest of contextTokens is the conversation. */
   contextBreakdown?: ContextBreakdown
 }
@@ -523,6 +525,7 @@ export interface QueuedMessage {
   mode?: AgentMode
   plan?: string
   proposal?: ProposalBuildRequest
+  taskId?: string
   /** Set when the user pressed Start Multitasking: the agent is told, without the chat showing it. */
   multitaskStart?: boolean
 }
@@ -616,6 +619,8 @@ export interface TaskEntry {
 
 export interface FileDiff {
   path: string
+  /** Git discovery source, when available. */
+  gitSource?: 'tracked' | 'untracked'
   added: number
   removed: number
   /** Unified diff body, hunks only. */
@@ -741,6 +746,7 @@ export interface UserItem extends ItemBase {
   mode?: AgentMode
   /** Set when the message was sent by Build: the plan file it carries out. Shown as a card instead of the text. */
   plan?: string
+  taskId?: string
   proposal?: ProposalBuildBinding
 }
 

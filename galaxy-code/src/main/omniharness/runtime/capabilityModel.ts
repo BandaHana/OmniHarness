@@ -22,9 +22,14 @@ export function fingerprint(value: unknown): string {
   return createHash('sha256').update(json).digest('hex')
 }
 
+/** HMAC-SHA256 equality token for canonicalized allowlisted data using the caller-provided key. */
+export function keyedFingerprint(value: unknown, key: Buffer): string {
+  return createHmac('sha256', key).update(fingerprint(value)).digest('hex')
+}
+
 /** Process-local equality token for workspace, session and catalog data that must not be stored verbatim. */
 export function opaqueFingerprint(value: unknown): string {
-  return createHmac('sha256', observationKey).update(fingerprint(value)).digest('hex')
+  return keyedFingerprint(value, observationKey)
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -54,7 +59,17 @@ export function sanitizeProtocolReport(input: unknown, agentVersion?: unknown, o
 export function readAcpLaunchPermissions(input: string | undefined): AcpLaunchPermissions {
   let permissions: Record<string, unknown> = {}
   try {
-    permissions = record(record(JSON.parse(input ?? '{}')).permission)
+    const config = record(JSON.parse(input ?? '{}'))
+    permissions = { ...record(config.permission) }
+    if (Array.isArray(config.permissions)) {
+      for (const entry of config.permissions) {
+        const rule = record(entry)
+        if (rule.resource !== '*') continue
+        if (rule.action === 'edit') permissions.edit = rule.effect
+        if (rule.action === 'shell') permissions.bash = rule.effect
+        if (rule.action === 'webfetch') permissions.webfetch = rule.effect
+      }
+    }
   } catch {
     // Missing or malformed configuration leaves each policy value unknown.
   }

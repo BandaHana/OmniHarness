@@ -84,4 +84,41 @@ describe('Restricted ACP Bridge', () => {
     expect((await call('TodoWrite')).status).toBe(404)
     expect(fixture.runTool).toHaveBeenCalledTimes(1)
   })
+
+  it('allows only the governed edit bridge and rejects it after authorization ends', async () => {
+    const validate = vi.fn(async () => {})
+    const record = vi.fn(async () => {})
+    const execution = { taskId: 'execution', generation: 2, validate, record, assertActive: () => {} } as unknown as NonNullable<ToolEnv['execution']>
+    env = { ...env, execution, runtimeId: 'opencode-acp', proposalSignal: controller.signal }
+    policy = { ...policy, permission: 'controlled-edit', execution: { taskId: 'execution', generation: 2 } }
+    const handle = await bridge.register(tools, env, policy)
+    expect(handle.toolCatalog.map((entry) => entry.name)).toEqual(['Edit'])
+    const call = async (name: string) => {
+      const response = await fetch(handle.url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { patch: 'test' } } })
+      })
+      return response.text()
+    }
+    expect(await call('Edit')).toContain('executed')
+    expect(validate).toHaveBeenCalled()
+    expect(await call('Bash')).toContain('not allowed')
+    validate.mockRejectedValueOnce(new Error('revoked'))
+    expect(await call('Edit')).toContain('revoked')
+    controller.abort()
+    expect(await call('Edit')).toContain('invalid')
+    expect(fixture.runTool).toHaveBeenCalledTimes(1)
+    expect(record).toHaveBeenCalled()
+    handle.dispose()
+  })
+
+  it('does not expose any bridge tool for read-only tasks', async () => {
+    const execution = { taskId: 'execution', generation: 1, validate: vi.fn(), assertActive: () => {} } as unknown as NonNullable<ToolEnv['execution']>
+    env = { ...env, execution, runtimeId: 'opencode-acp', proposalSignal: controller.signal }
+    policy = { ...policy, permission: 'read-only', execution: { taskId: 'execution', generation: 1 } }
+    const handle = await bridge.register(tools, env, policy)
+    expect(handle.toolCatalog).toEqual([])
+    await expect(assertRestrictedBridgeCall(policy, env, 'Edit')).rejects.toThrow('not allowed')
+    handle.dispose()
+  })
 })

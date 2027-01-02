@@ -7,6 +7,7 @@ import { acpAgent, acpBaseEnv, acpBinary, acpCommand, acpLaunch, acpSignedIn, pr
 import { RpcProcess } from '../engines/jsonrpc'
 import { codexBinary, startCodexProcess } from '../engines/codex'
 import { store } from '../store'
+import { CLAUDE_KEY_REQUIRED, claudeApiKey } from './claudeAuth'
 import { errorMessage, run, which } from '../util'
 
 async function binaryFor(id: AccountId): Promise<string | null> {
@@ -23,12 +24,6 @@ async function version(binary: string): Promise<string | null> {
 
 async function authState(id: AccountId, binary: string): Promise<{ authenticated: boolean | null; detail: string | null }> {
   try {
-    if (id === 'claude') {
-      const result = await run(binary, ['auth', 'status'], { timeout: 10000 })
-      const json = JSON.parse(result.stdout) as { loggedIn?: boolean; subscriptionType?: string; authMethod?: string }
-      const plan = json.subscriptionType ? json.subscriptionType[0].toUpperCase() + json.subscriptionType.slice(1) : null
-      return { authenticated: json.loggedIn === true, detail: json.loggedIn ? (plan ? `${plan} plan` : (json.authMethod ?? null)) : null }
-    }
     if (id === 'codex') {
       const result = await run(binary, ['login', 'status'], { timeout: 10000 })
       const text = (result.stdout + result.stderr).trim()
@@ -74,6 +69,11 @@ export async function accountStatuses(): Promise<AccountStatus[]> {
   return Promise.all(
     ['claude', 'codex', ...ACP_ACCOUNTS].map(async (id): Promise<AccountStatus> => {
       const binary = await binaryFor(id)
+      if (id === 'claude') {
+        const configured = claudeApiKey() !== null
+        return { id, installed: true, binary, version: binary ? await version(binary) : null,
+          authenticated: configured, detail: configured ? 'Anthropic API key configured' : 'Anthropic API key required' }
+      }
       // A registry release downloads when the agent first starts, never during a status check.
       if (acpAgent(id)?.RegistryId && !store.settings.accounts[id]?.binaryPath.trim()) {
         // Only a release already downloaded is started to check its sign-in.
@@ -193,15 +193,16 @@ async function loginAcp(id: AccountId, label: string): Promise<{ ok: boolean; me
 }
 
 export async function loginAccount(id: AccountId): Promise<{ ok: boolean; message: string }> {
+  if (id === 'claude') return { ok: false, message: CLAUDE_KEY_REQUIRED }
   const label = ACCOUNT_LABELS[id]
   const binary = await binaryFor(id)
   if (!binary && !acpAgent(id)?.RegistryId) return { ok: false, message: `${label} CLI is not installed` }
   try {
     if (id === 'codex') return await loginCodex()
     if (ACP_ACCOUNTS.includes(id) && !acpAgent(id)?.Login) return await loginAcp(id, label)
-    const args = id === 'claude' ? ['auth', 'login'] : acpAgent(id)?.Login
+    const args = acpAgent(id)?.Login
     if (!binary || !args) return { ok: false, message: `Sign in to ${label} from its own app, then check again.` }
-    const prefix = id === 'claude' ? [] : ((await acpCommand(id))?.prefix ?? [])
+    const prefix = (await acpCommand(id))?.prefix ?? []
     const command = [binary, ...prefix, ...args].map(shellQuote).join(' ')
     await openInTerminal(command)
     return { ok: true, message: `Finish signing in to ${label} in the terminal window, then check again.` }

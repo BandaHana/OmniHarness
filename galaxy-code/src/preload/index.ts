@@ -11,6 +11,12 @@ const call =
   (...args: unknown[]): Promise<never> =>
     ipcRenderer.invoke(IPC_INVOKE, path, args) as Promise<never>
 
+// Only the locale crosses this boundary. Main constructs every confirmation itself.
+const localizedCall = (path: string) => (...args: unknown[]): Promise<never> => {
+  const { document } = globalThis as { document?: { documentElement?: { lang?: string } } }
+  return call(path)(...args, document?.documentElement?.lang === 'zh-CN')
+}
+
 function subscribe<T>(channel: string, listener: (event: T) => void): () => void {
   const handler = (_: unknown, payload: T): void => listener(payload)
   ipcRenderer.on(channel, handler)
@@ -18,11 +24,42 @@ function subscribe<T>(channel: string, listener: (event: T) => void): () => void
 }
 
 const api: GalaxyApi = {
+  experience: { estimate: call('experience.estimate'), projection: call('experience.projection'), search: call('experience.search') },
+  handoff: {
+    targets: call('handoff.targets'), prepareWorkspace: call('handoff.prepareWorkspace'), preview: call('handoff.preview'),
+    confirm: localizedCall('handoff.confirm'), cancel: call('handoff.cancel')
+  },
+  scopeVerification: {
+    history: call('verification.history'),
+    inspect: call('verification.inspect')
+  },
+  memory: {
+    view: call('memory.view'),
+    prepareEdit: call('memory.prepareEdit'),
+    confirmEdit: localizedCall('memory.confirmEdit'),
+    setSharing: localizedCall('memory.setSharing'),
+    grant: localizedCall('memory.grant'),
+    revoke: call('memory.revoke')
+  },
+  execution: {
+    listRuntimes: call('execution.listRuntimes'),
+    listTasks: call('execution.listTasks'),
+    getTask: call('execution.getTask'),
+    listEvents: call('execution.listEvents'),
+    reviewWorkspace: call('execution.reviewWorkspace'),
+    resolveWorkspaceFile: call('execution.resolveWorkspaceFile'),
+    cancelTask: call('execution.cancelTask')
+  },
   pythonCore: { status: call('pythonCore.status'), ping: call('pythonCore.ping') },
   proposals: {
     review: call('proposals.review'),
     decide: call('proposals.decide'),
-    compare: call('proposals.compare')
+    revisePermission: call('proposals.revisePermission'),
+    compare: call('proposals.compare'),
+    getPreview: call('proposals.getPreview'),
+    getReviewState: call('proposals.getReviewState'),
+    revise: call('proposals.revise'),
+    compareRefs: call('proposals.compareRefs')
   },
   bootstrap: call('bootstrap'),
   windows: {
@@ -35,6 +72,7 @@ const api: GalaxyApi = {
     testOpenRouterKey: call('settings.testOpenRouterKey'),
     setProviderKey: call('settings.setProviderKey'),
     testProviderKey: call('settings.testProviderKey'),
+    discoverCustomModels: call('settings.discoverCustomModels'),
     creditsLocked: call('settings.creditsLocked'),
     usage: call('settings.usage'),
     analytics: call('settings.analytics'),

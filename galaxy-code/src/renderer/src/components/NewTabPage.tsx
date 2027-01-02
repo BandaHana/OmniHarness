@@ -2,6 +2,7 @@ import { AppWindow, Ellipsis, FileDiff, FileText, FolderOpen, Globe, MessageCirc
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { ProjectFileEntry } from '@shared/types'
 import { cn } from '../lib/utils'
+import { useT } from '../lib/i18n'
 import { useStore } from '../store'
 import { IconButton, Popover } from './ui'
 
@@ -28,6 +29,17 @@ export function NewTabPage({ tabId, visible, onOpen }: {
   visible: boolean
   onOpen(type: NewTabTool): void
 }): ReactNode {
+  const t = useT()
+  const toolLabel = (type: NewTabTool, fallback: string): string => {
+    switch (type) {
+      case 'terminal': return t('Terminal', '终端')
+      case 'side': return t('Side Chat', '侧边对话')
+      case 'review': return t('Changes', '变更差异')
+      case 'file': return t('Files', '文件')
+      case 'desktop': return t('Desktop Apps', '桌面应用')
+      default: return fallback
+    }
+  }
   const chatId = useStore((s) => s.activeChatId ?? undefined)
   const projectId = useStore((s) => s.activeChatId ? s.chats[s.activeChatId]?.projectId : s.draft.projectId)
   const pinnedSetting = useStore((s) => s.settings.newTabPinned)
@@ -106,14 +118,14 @@ export function NewTabPage({ tabId, visible, onOpen }: {
             <Search size={17} className="shrink-0 text-muted" />
             <input
               role="combobox"
-              aria-label="Search files or enter a URL"
+              aria-label={t('Search files or enter a URL', '搜索工作区文件或输入网址')}
               aria-expanded={showResults}
               aria-controls={showResults ? resultsId : undefined}
               aria-activedescendant={showResults ? `${resultsId}-${selectedIndex}` : undefined}
               aria-autocomplete="list"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Search files or enter a URL"
+              placeholder={t('Search files or enter a URL', '搜索工作区文件或输入网址')}
               value={query}
               onFocus={() => setFocused(true)}
               onBlur={() => {
@@ -147,7 +159,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
           {showResults && (
             <div className="absolute inset-x-0 top-full z-10 mt-2 rounded-xl border border-line bg-elev p-1.5 shadow-pop">
               {(!current || current.failed) && (
-                <div role="status" className="px-2.5 py-1.5 text-[11.5px] text-muted">{current?.failed ? 'Could not search project files.' : 'Searching project files…'}</div>
+                <div role="status" className="px-2.5 py-1.5 text-[11.5px] text-muted">{current?.failed ? t('Could not search project files.', '无法搜索工作区文件。') : t('Searching project files…', '正在搜索工作区文件…')}</div>
               )}
               <div id={resultsId} role="listbox" aria-label="Search results">
                 {files.map((file, index) => (
@@ -177,18 +189,18 @@ export function NewTabPage({ tabId, visible, onOpen }: {
                   className={cn('flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[12px] hover:bg-hover', files.length === selectedIndex && 'bg-active')}
                 >
                   <Globe size={15} className="shrink-0 text-muted" />
-                  <span className="min-w-0 truncate">Open on the web</span>
+                  <span className="min-w-0 truncate">{t('Open on the web', '在内置浏览器中打开')}</span>
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        <section aria-label="Open" className="@container mt-8">
+        <section aria-label={t('Open', '快速打开')} className="@container mt-8">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-muted">Open</h2>
+            <h2 className="text-[13px] font-medium text-muted">{t('Open', '快速打开')}</h2>
             <div ref={more}>
-              <IconButton label="More tools" aria-expanded={visible && menu} onClick={() => setMenu((open) => !open)}>
+              <IconButton label={t('More tools', '更多工具')} aria-expanded={visible && menu} onClick={() => setMenu((open) => !open)}>
                 <Ellipsis size={16} />
               </IconButton>
             </div>
@@ -205,7 +217,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
                   className="flex min-h-21 min-w-0 flex-col items-start justify-center gap-2.5 rounded-2xl border border-line bg-hover px-4 py-3 text-left text-[13px] font-medium text-fg transition-colors hover:bg-active focus-visible:outline-2 focus-visible:outline-link disabled:opacity-40"
                 >
                   <Icon size={16} strokeWidth={1.65} />
-                  <span className="max-w-full truncate">{label}</span>
+                  <span className="max-w-full truncate">{toolLabel(type, label)}</span>
                 </button>
               )
             })}
@@ -220,7 +232,7 @@ export function NewTabPage({ tabId, visible, onOpen }: {
                   className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[12.5px] text-fg disabled:pointer-events-none disabled:opacity-40"
                 >
                   <span className="flex w-4 shrink-0 justify-center text-muted"><Icon size={14} /></span>
-                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <span className="min-w-0 flex-1 truncate">{toolLabel(type, label)}</span>
                 </button>
                 <button
                   type="button"

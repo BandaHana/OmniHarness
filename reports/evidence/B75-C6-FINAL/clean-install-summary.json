@@ -1,0 +1,74 @@
+{
+  "source_commit": "80d3c425a29c8332e9362a2d9a45f4947c489f8d",
+  "export_method": "git archive HEAD into <TEST_WORKSPACE> (zero node_modules, zero symlinks, zero candidates/)",
+  "npm_ci": {
+    "command": "npm ci",
+    "exit_code": 0,
+    "duration_s": 28,
+    "packages_added": 712,
+    "packages_audited": 713,
+    "audit_summary": "27 vulnerabilities (13 moderate, 10 high, 4 critical) — upstream deps left untouched per scope",
+    "sandbox_note": "Initial sandboxed attempt failed with ENOTFOUND registry.npmjs.org; retried unsandboxed with identical package-lock.json"
+  },
+  "typecheck": {
+    "command": "npm run typecheck",
+    "exit_code": 0
+  },
+  "build": {
+    "command": "npm run build",
+    "exit_code": 0,
+    "notes": [
+      "Non-fatal Swift module cache warning for computer-helper.swift inside nested sandbox; compiled cleanly without errors during unsandboxed launcher run.",
+      "Non-fatal CSS optimizer warning for ::highlight(comment-mark)."
+    ]
+  },
+  "vitest": {
+    "command": "npm test",
+    "exit_code": 0,
+    "files_passed": 58,
+    "files_skipped": 1,
+    "files_total": 59,
+    "tests_passed": 394,
+    "tests_skipped": 2,
+    "tests_failed": 0,
+    "tests_total": 396
+  },
+  "repeat_20_concurrency": {
+    "total_runs": 20,
+    "passed_runs": 20,
+    "failed_runs": 0
+  },
+  "launcher_test": {
+    "command": "node --test tests/open-omniharness.test.mjs",
+    "exit_code": 0,
+    "passed": 6,
+    "failed": 0
+  },
+  "standalone_launch": {
+    "launcher_command": "./\"Open OmniHarness.command\"",
+    "launcher_printed_expected_path": true,
+    "computer_helper_built_cleanly": true,
+    "electron_main_built": true,
+    "electron_preload_built": true,
+    "renderer_http_status": 200,
+    "electron_started": true,
+    "cdp_renderer_verified_with_isolated_user_data_dir": true,
+    "title": "OmniHarness",
+    "ui_entries_observed": [
+      "新建对话",
+      "智能体监控",
+      "项目记忆",
+      "自定义与扩展",
+      "工作区",
+      "开始一个新任务",
+      "先对齐方案",
+      "Galaxy Native",
+      "制定实施计划",
+      "并行多任务",
+      "打开设置"
+    ],
+    "screenshot": "reports/evidence/B75-C6-FINAL/standalone-launch.png",
+    "screenshot_bytes": 155673,
+    "lingering_processes": 0
+  }
+}

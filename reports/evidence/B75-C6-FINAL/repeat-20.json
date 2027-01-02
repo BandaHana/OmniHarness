@@ -1,0 +1,129 @@
+{
+  "code_commit": "80d3c425a29c8332e9362a2d9a45f4947c489f8d",
+  "environment": "clean_npm_ci",
+  "total_runs": 20,
+  "passed_runs": 20,
+  "failed_runs": 0,
+  "runs": [
+    {
+      "run": 1,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 2,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 3,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 4,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 5,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 6,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 7,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 8,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 9,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 10,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 11,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 12,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 13,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 14,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 15,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 16,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 17,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 18,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 19,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    },
+    {
+      "run": 20,
+      "exit_code": 0,
+      "tests_passed": 17,
+      "tests_total": 17
+    }
+  ]
+}

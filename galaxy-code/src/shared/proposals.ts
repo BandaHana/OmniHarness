@@ -1,7 +1,13 @@
 import type { RuntimeId } from './omniharness'
 
+export type TaskPermission = 'read-only' | 'controlled-edit'
+export function isTaskPermission(value: unknown): value is TaskPermission {
+  return value === 'read-only' || value === 'controlled-edit'
+}
+
 export type ApprovalStatus = 'approved' | 'rejected' | 'revoked' | 'superseded'
 export type ProposalStatus = 'awaiting-approval' | ApprovalStatus
+export type ApprovalRevocationReason = 'runtime_changed' | 'revision_started' | 'user_revoked'
 
 export interface ProposalRef {
   readonly proposalId: string
@@ -20,6 +26,9 @@ export interface IntentProposal {
 
 export interface ProposalVersion extends ProposalRef {
   readonly content: string
+  readonly permission: TaskPermission
+  /** Legacy records require a new explicit permission review. */
+  readonly permissionUnconfirmed?: true
   readonly parentVersion: number | null
   readonly createdAt: string
   readonly createdByRuntime: RuntimeId | 'user' | 'legacy'
@@ -32,11 +41,14 @@ export interface ProposalVersion extends ProposalRef {
 /** B3 authorizes this complete proposal for a selected runtime/workspace policy.
  * File and operation scopes are additionally governed in later batches. */
 export interface ApprovalScope {
+  readonly permission: TaskPermission
+  readonly permissionUnconfirmed?: true
   readonly projectId: string | null
   readonly chatId: string
   readonly runtimeId: RuntimeId
   readonly workspace: 'local' | 'worktree'
   readonly worktreeId: string | null
+  readonly configurationFingerprint?: string
 }
 
 export interface ApprovalRecord extends ProposalRef {
@@ -49,6 +61,7 @@ export interface ApprovalRecord extends ProposalRef {
   readonly approvedBy: 'local-user' | 'system'
   readonly approvalScope: ApprovalScope
   readonly previousApprovalId: string | null
+  readonly reason?: ApprovalRevocationReason
 }
 
 export interface ProposalBuildRequest extends ProposalRef {

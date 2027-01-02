@@ -3,6 +3,8 @@ import { UserControl } from './UserControl'
 import { AlignLeft, AppWindow, ArrowDown, ChevronRight, CircleAlert, File as FileIcon, FileText, GitCommitHorizontal, Globe, MessageCircle, MessageSquareText, Monitor, Package, Plug, Redo2, SquareTerminal, Undo2 } from 'lucide-react'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AssistantItem, Chat, FileDiff, Item, MentionChip, NoticeItem, ReasoningItem, ToolItem, TurnItem, UserItem } from '@shared/types'
+import { useLocale, useT } from '../../lib/i18n'
+import { formatCorrectionCategoryBadge, parseCorrectionPrompt, stripYamlFrontmatter } from '../../lib/textFormat'
 import { basename, cn, formatBytes, formatDuration, plural, relativeTime, relativeTo } from '../../lib/utils'
 import { COMMENTS_MARKER } from '../../lib/comments'
 import { GIT_COMMAND_ICON, gitCommandFor } from '../../lib/gitCommands'
@@ -38,10 +40,11 @@ function MessageText({ text, mentions }: { text: string; mentions?: MentionChip[
   })
 }
 
-/** A Build message carries a one-line instruction, then the plan itself. */
+/** A Build message carries a one-line instruction, then the plan itself (strip raw YAML frontmatter for display). */
 function planBody(text: string): string {
   const split = text.indexOf('\n\n')
-  return split < 0 ? text : text.slice(split + 2)
+  const raw = split < 0 ? text : text.slice(split + 2)
+  return stripYamlFrontmatter(raw)
 }
 
 /** The comments sent with a message, as one card that opens to the list. */
@@ -76,10 +79,13 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
   const idle = useStore((s) => s.chats[chatId]?.status !== 'running' && s.chats[chatId]?.status !== 'awaiting')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; files: boolean } | null>(null)
-  // The comment list at the end of the text is shown as a card instead.
+  const locale = useLocale()
+  const t = useT()
   const sentComments = item.prompt?.comments ?? []
   const cut = sentComments.length ? item.text.indexOf(COMMENTS_MARKER) : -1
   const shownText = cut >= 0 ? item.text.slice(0, cut).trim() : item.text
+  const parsedCorrection = !item.plan && shownText ? parseCorrectionPrompt(shownText) : null
+  const correctionCatLabel = parsedCorrection ? formatCorrectionCategoryBadge(parsedCorrection.category, locale === 'zh-CN') : null
   const revert = (messageOnly = false): void => {
     setError(null)
     setBusy(true)
@@ -118,22 +124,50 @@ const UserMessage = memo(function UserMessage({ item, chatId }: { item: UserItem
           <SentComments comments={sentComments} />
         </div>
       )}
-      {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? 'Plan mode' : item.mode === 'multitask' ? 'Multitask mode' : 'Ask mode'}</div>}
+      {item.mode && <div className="mb-1 text-[11.5px] font-medium text-subtle">{item.mode === 'plan' ? t('Plan mode', '方案对齐模式') : item.mode === 'multitask' ? t('Multitask mode', '多任务模式') : t('Ask mode', '只读问答模式')}</div>}
       {item.plan ? (
-        <div role="button" tabIndex={0} title="Open plan draft and review versions" onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex flex-col self-stretch rounded-xl bg-elev py-2 pl-2.5 pr-1.5 text-left bubble-ring">
+        <div role="button" tabIndex={0} title={t('Open plan draft and review versions', '打开方案草稿并审阅版本')} onClick={() => openFile(item.plan!)} onKeyDown={(event) => { if (event.key === 'Enter') openFile(item.plan!) }} className="-mx-2.5 flex cursor-pointer flex-col self-stretch rounded-xl border border-line bg-elev px-3 py-2.5 text-left transition-colors hover:border-line-strong">
           <div className="flex items-center gap-2">
-            <FileText size={14} className="shrink-0" style={{ color: 'var(--orange)' }} />
-            <span className="shrink-0 text-[13.5px] font-medium text-fg">{item.proposal ? `Build v${item.proposal.version}` : 'Build plan'}</span>
-            <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
+            <FileText size={14} className="shrink-0 text-muted" />
+            <span className="shrink-0 text-[13px] font-medium text-fg">{item.proposal ? t('Build', '执行') + ' v' + item.proposal.version : t('Build plan', '执行方案')}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-subtle" title={item.plan}>{basename(item.plan)}</span>
             {item.revertible && idle && (
-              <IconButton label="Revert to before this message" size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">
+              <IconButton label={t('Revert to before this message', '回退到此消息之前')} size="sm" disabled={busy} onClick={(event) => { event.stopPropagation(); revert() }} className="shrink-0 text-subtle">
                 <Undo2 size={14} />
               </IconButton>
             )}
           </div>
-          <div className="plan-preview relative mt-1.5 max-h-[6.2em] overflow-hidden pr-1 text-[13px] leading-[1.55]">
+          <div className="plan-preview relative mt-1.5 max-h-[6.6em] overflow-hidden pr-1 text-[13px] leading-[1.55]">
             <Markdown text={planBody(item.text)} root={item.plan.slice(0, item.plan.lastIndexOf('/'))} />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[var(--bg-elev)] to-transparent" />
           </div>
+        </div>
+      ) : parsedCorrection ? (
+        <div className="max-w-[85%] rounded-xl border border-line bg-inset/80 px-3.5 py-2.5 text-left">
+          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            <span className="font-medium text-fg">
+              {t('Correction submitted', '已提交纠错')}
+            </span>
+            {correctionCatLabel && (
+              <>
+                <span className="text-subtle">·</span>
+                <span className="text-muted">
+                  {correctionCatLabel}
+                </span>
+              </>
+            )}
+          </div>
+          <div className="selectable whitespace-pre-wrap break-words text-[13px] leading-[1.55] text-fg">
+            {parsedCorrection.userCorrection || t('Requested a revised proposal.', '已请求修订并生成完整新版方案。')}
+          </div>
+          <details className="mt-1.5">
+            <summary className="cursor-pointer select-none text-[11px] text-subtle hover:text-fg">
+              {t('View raw revision request', '查看原始修订请求')}
+            </summary>
+            <pre className="selectable mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-elev p-2 font-mono text-[10.5px] text-muted">
+              {shownText}
+            </pre>
+          </details>
         </div>
       ) : shownText && (
         <div className="user-bubble relative max-w-[85%] rounded-[20px] px-3.5 py-2">
@@ -254,6 +288,7 @@ function mergeDiffs(items: ToolItem[]): FileDiff[] {
 const CHANGES_SHOWN = 5
 
 function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; folded: boolean; changes: FileDiff[]; answer: string; root: string | null }): ReactNode {
+  const t = useT()
   const openFile = useStore((s) => s.openFile)
   const [showAll, setShowAll] = useState(false)
   return (
@@ -282,10 +317,10 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
         </div>
       )}
       {(answer || !folded) && (
-        <div className="flex h-7 items-center gap-2 text-[14px] text-subtle">
-          {!folded && <span>{item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`}</span>}
-          {answer && <CopyButton text={answer} label="Copy response" size={14} className="-ml-1" />}
-          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? 'just now' : `${ago} ago` })()}</span>}
+        <div className="flex h-7 items-center gap-2 text-[12.5px] text-subtle">
+          {!folded && <span>{item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)}</span>}
+          {answer && <CopyButton text={answer} label={t('Copy response', '复制回复')} size={13} className="-ml-1" />}
+          {answer && <span title={new Date(item.ts + (item.durationMs ?? 0)).toLocaleString()}>{(() => { const ago = relativeTime(item.ts + (item.durationMs ?? 0)); return ago === 'now' ? t('just now', '刚刚') : t(`${ago} ago`, `${ago} 前`) })()}</span>}
         </div>
       )}
     </div>
@@ -294,6 +329,7 @@ function TurnFooter({ item, folded, changes, answer, root }: { item: TurnItem; f
 
 /** A finished turn's work, folded above its final response. */
 function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx: TimelineContext }): ReactNode {
+  const t = useT()
   // A turn that just ended starts open so its work visibly folds away.
   const [open, setOpen] = useState(() => !!blocks.length && Date.now() - item.ts < 3000)
   useEffect(() => {
@@ -301,7 +337,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => setOpen(false)))
     return () => cancelAnimationFrame(frame)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const label = item.interrupted ? `Stopped after ${formatDuration(item.durationMs)}` : `Worked for ${formatDuration(item.durationMs)}`
+  const label = item.interrupted ? t(`Stopped after ${formatDuration(item.durationMs)}`, `已于 ${formatDuration(item.durationMs)} 后停止`) : t(`Worked for ${formatDuration(item.durationMs)}`, `耗时 ${formatDuration(item.durationMs)}`)
   return (
     <div className="py-1">
       <button
@@ -309,7 +345,7 @@ function WorkGroup({ item, blocks, ctx }: { item: TurnItem; blocks: Block[]; ctx
         onClick={blocks.length ? () => setOpen(!open) : undefined}
         disabled={!blocks.length}
         aria-expanded={blocks.length ? open : undefined}
-        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[15px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
+        className={cn('group/work flex h-7 items-center gap-1.5 text-left text-[13px] text-muted', blocks.length ? 'hover:text-fg' : 'cursor-default')}
       >
         <span>{label}</span>
         {blocks.length > 0 && <ChevronRight size={14} className={cn('shrink-0 text-subtle opacity-0 transition-all group-hover/work:opacity-100', open && 'rotate-90 opacity-100')} />}

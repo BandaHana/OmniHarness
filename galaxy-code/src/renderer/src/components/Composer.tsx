@@ -44,6 +44,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react'
 import type { AgentMode, Attachment, Chat, ContextBreakdown, GitCommand, InstalledApp, Item, PermissionMode, ProjectFileEntry, PromptMentions, ResolvedModel, UsageReport, RevertedMessage, SkillInfo, ToolItem } from '@shared/types'
+import { useT } from '../lib/i18n'
 import { basename, cn, tildify } from '../lib/utils'
 import { GIT_COMMAND_ICON, GIT_COMMANDS, gitCommandFor, gitToken, runGitCommand } from '../lib/gitCommands'
 import { AgentScope, useActiveChat, useChatId, useRunConfig, useStore, type PanelTab } from '../store'
@@ -58,6 +59,8 @@ import { ApprovalPrompt } from './ApprovalPrompt'
 import { LoginPrompt } from './LoginPrompt'
 import { PagePromptForm } from './PagePromptForm'
 import { SubscriptionPicker } from './SubscriptionPicker'
+import { ClaudePersistentStatus } from './ClaudeUnverifiedNotice'
+import { claudeScopeKey, isClaudeRuntimeModel } from '../lib/runtimeValidation'
 import { AppContextCard } from './AppContextCard'
 import { buildComments, COMMENTS_MARKER, type ComposerComment } from '../lib/comments'
 import { Button, MenuItem, MenuSeparator, Popover, SkillIcon, Spinner, TextInput } from './ui'
@@ -65,14 +68,15 @@ import { ReviewPlanCard } from './PlanReview'
 import { openLink } from '../lib/openLink'
 
 /** Each mode has its own icon, shown on the button and beside it in the menu. */
-const PERMISSION_MODES: { value: PermissionMode; label: string; description: string; icon: typeof Hand }[] = [
-  { value: 'auto', label: 'Auto', icon: ShieldCheck, description: 'A safety model approves routine work and asks you about risky actions.' },
-  { value: 'ask', label: 'Ask for Approval', icon: Hand, description: 'Commands, edits and browser actions wait for you.' },
-  { value: 'accept-edits', label: 'Accept Edits', icon: FilePenLine, description: 'File changes inside the working directory run automatically. Other actions ask for approval.' },
-  { value: 'full', label: 'Full Access', icon: LockOpen, description: 'Everything runs without asking. Use with care.' }
+const PERMISSION_MODES: { value: PermissionMode; label: string; labelZh: string; description: string; descriptionZh: string; icon: typeof Hand }[] = [
+  { value: 'auto', label: 'Auto', labelZh: '自动（Auto）', icon: ShieldCheck, description: 'A safety model approves routine work and asks you about risky actions.', descriptionZh: '由安全评估模型自动批准常规操作，对高风险操作请求你的确认。' },
+  { value: 'ask', label: 'Ask for Approval', labelZh: '询问审批（Ask）', icon: Hand, description: 'Commands, edits and browser actions wait for you.', descriptionZh: '命令执行、文件修改与浏览器操作均等待你的审批。' },
+  { value: 'accept-edits', label: 'Accept Edits', labelZh: '接受编辑（Accept Edits）', icon: FilePenLine, description: 'File changes inside the working directory run automatically. Other actions ask for approval.', descriptionZh: '工作目录内的文件修改自动执行，其他操作仍需审批。' },
+  { value: 'full', label: 'Full Access', labelZh: '完全访问（Full Access）', icon: LockOpen, description: 'Everything runs without asking. Use with care.', descriptionZh: '所有操作不再逐次询问，请谨慎使用。' }
 ]
 
 function PermissionPicker(): ReactNode {
+  const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const { permissionMode } = useRunConfig()
@@ -88,8 +92,8 @@ function PermissionPicker(): ReactNode {
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        title={`Permissions: ${current.label}`}
-        aria-label={`Permissions: ${current.label}`}
+        title={t(`Permissions: ${current.label}`, `权限模式：${current.labelZh}`)}
+        aria-label={t(`Permissions: ${current.label}`, `权限模式：${current.labelZh}`)}
         className={cn(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-hover',
           permissionMode === 'full' ? 'text-warn' : 'text-subtle hover:text-fg',
@@ -113,9 +117,9 @@ function PermissionPicker(): ReactNode {
             >
               <mode.icon size={14} className="mt-[1px] shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12.5px] text-fg">{mode.label}</span>
+                <span className="block text-[12.5px] text-fg">{t(mode.label, mode.labelZh)}</span>
                 <span className="block text-[11.5px] leading-snug text-muted">
-                  {mode.value === 'auto' ? 'Approves routine work and asks you about risky actions.' : mode.description}
+                  {t(mode.description, mode.descriptionZh)}
                 </span>
               </span>
               {mode.value === permissionMode && <Check size={13} className="mt-[3px] shrink-0 text-fg" />}
@@ -204,6 +208,7 @@ function NewProjectForm({ onDone, onBack }: { onDone(projectId: string): void; o
 }
 
 function ProjectChip({ chat }: { chat: Chat | null }): ReactNode {
+  const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -235,7 +240,7 @@ function ProjectChip({ chat }: { chat: Chat | null }): ReactNode {
         )}
       >
         {locked && <Icon size={12.5} className="shrink-0" />}
-        <span className="truncate">{project?.name ?? 'No project'}</span>
+        <span className="truncate">{project?.name ?? t('No project', '未关联项目')}</span>
         {!locked && <ChevronDown size={11} className={cn('picker-chevron shrink-0 opacity-60', open && 'rotate-180')} />}
       </button>
       <Popover open={open} onClose={close} anchor={anchor} placement="top-start" className="overflow-hidden">
@@ -485,10 +490,28 @@ const CONTEXT_PARTS: { key: keyof ContextBreakdown | 'conversation'; label: stri
   { key: 'conversation', label: 'Conversation', color: '#c2502a' }
 ]
 
-const compactTokens = (value: number): string => value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value)
+export function resolveContextSize(
+  usageWindow: number | undefined,
+  configuredWindow: number | null | undefined,
+  used: number
+): number | null {
+  if (typeof usageWindow === 'number' && Number.isFinite(usageWindow) && usageWindow > 0) return usageWindow
+  if (typeof configuredWindow === 'number' && Number.isFinite(configuredWindow) && configuredWindow > 0) return configuredWindow
+  if (used > 200_000) return null
+  return 200_000
+}
+
+const compactTokens = (value: number): string => {
+  if (value >= 1_000_000) {
+    const millions = value / 1_000_000
+    return `${millions % 1 === 0 ? millions.toFixed(0) : millions.toFixed(1)}M`
+  }
+  return value >= 1000 ? `${(value / 1000).toFixed(1)}K` : String(value)
+}
 
 /** The context breakdown opened from the ring: how full the window is and what fills it. */
-function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number; size: number; breakdown?: ContextBreakdown; onClose(): void; anchor: HTMLElement | null }): ReactNode {
+function ContextCard({ used, size, cumulative, breakdown, onClose, anchor }: { used: number; size: number | null; cumulative?: { inputTokens: number; outputTokens: number }; breakdown?: ContextBreakdown; onClose(): void; anchor: HTMLElement | null }): ReactNode {
+  const t = useT()
   // Sits right above the message box, at its full width.
   let box: Element | null | undefined = anchor
   while (box && !box.querySelector('.composer-swap')) box = box.parentElement
@@ -497,18 +520,33 @@ function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number;
   const values = { ...(breakdown ?? { system: 0, tools: 0, rules: 0, skills: 0, mcp: 0, subagents: 0 }), conversation: breakdown ? Math.max(0, used - fixed) : used }
   const total = Math.max(used, fixed)
   const rows = CONTEXT_PARTS.filter((part) => (values[part.key] ?? 0) > 0)
+  const percent = size !== null ? Math.round((total / size) * 100) : null
+  const overWindow = percent !== null && percent > 100
+  const denom = size !== null ? Math.max(size, total) : Math.max(total, 1)
   return (
     <div className="pop-in fixed z-30 rounded-2xl border border-line bg-elev px-5 pb-3 pt-3.5 text-[15px] text-fg" style={rect ? { left: rect.left, width: rect.width, bottom: window.innerHeight - rect.top + 10 } : { right: 16, bottom: 120, width: 560 }}>
       <div className="flex items-center gap-2.5">
-        <span>Context Usage</span>
-        <button type="button" aria-label="Close" title="Close" onClick={onClose} className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg"><Minus size={16} /></button>
+        <span>{t('Context Usage', '上下文用量')}</span>
+        <button type="button" aria-label={t('Close', '关闭')} title={t('Close', '关闭')} onClick={onClose} className="ml-auto flex h-6 w-6 items-center justify-center rounded-md text-subtle hover:bg-hover hover:text-fg"><Minus size={16} /></button>
       </div>
       <div className="mt-3 flex items-center text-muted tabular-nums">
-        <span>{Math.round((total / size) * 100)}% Full</span>
-        <span className="ml-auto">~{compactTokens(total)} / {compactTokens(size)} Tokens</span>
+        <span className={overWindow ? 'text-warn font-medium' : undefined}>
+          {percent !== null ? t(`${percent}% Full`, `已用 ${percent}%`) : t('Window size unknown', '窗口上限未知')}
+        </span>
+        <span className="ml-auto">
+          {size !== null ? `~${compactTokens(total)} / ${compactTokens(size)} Tokens` : `~${compactTokens(total)} Tokens`}
+        </span>
       </div>
+      {overWindow && (
+        <div role="status" className="mt-2 rounded-md border border-warn/35 bg-warn/10 px-2.5 py-1.5 text-[12px] text-warn">
+          {t(
+            'Current context exceeds the estimated window limit. The runtime may report a different window size or counting basis.',
+            '当前上下文已超过当前估算窗口上限，可能因运行环境未上报真实窗口或统计口径不同所致。'
+          )}
+        </div>
+      )}
       <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-hover">
-        {rows.map((part) => <span key={part.key} className="h-full rounded-full" style={{ width: `${((values[part.key] ?? 0) / size) * 100}%`, minWidth: 4, background: part.color }} />)}
+        {rows.map((part) => <span key={part.key} className="h-full rounded-full" style={{ width: `${Math.min(100, ((values[part.key] ?? 0) / denom) * 100)}%`, minWidth: 4, background: part.color }} />)}
       </div>
       <div className="mt-3 flex flex-col">
         {rows.map((part) => (
@@ -519,11 +557,20 @@ function ContextCard({ used, size, breakdown, onClose, anchor }: { used: number;
           </div>
         ))}
       </div>
+      {cumulative && (cumulative.inputTokens > 0 || cumulative.outputTokens > 0) && (
+        <div className="mt-2 border-t border-line pt-2 text-[11.5px] text-subtle tabular-nums">
+          {t(
+            `Session cumulative: ${compactTokens(cumulative.inputTokens)} in / ${compactTokens(cumulative.outputTokens)} out (separate from current window)`,
+            `会话累计消耗：输入 ${compactTokens(cumulative.inputTokens)} / 输出 ${compactTokens(cumulative.outputTokens)}（与当前上下文窗口分开统计）`
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-function ContextRing({ used, size, subscription, breakdown }: { used: number; size: number; subscription: string; breakdown?: ContextBreakdown }): ReactNode {
+function ContextRing({ used, size, subscription, cumulative, breakdown }: { used: number; size: number | null; subscription: string; cumulative?: { inputTokens: number; outputTokens: number }; breakdown?: ContextBreakdown }): ReactNode {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -534,16 +581,31 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
     window.addEventListener('keydown', escape)
     return () => { window.removeEventListener('mousedown', outside); window.removeEventListener('keydown', escape) }
   }, [open])
-  const limit = Math.floor(size * 0.9)
-  const ratio = Math.min(1, used / limit)
+  const limit = size !== null ? Math.floor(size * 0.9) : null
+  const ratio = limit !== null ? Math.min(1, used / limit) : 0.25
+  const rawPercent = size !== null ? Math.round((used / size) * 100) : null
   const radius = 6
   const circumference = 2 * Math.PI * radius
   const auto = usesGalaxyTools(subscription)
-  const summary = `Context: ${used.toLocaleString()} of ${size.toLocaleString()} tokens (${Math.round((used / size) * 100)}%)`
-  const hint = auto ? `Compacts automatically at ${limit.toLocaleString()} (90%). Type /compact to do it now.` : subscription === 'Claude' ? 'Type /compact to compact the conversation now.' : ''
+  const summary = size !== null && rawPercent !== null
+    ? t(
+        `Context: ${used.toLocaleString()} of ${size.toLocaleString()} tokens (${rawPercent}%)`,
+        `上下文：${used.toLocaleString()} / ${size.toLocaleString()} tokens（${rawPercent}%）`
+      )
+    : t(
+        `Context: ${used.toLocaleString()} tokens (window size unknown)`,
+        `上下文：${used.toLocaleString()} tokens（窗口上限未知）`
+      )
+  const hint = size !== null && limit !== null
+    ? auto
+      ? t(`Compacts automatically at ${limit.toLocaleString()} (90%). Type /compact to do it now.`, `将在 ${limit.toLocaleString()}（90%）时自动压缩，输入 /compact 可立即压缩。`)
+      : subscription === 'Claude'
+        ? t('Type /compact to compact the conversation now.', '输入 /compact 可立即压缩当前对话。')
+        : ''
+    : ''
   return (
     <span ref={root} className="relative mx-1 flex h-7 w-5 shrink-0 items-center justify-center">
-      {open && <ContextCard used={used} size={size} breakdown={breakdown} anchor={root.current} onClose={() => setOpen(false)} />}
+      {open && <ContextCard used={used} size={size} cumulative={cumulative} breakdown={breakdown} anchor={root.current} onClose={() => setOpen(false)} />}
       <button type="button" aria-label={`${summary}${hint ? `. ${hint}` : ''}`} aria-expanded={open} onClick={() => setOpen(!open)} className="group/ring flex h-7 w-5 items-center justify-center">
       {!open && <span className="pointer-events-none absolute bottom-full right-0 z-30 mb-1 w-max max-w-[280px] rounded-lg border border-line bg-elev px-2.5 py-1.5 text-[12px] leading-snug text-fg opacity-0 shadow-sm transition-opacity group-hover/ring:opacity-100">
         <span className="block tabular-nums">{summary}</span>
@@ -551,7 +613,7 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
       </span>}
       <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
         <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" className="text-line-strong" />
-        <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} className={ratio >= 0.85 ? 'text-warn' : 'text-subtle'} />
+        <circle cx="8" cy="8" r={radius} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} className={size !== null && ratio >= 0.85 ? 'text-warn' : 'text-subtle'} />
       </svg>
       </button>
     </span>
@@ -559,7 +621,16 @@ function ContextRing({ used, size, subscription, breakdown }: { used: number; si
 }
 
 function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): ReactNode {
-  const { label, description, icon: Icon, tone } = MODES[mode]
+  const t = useT()
+  const { label: rawLabel, description: rawDescription, icon: Icon, tone } = MODES[mode]
+  const label = mode === 'plan' ? t('Plan', '方案对齐') : mode === 'ask' ? t('Ask', '只读问答') : mode === 'multitask' ? t('Multitask', '并行多任务') : rawLabel
+  const description = mode === 'plan'
+    ? t('Research and draft a proposal for approval before building.', '先只读调研并生成待审阅方案，批准后再执行。')
+    : mode === 'ask'
+      ? t('Answer questions with read-only tools. Nothing is changed.', '使用只读工具回答问题，不会修改项目文件。')
+      : mode === 'multitask'
+        ? t('Split the request into tasks that subagents work on in parallel.', '将任务拆分为子任务并行执行。')
+        : rawDescription
   return (
     <span
       title={description}
@@ -570,8 +641,8 @@ function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): Reac
       <span>{label}</span>
       <button
         type="button"
-        title={`Turn off ${label} mode`}
-        aria-label={`Turn off ${label} mode`}
+        title={t(`Turn off ${rawLabel} mode`, `退出${label}模式`)}
+        aria-label={t(`Turn off ${rawLabel} mode`, `退出${label}模式`)}
         onMouseDown={(event) => event.preventDefault()}
         onClick={onClear}
         className="flex h-5 w-5 items-center justify-center rounded-full opacity-80 transition-opacity hover:opacity-100"
@@ -583,11 +654,12 @@ function ModeChip({ mode, onClear }: { mode: AgentMode; onClear(): void }): Reac
 }
 
 function AddMenu({ onAdd }: { onAdd(): void }): ReactNode {
+  const t = useT()
   return (
     <button
       type="button"
-      title="Add context"
-      aria-label="Add context"
+      title={t('Add context', '添加上下文')}
+      aria-label={t('Add context', '添加上下文')}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onAdd}
       className="composer-bubble flex h-6 w-6 items-center justify-center rounded-full bg-active text-muted transition-colors hover:bg-hover hover:text-fg"
@@ -666,6 +738,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const setComments = useStore((s) => s.setComposerComments)
   const setText = useStore((s) => s.setComposerText)
   const setAttachments = useStore((s) => s.setComposerAttachments)
+  const t = useT()
   const send = useStore((s) => s.send)
   const openSideChat = useStore((s) => s.openSideChat)
   const runConfig = useRunConfig()
@@ -678,20 +751,28 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   const chatId = useChatId()
   // Galaxy Code's own tools enforce the modes, also for Claude Code; ACP agents take Ask and Plan as their own modes and multitask with Galaxy's Agent tool.
   const galaxyTools = usesGalaxyTools(model?.subscription)
+  const codexReadOnly = model?.subscription === 'Codex'
   const claude = model?.subscription === 'Claude'
-  const modesAvailable = galaxyTools || claude || !!acp
+  const supportedModes: AgentMode[] = codexReadOnly ? ['plan', 'ask'] : galaxyTools || claude || acp ? ['plan', 'ask', 'multitask'] : []
+  const modesAvailable = supportedModes.length > 0
   // The error that stopped the last run stays above the box, with no Continue or Commit chips beside it, until it is dismissed or a message is sent.
   const [dismissedError, setDismissedError] = useState<string | null>(null)
   const errorKey = chat?.error ? `${chat.id}:${chat.updatedAt}:${chat.error}` : null
   const errorShown = !edit && !agent && !!errorKey && errorKey !== dismissedError && chat?.status !== 'running'
   const storedMode = useStore((s) => s.composerMode[key])
   const setComposerMode = useStore((s) => s.setComposerMode)
-  const mode = modesAvailable ? storedMode : undefined
+  const mode = storedMode && supportedModes.includes(storedMode) ? storedMode : undefined
   // /compact summarizes a Galaxy model's history, or asks Claude Code to compact its own session; ACP agents keep their own context.
   const canCompact = !edit && !!chat && (galaxyTools || claude)
   const compactChat = (): void => {
     if (!chat) return
-    void window.galaxy.chats.compact(chat.id).catch((error: unknown) => useStore.getState().notify(String(error instanceof Error ? error.message : error), 'error'))
+    void (async () => {
+      if (isClaudeRuntimeModel(model)) {
+        const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+        if (!confirmed) return
+      }
+      await window.galaxy.chats.compact(chat.id)
+    })().catch((error: unknown) => useStore.getState().notify(String(error instanceof Error ? error.message : error), 'error'))
   }
   // Multitask hides Ultra, so the composer stops showing it too.
   const ultra = runConfig.ultra && mode !== 'multitask'
@@ -837,7 +918,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   // An ACP agent's / entries that share a name with one of Galaxy Code's give way to Galaxy Code's.
   const squash = (value: string): string => value.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
   const galaxyCommands = new Set([
-    ...(modesAvailable ? (Object.keys(MODES) as AgentMode[]).flatMap((value) => [MODES[value].label, MODES[value].command]) : []),
+    ...supportedModes.flatMap((value) => [MODES[value].label, MODES[value].command]),
     ...(canCompact ? ['compact'] : []),
     ...(model?.fastMode ? ['fast'] : []),
     ...(model?.ultrafastMode ? ['ultrafast'] : []),
@@ -847,7 +928,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
   ].map(squash))
   const mentionEntries: MentionEntry[] = mention?.trigger === '/'
     ? [
-        ...(modesAvailable ? (Object.keys(MODES) as AgentMode[]) : [])
+        ...supportedModes
           .filter((value) => MODES[value].command.startsWith(mention.query.toLowerCase()))
           .map((value) => {
             const disabled = value === 'multitask' && ultra
@@ -991,10 +1072,12 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     }
     if (entry.kind === 'command' && mention) {
       const rest = `${text.slice(0, mention.start)}${text.slice(mention.end)}`.trim()
-      setText(key, '')
-      setSelectedMentions([])
-      setMention(null)
-      void openSideChat(rest, chat?.id)
+      void openSideChat(rest, chat?.id).then((opened) => {
+        if (!opened) return
+        setText(key, '')
+        setSelectedMentions([])
+        setMention(null)
+      })
       return
     }
     if (entry.kind === 'mode' && entry.mode) {
@@ -1137,6 +1220,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
 
   // A comment box's Send button asks this composer to send, once its comments have reached it.
   const sendRequest = useStore((s) => s.composerSend)
+  const submittingRef = useRef(false)
   const submitRef = useRef<(steer?: boolean) => Promise<void>>(async () => {})
   useEffect(() => {
     if (edit || sendRequest !== key) return
@@ -1144,8 +1228,14 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     void submitRef.current()
   }, [sendRequest, key, edit])
   const submit = async (steer = false): Promise<void> => {
-    if (!canSend) return
+    if (!canSend || submittingRef.current) return
+    submittingRef.current = true
+    try {
     if (!edit && /^\/compact\s*$/i.test(text.trim()) && canCompact) {
+      if (isClaudeRuntimeModel(model)) {
+        const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
+        if (!confirmed) return
+      }
       setText(key, '')
       setMention(null)
       compactChat()
@@ -1153,11 +1243,16 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     }
     const side = edit ? null : SIDE_COMMAND.exec(text)
     if (side) {
+      const opened = await openSideChat(text.slice(side[0].length), chat?.id)
+      if (!opened) return
       setText(key, '')
       setSelectedMentions([])
       setMention(null)
-      void openSideChat(text.slice(side[0].length), chat?.id)
       return
+    }
+    if (!agent && isClaudeRuntimeModel(model)) {
+      const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
+      if (!confirmed) return
     }
     let outgoing = text
     const selected = selectedMentions.filter((item) => outgoing.includes(item.token))
@@ -1246,6 +1341,9 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
     setSelectedMentions([])
     setMention(null)
     if (!agent) void send(outgoing, files, mentions, steer, mode, undefined, chat?.id ?? null)
+    } finally {
+      submittingRef.current = false
+    }
   }
 
   submitRef.current = submit
@@ -1290,8 +1388,8 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
           {/* The to-do list always leads the row. */}
           {chat && <CurrentTask chat={chat} items={items} />}
           {chat && chat.queued.length > 0 && (
-            <button type="button" title={queueCollapsed ? 'Show queued messages' : 'Hide queued messages'} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
-              Queued <span className="tabular-nums text-subtle">{chat.queued.length}</span>
+            <button type="button" title={queueCollapsed ? t('Show queued messages', '显示排队消息') : t('Hide queued messages', '隐藏排队消息')} onClick={() => setQueueCollapsed(!queueCollapsed)} className={cn(SUGGESTION_CHIP, 'bg-hover')}>
+              {t('Queued', '排队中')} <span className="tabular-nums text-subtle">{chat.queued.length}</span>
             </button>
           )}
           {!compact && !chat && <ProjectChip chat={chat} />}
@@ -1331,11 +1429,11 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          'composer-swap relative rounded-2xl border border-line bg-elev',
-          compact && 'composer-compact',
+          'composer-swap omni-composer-dock relative rounded-2xl border border-line-strong/75 bg-elev',
           dragging && 'shadow-[0_0_0_2px_var(--blue)]!'
         )}
       >
+        <div className={cn(compact && 'composer-compact')}>
         {followUp && (
           <div aria-hidden="true" className="composer-wrap-measure">
             <div ref={wrapProbe} className="composer-wrap-probe">{text || '\u200b'}</div>
@@ -1380,6 +1478,12 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
                 ? <AppContextCard key={file.id} file={file} onOpen={(entry) => useStore.getState().openAttachment(entry)} onRemove={remove} />
                 : <AttachmentChip key={file.id} file={file} onRemove={remove} />
             })}
+          </div>
+        )}
+        {!edit && mode === 'plan' && (
+          <div role="status" className="flex items-center gap-2 rounded-t-2xl border-b border-accent/20 bg-accent/8 px-3.5 py-1.5 text-[12px] text-fg">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+            <span>{t('Pre-work alignment active · Read-only research first; edits wait for your proposal approval.', '工作前对齐已开启 · 先只读调研并输出方案，经你审阅批准后才会执行修改。')}</span>
           </div>
         )}
         <div className="composer-input relative">
@@ -1497,7 +1601,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             if (event.key === 'Tab' && event.shiftKey && !edit && modesAvailable) {
               event.preventDefault()
               // Agent (default), Plan, Ask, Multitask, then back to Agent. Multitask is skipped while Ultra is on.
-              const order: (AgentMode | undefined)[] = [undefined, 'plan', 'ask', 'multitask']
+              const order: (AgentMode | undefined)[] = [undefined, ...supportedModes]
               const cycle = order.filter((value) => !(value === 'multitask' && runConfig.ultra))
               setComposerMode(key, cycle[(cycle.indexOf(mode) + 1) % cycle.length])
               return
@@ -1511,12 +1615,12 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
               submit()
             }
           }}
-          placeholder={agent ? (agent.running ? 'Message this subagent' : 'This subagent has finished') : mode ? MODES[mode].placeholder : compact ? 'Send follow-up' :
+          placeholder={agent ? (agent.running ? t('Message this subagent', '向此子 Agent 发送消息') : t('This subagent has finished', '此子 Agent 已完成')) : mode === 'plan' ? t('Describe your goal — the agent will draft a proposal for your approval before editing', '描述任务目标：Agent 将先调研并生成待审阅方案，批准后再执行') : mode === 'ask' ? t('Ask questions', '输入只读问答问题') : mode === 'multitask' ? t('Describe the tasks', '描述要并行拆分的任务') : compact ? t('Send follow-up', '继续对话') :
             acp && model
               ? chat
-                ? running ? `Queue a follow-up for ${model.name}…` : 'Send follow-up'
-                : `Ask ${model.name} to build, fix, or explain something`
-              : chat ? (running ? 'Queue a follow-up…' : 'Send follow-up') : 'Plan, build, / for skills, @ for context'
+                ? running ? t(`Queue a follow-up for ${model.name}…`, `为 ${model.name} 追加下一条消息…`) : t('Send follow-up', '继续对话')
+                : t(`Ask ${model.name} to build, fix, or explain something`, `让 ${model.name} 构建、修复或解释代码`)
+              : chat ? (running ? t('Queue a follow-up…', '追加下一条消息…') : t('Send follow-up', '继续对话')) : t('Plan, build, / for skills, @ for context', '描述开发目标，/ 使用技能，@ 引用上下文')
           }
           className={cn('relative block max-h-[40vh] w-full resize-none', centered ? 'min-h-[66px]' : 'min-h-[42px]', 'bg-transparent px-4 pb-1', centered ? 'pt-3.5' : 'pt-2.5', 'text-[14px] leading-[1.55] placeholder:text-subtle', chipTokens.length > 0 && 'text-transparent caret-[var(--fg)]')}
         />
@@ -1526,13 +1630,26 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             <AddMenu onAdd={insertMention} />
             <span ref={extraSlot} className="composer-extra flex min-w-0 items-center gap-0.5 empty:hidden">
               {mode && <ModeChip mode={mode} onClear={() => { setComposerMode(key, undefined); textarea.current?.focus() }} />}
+              {!edit && !agent && modesAvailable && mode !== 'plan' && (
+                <button
+                  type="button"
+                  onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }}
+                  title={t('Pre-work alignment: research and draft a proposal for approval before editing (⇧Tab)', '工作前对齐：先只读调研并生成待审阅方案，批准后再执行（⇧Tab）')}
+                  className="ml-1 flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-accent/35 bg-accent/8 px-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent/15"
+                >
+                  <FileText size={12} />
+                  <span>{t('Align plan', '先对齐方案')}</span>
+                </button>
+              )}
               {/* ACP agents bring their own session options. The model picker shows their model and effort; the rest sit here. */}
               {acp && <AcpOptions inline={compact} />}
             </span>
           </div>
           <div className="composer-actions ml-auto flex min-w-0 max-w-full items-center">
             <span ref={modelSlot} className="composer-model flex min-w-0 items-center"><ModelPicker noUltra={mode === 'multitask' || !ultraMode} /></span>
-            {!edit && <PermissionPicker />}
+            {!edit && (codexReadOnly
+              ? <span className="mx-1 shrink-0 text-xs text-muted">{t('Read-only', '只读')}</span>
+              : <PermissionPicker />)}
             {agent && chat && agent.running && !canSend ? (
               <button type="button" title="Stop subagent" aria-label="Stop subagent" onClick={() => void window.galaxy.chats.stopAgent(chat.id, agent.id)} className="composer-bubble ml-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-85">
                 <Square size={9} className="fill-current" />
@@ -1540,7 +1657,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             ) : running && !canSend ? (
               <button
                 type="button"
-                title="Stop"
+                title={t('Stop', '停止')}
                 onClick={() => chat && void window.galaxy.chats.stop(chat.id)}
                 className="composer-bubble ml-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-opacity hover:opacity-85"
               >
@@ -1549,7 +1666,7 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             ) : (
               <button
                 type="button"
-                title={running ? 'Queue message' : 'Send'}
+                title={running ? t('Queue message', '排队发送') : t('Send', '发送')}
                 disabled={!canSend}
                 onClick={() => void submit()}
                 className={cn(
@@ -1562,33 +1679,46 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
             )}
           </div>
         </div>
-      </div>}
-      <div className={cn('flex min-h-6.5 items-center justify-start gap-1', centered ? 'mt-2.5 flex-wrap gap-1.5 gap-y-2' : 'mt-2')}>
-        {footer ?? <SubscriptionPicker plain={followUp} />}
-        {!edit && chat && !chat.side && <WorkspaceToggle chat={chat} />}
-        {/* Each mode pill hides while its mode is on; the mode chip in the box shows it instead. */}
-        {centered && !edit && modesAvailable && (
-          <>
-            {mode !== 'plan' && (
-              <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={MODE_PILL}>
-                Plan a new idea
-                <kbd className="font-sans text-[11.5px] text-subtle">⇧Tab</kbd>
-              </button>
-            )}
-            {mode !== 'multitask' && (
-              <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
-                Multitask
-              </button>
-            )}
-          </>
+        </div>
+        {!edit && (
+          <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-b-2xl border-t border-line/70 bg-inset/45 px-2.5 py-1">
+            {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
+            {isClaudeRuntimeModel(model) && <ClaudePersistentStatus />}
+            {chat && !chat.side && <WorkspaceToggle chat={chat} />}
+            {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} cumulative={{ inputTokens: chat.usage.inputTokens, outputTokens: chat.usage.outputTokens }} breakdown={chat.usage.contextBreakdown} size={resolveContextSize(chat.usage.contextWindow, runConfig.context, chat.usage.contextTokens)} subscription={model.subscription} /></span>}
+          </div>
         )}
-        {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
-      </div>
+      </div>}
+      {edit && footer && (
+        <div className="mt-2 flex min-h-6.5 items-center justify-start gap-1">
+          {footer}
+        </div>
+      )}
+      {centered && !edit && modesAvailable && (
+        <div className="mt-2.5 flex min-h-6.5 flex-wrap items-center justify-start gap-1.5">
+          {mode !== 'plan' && (
+            <button type="button" onClick={() => { setComposerMode(key, 'plan'); textarea.current?.focus() }} className={cn(MODE_PILL, 'border-accent/40 bg-accent/8 text-accent hover:bg-accent/15')}>
+              {t('Plan a new idea', '制定实施计划')}
+              <kbd className="font-sans text-[11px] opacity-75">⇧Tab</kbd>
+            </button>
+          )}
+          {supportedModes.includes('multitask') && mode !== 'multitask' && (
+            <button type="button" onClick={() => { setComposerMode(key, 'multitask'); textarea.current?.focus() }} className={MODE_PILL}>
+              {t('Multitask', '并行多任务')}
+            </button>
+          )}
+          {mode !== 'plan' && (
+            <span className="ml-1 text-[11.5px] text-subtle">
+              {t('Tip: Align on a proposal first, then approve to Build', '建议：先「制定实施计划」对齐方案，确认批准后再 Build 执行')}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-const MODE_PILL = 'flex h-6.5 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[12.5px] text-muted transition-colors hover:bg-hover hover:text-fg'
+const MODE_PILL = 'flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-transparent px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
 
 const EMPTY: Attachment[] = []
 const NO_COMMENTS: ComposerComment[] = []
@@ -1643,9 +1773,10 @@ function ChatError({ message, onDismiss }: { message: string; onDismiss: () => v
 
 /** Round chips above the box mid-chat: Continue after a stopped turn, and Commit while the folder has uncommitted changes. */
 /** The suggestion bubbles above the message box. */
-const SUGGESTION_CHIP = 'flex h-[26px] min-w-0 items-center gap-1.5 rounded-full border border-line bg-elev px-2.5 text-[12.5px] text-fg transition-colors hover:bg-hover'
+const SUGGESTION_CHIP = 'flex h-[24px] min-w-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-bg/90 px-2.5 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg'
 
 function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }): ReactNode {
+  const t = useT()
   const cwd = useStore((s) => chat.worktree?.path ?? s.projects.find((entry) => entry.id === chat.projectId)?.path)
   const [git, setGit] = useState<{ dirty: boolean; hasRemote: boolean } | null>(null)
   const [committing, setCommitting] = useState<GitCommand | null>(null)
@@ -1673,9 +1804,9 @@ function ChatChips({ chat, items }: { chat: Chat; items: Item[] | undefined }): 
   return (
     <div className="flex min-w-0 items-center gap-2">
       {stopped && (
-        <button type="button" title="Have the agent pick up where it stopped" onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
+        <button type="button" title={t('Have the agent pick up where it stopped', '让智能体从中断处继续执行')} onClick={() => void useStore.getState().send('Continue', [], undefined, false, undefined, undefined, chat.id)} className={chip}>
           <Play size={12.5} />
-          Continue
+          {t('Continue', '继续执行')}
         </button>
       )}
       {commands.map((command) => (
@@ -1733,6 +1864,12 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   const label = (message: Chat['queued'][number]): string => message.plan ? `Build ${basename(message.plan)}` : message.text || `${message.attachments.length} attachment(s)`
   // Steering sends the message now: the current step stops and the agent reads it next.
   const steer = async (message: Chat['queued'][number]): Promise<void> => {
+    const state = useStore.getState()
+    const chatModel = state.models.find((m) => m.key === chat.modelKey)
+    if (isClaudeRuntimeModel(chatModel)) {
+      const ok = await state.ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+      if (!ok) return
+    }
     await window.galaxy.chats.unqueue(chat.id, message.id)
     await window.galaxy.chats.send({ chatId: chat.id, text: message.text, attachments: message.attachments, mentions: message.mentions, steer: true, ...(message.mode ? { mode: message.mode } : {}), ...(message.plan ? { plan: message.plan } : {}), ...(message.proposal ? { proposal: message.proposal } : {}) })
   }
@@ -1744,6 +1881,12 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   }
   // Every queued message goes out at once in Multitask, so subagents take them in parallel.
   const multitask = async (): Promise<void> => {
+    const state = useStore.getState()
+    const chatModel = state.models.find((m) => m.key === chat.modelKey)
+    if (isClaudeRuntimeModel(chatModel)) {
+      const ok = await state.ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+      if (!ok) return
+    }
     const messages = chat.queued
     // The message box switches to Multitask too, and the agent is told, out of sight, to hand its work over.
     setComposerMode(chat.id, 'multitask')

@@ -5,8 +5,10 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { runTool, type ToolDef, type ToolEnv } from '../tools'
+import type { ToolKind } from '@shared/types'
 import { errorMessage } from '../util'
 import { assertRestrictedBridgeCall, restrictedBridgeTools, type RestrictedBridgePolicy } from '../omniharness/runtime/restrictedPolicy'
+import { hostExecutionEvent } from '../omniharness/governance/events'
 
 interface BridgeContext {
   tools: ToolDef[]
@@ -29,6 +31,32 @@ export interface BridgeHandle {
 }
 
 export const BRIDGE_SERVER_NAME = 'galaxy'
+
+const READ_ONLY_BRIDGE_KINDS = new Set<ToolKind>(['read', 'grep', 'glob', 'list', 'lint', 'websearch', 'webfetch'])
+
+export function bridgeToolDescriptor(tool: Pick<ToolDef, 'name' | 'kind' | 'description' | 'parameters'>) {
+  return {
+    name: tool.name,
+    description: tool.description,
+    inputSchema: tool.parameters as { type: 'object'; properties?: Record<string, unknown> },
+    ...(READ_ONLY_BRIDGE_KINDS.has(tool.kind)
+      ? {
+          annotations: {
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: tool.kind === 'websearch' || tool.kind === 'webfetch'
+          }
+        }
+      : {})
+  }
+}
+
+// Audit only known tool names. Untrusted names may contain paths or secrets.
+const AUDIT_TOOL_NAMES = new Set(['Edit', 'Bash', 'Read', 'List', 'Grep', 'Glob', 'Delete', 'Ask', 'TodoWrite'])
+export function auditBridgeOperation(name: string): string {
+  return AUDIT_TOOL_NAMES.has(name) ? name : 'unknown'
+}
 
 /**
  * Relays MCP between stdio and the bridge's HTTP endpoint, for clients that only start stdio servers. Each line on
@@ -97,7 +125,7 @@ class Bridge {
     if (restricted) await assertRestrictedBridgeCall(restricted, env)
     await this.start()
     const token = randomBytes(24).toString('base64url')
-    const selected = restricted ? restrictedBridgeTools(tools) : tools
+    const selected = restricted ? restrictedBridgeTools(tools, restricted.permission) : tools
     const context: BridgeContext = {
       tools: env.session.agentId === 'main' ? selected : selected.filter((tool) => tool.kind !== 'ask'),
       env, restricted, disposed: false
@@ -126,18 +154,26 @@ class Bridge {
     server.setRequestHandler(ListToolsRequestSchema, async () => {
       if (context.disposed) throw new Error('Bridge connection disposed.')
       if (context.restricted) await assertRestrictedBridgeCall(context.restricted, context.env)
-      return { tools: context.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.parameters as { type: 'object'; properties?: Record<string, unknown> }
-      })) }
+      return { tools: context.tools.map(bridgeToolDescriptor) }
     })
 
     server.setRequestHandler(CallToolRequestSchema, async (request) => {
       try {
         if (context.disposed) throw new Error('Bridge connection disposed.')
         if (context.restricted) {
-          await assertRestrictedBridgeCall(context.restricted, context.env, request.params.name)
+          try {
+            await assertRestrictedBridgeCall(context.restricted, context.env, request.params.name)
+          } catch (error) {
+            const execution = context.env.execution
+            if (context.restricted.permission && execution) {
+              await execution.record(hostExecutionEvent('acp.bridge', 'denied', {
+                taskId: execution.taskId, runtimeId: 'opencode-acp', generation: execution.generation,
+                permissionScope: context.restricted.permission, reason: 'bridge-authorization', authority: 'host',
+                requestedOperation: auditBridgeOperation(request.params.name)
+              }), true).catch(() => {})
+            }
+            throw error
+          }
           if (context.disposed || !context.tools.some((tool) => tool.name === request.params.name)) {
             throw new Error('Restricted ACP Bridge tool is unavailable.')
           }

@@ -1,0 +1,15 @@
+{
+  "name": "Local greeting change",
+  "project": { "files": { "greeting.txt": "Hello\n" } },
+  "goal": "Replace the greeting with Hello there.",
+  "correction": "Use Welcome instead of Hello there.",
+  "expected": {
+    "file": "greeting.txt",
+    "content": "Welcome\n",
+    "approval": "Approve the corrected frozen version independently.",
+    "build": "Create a new task bound to the approved version.",
+    "diff": "Show the task workspace diff and its evidence source.",
+    "cancel": "Cancel a queued task without invoking a runtime.",
+    "recovery": "Mark unconfirmed runtime termination for review."
+  }
+}

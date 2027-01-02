@@ -1,6 +1,63 @@
 import type { AgentMode, PermissionMode, WorkspaceMode } from './types'
 
-export type RuntimeId = 'galaxy-native' | 'opencode-acp'
+export const RUNTIME_TYPES = {
+  'galaxy-native': 'native',
+  'opencode-acp': 'acp',
+  'codex-app-server': 'app-server',
+  'claude-agent-sdk': 'agent-sdk'
+} as const
+export type RuntimeId = keyof typeof RUNTIME_TYPES
+export type RuntimeType = typeof RUNTIME_TYPES[RuntimeId]
+export const RUNTIME_IDS = Object.keys(RUNTIME_TYPES) as RuntimeId[]
+
+export function isHostEditRuntime(id: RuntimeId | null | undefined): id is 'codex-app-server' | 'claude-agent-sdk' {
+  return id === 'codex-app-server' || id === 'claude-agent-sdk'
+}
+
+export type RuntimeValidationState = 'verified' | 'partially-verified' | 'unverified'
+
+export interface RuntimeUiMeta {
+  readonly runtimeId: RuntimeId
+  readonly displayName: string
+  readonly validationState: RuntimeValidationState
+  readonly experimental: boolean
+  readonly requiresRiskConfirmation: boolean
+}
+
+export const RUNTIME_UI_META: Record<RuntimeId, RuntimeUiMeta> = {
+  'galaxy-native': {
+    runtimeId: 'galaxy-native',
+    displayName: 'Galaxy Native',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'opencode-acp': {
+    runtimeId: 'opencode-acp',
+    displayName: 'OpenCode Restricted ACP',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'codex-app-server': {
+    runtimeId: 'codex-app-server',
+    displayName: 'Codex App Server',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'claude-agent-sdk': {
+    runtimeId: 'claude-agent-sdk',
+    displayName: 'Claude Agent SDK',
+    validationState: 'unverified',
+    experimental: true,
+    requiresRiskConfirmation: true
+  }
+}
+
+export function isUnverifiedExperimentalRuntime(id: RuntimeId | null | undefined): id is 'claude-agent-sdk' {
+  return !!id && RUNTIME_UI_META[id]?.requiresRiskConfirmation === true
+}
 export type CapabilityClass = 'host-controlled' | 'runtime-controlled' | 'restricted' | 'unsupported'
 export type Verification = 'source-reviewed' | 'fixture-tested' | 'live-tested' | 'unverified'
 export type OperationOrigin = 'user' | 'native-agent' | 'external-runtime' | 'system'
@@ -59,6 +116,8 @@ export interface HostConfiguration {
   readonly tools: readonly string[] | null
   readonly externalMcpCount: number | null
   readonly externalMcpFingerprint: string | null
+  readonly codex?: { readonly threadReadOnly: boolean }
+  readonly claude?: { readonly hostToolsOnly: boolean }
   readonly acp: {
     readonly connected: boolean
     readonly sessionEstablished: boolean
@@ -81,6 +140,8 @@ export interface RestrictedPolicyObservation {
   readonly workspaceId: string
   readonly worktreeVerified: boolean
   readonly active: boolean
+  readonly taskPermission?: 'read-only' | 'controlled-edit'
+  readonly hostEditOnly?: boolean
 }
 
 export interface AcpLaunchPermissions {
@@ -102,7 +163,7 @@ export interface ProtocolReport {
 
 export interface RuntimeCapability extends CapabilityRoutes {
   readonly runtimeId: RuntimeId
-  readonly runtimeType: 'native' | 'acp'
+  readonly runtimeType: RuntimeType
   readonly profile: 'managed' | 'restricted'
   readonly policyStatus: 'baseline' | 'restricted'
   readonly capabilitySnapshotId: string
