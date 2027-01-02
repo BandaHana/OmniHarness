@@ -457,24 +457,30 @@ Do not assume the user has extensive professional software engineering experienc
 
 # 12. Current Development Strategy
 
-As of 2027-01-01, B7.5-C4 is awaiting review on `fix/b75-c4`
-(code `93a0694`, handoff `8f4f7d0`). This branch includes B4 execution
-governance, B5 events, B6 project memory, B7 UI work and B7.5 runtime handoff
-and permission enforcement. Check for newer commits before starting work.
+As of 2027-01-02, B7.5-C6-FINAL (`fix/b75-c6-final`, code `80d3c42`,
+final `7a3a401`) has been merged into `main` (pre-merge rollback tag
+`pre-c6-final-merge` at `ebfd2a5`). This integration includes B4 execution
+governance, B5 events, B6 project memory, B7 UI work, B7.5 runtime handoff
+and permission enforcement, Scheme A immediate revocation with serialized
+per-chat governance locking, persistent configuration fingerprints, and
+verified clean `npm ci` / standalone launch. Check for newer commits before
+starting work.
 
-- On `main`, the launcher defaults to `candidates/custom-api-setup`.
-  Its root `galaxy-code/` is an older baseline. On C4 the launcher uses
-  the checkout's own `galaxy-code/`. Confirm the actual path before testing.
+- On `main`, `Open OmniHarness.command` now defaults to the root
+  `galaxy-code/` directory (falling back to `candidates/` only when root
+  `galaxy-code/` is absent). Confirm the actual path before testing.
 - Preserve the immutable read-only or controlled-edit scope. Changing scope
   requires a new proposal version and approval. Each controlled edit needs
-  fresh host approval. Keep runtime, worktree and generation checks intact.
+  fresh host approval. Switching runtimes immediately revokes unused
+  approvals (Scheme A) and switching back does not restore them. Keep
+  per-chat serialized authorization locking and runtime, worktree and
+  generation checks intact.
 - Governed Codex and OpenCode require macOS isolation and fail closed
   elsewhere. Native and Claude rely on host tool checks. Do not assume
   network isolation or infer descendant termination from a child exit.
-- Before recommending integration, check the permission UI and native dialogs,
-  Claude inference, memory grant and revocation, and switching runtimes after
-  approval. Record whether unused approvals survive a round trip and obtain
-  a product decision before changing that behavior.
+- Claude Agent SDK live inference remains `unverified` by user-approved
+  exclusion of Anthropic API credentials; keep the unverified UI warnings
+  in place until real inference is verified.
 
 B8 remains subject to explicit user approval. Publishing a branch does not
 change its review status.
