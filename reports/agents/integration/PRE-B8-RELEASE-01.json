@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "PRE-B8-RELEASE-01",
+  "report_type": "release",
+  "status": "completed",
+  "progress": "Owner acceptance recorded; release candidate verified",
+  "summary": "Owner approved COMPUTER-USE-REMOVAL-01 and authorized merging dev into main, pushing only main and fast-forwarding dev. No production or test code changed.",
+  "model": {
+    "name": "gpt-6-luna",
+    "effort": "high",
+    "verification": "Current Codex thread metadata"
+  },
+  "git": {
+    "source_commit": "9da1ac06aa8265a06d1d94cabe60941a65aeca01",
+    "implementation_commit": "997871c0dc69383384609fc9e6840300287e1c49",
+    "base_main": "ca9112a815fd79733de2b2960109bc0c72d0ea41",
+    "origin_fetched": true,
+    "source_contains_required_commits": true,
+    "working_tree_clean_before_records": true
+  },
+  "tests": [
+    {
+      "command": "cd omni && npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "cd omni && npm test",
+      "category": "restricted_environment_initial",
+      "status": "failed_and_interrupted",
+      "notes": "Outer sandbox blocked sandbox-exec and localhost with EPERM; ACP handshake assertion also failed. Process interrupted after failures. No complete totals."
+    },
+    {
+      "command": "cd omni && npm test",
+      "category": "authorized_outside_outer_sandbox",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 412,
+      "skipped": 2,
+      "failed": 0,
+      "notes": "Existing opt-in/platform skips unchanged. OmniHarness sandbox remained enabled."
+    },
+    {
+      "command": "cd omni && npm run build",
+      "status": "passed",
+      "notes": "Existing CSS highlight and Vite import warnings."
+    },
+    {
+      "command": "cd omni && node --test tests/open-omniharness.test.mjs",
+      "status": "passed",
+      "passed": 7
+    },
+    {
+      "command": "cd omni/python && PYTHONPATH=src python3 -m unittest discover -s tests",
+      "status": "passed",
+      "passed": 12
+    },
+    {
+      "command": "Local Markdown link check and git diff --check",
+      "status": "passed"
+    },
+    {
+      "category": "prior_live_local_electron",
+      "status": "passed",
+      "evidence": "reports/evidence/COMPUTER-USE-REMOVAL-01/electron-startup.json",
+      "notes": "Reviewed existing isolated startup evidence; no GUI interaction performed."
+    },
+    {
+      "category": "manual_and_live_provider",
+      "status": "skipped",
+      "notes": "Manual GUI, installer packaging and live inference remain unverified. Claude remains unverified."
+    }
+  ],
+  "review": {
+    "p0_p1": "None identified in scoped removal and regression review",
+    "computer_use": "Desktop tools, IPC, helper, build hooks and UI removed; legacy settings stripped. Browser and governed runtime paths retained.",
+    "security": "No security boundary changes made for release validation."
+  },
+  "publication": {
+    "at_record_creation": "Authorized; merge and push pending",
+    "procedure": "Merge dev into main with --no-ff, verify, push only main, fast-forward dev and verify all tips."
+  },
+  "risks": [
+    "Existing build warnings",
+    "Manual GUI, installer packaging and live provider inference unverified"
+  ],
+  "next_action": "Complete authorized release and stop. Do not start B8."
+}
