@@ -48,6 +48,16 @@ function maskKey(key: string): string {
 }
 
 const ACCOUNT_IDS: AccountId[] = ['claude', 'codex']
+const RETIRED_SETTINGS_KEYS = ['computerUse', 'appContext', 'appContextShortcut', 'computerMode', 'computerImageFormat'] as const
+
+function stripRetiredSettings(raw: Partial<Settings> & Record<string, unknown>): Partial<Settings> {
+  const cleaned: Record<string, unknown> = { ...raw }
+  for (const key of RETIRED_SETTINGS_KEYS) delete cleaned[key]
+  if (Array.isArray(cleaned.newTabPinned)) {
+    cleaned.newTabPinned = cleaned.newTabPinned.filter((entry) => entry !== 'desktop')
+  }
+  return cleaned as Partial<Settings>
+}
 
 function defaultSettings(): Settings {
   const accounts = {} as Settings['accounts']
@@ -90,11 +100,6 @@ function defaultSettings(): Settings {
     browserAgentControl: true,
     browserChromeControl: true,
     saveBrowserScreenshots: true,
-    computerUse: false,
-    appContext: true,
-    appContextShortcut: 'CommandOrControl+Shift+7',
-    computerMode: 'background',
-    computerImageFormat: 'png',
     sidebarWidth: 272,
     panelWidth: 560,
     collapsedProjects: []
@@ -127,7 +132,7 @@ class Store {
     const saved = readJson<Partial<Settings> & { customAcpAgents?: Settings['acpAgents'] }>(this.file('settings.json'), {})
     const base = defaultSettings()
     // Library agents were once always present and custom agents kept apart; both now live in one list.
-    const { customAcpAgents, ...rest } = saved
+    const { customAcpAgents, ...rest } = stripRetiredSettings(saved) as Partial<Settings> & { customAcpAgents?: Settings['acpAgents'] }
     this.settings = { ...base, ...rest, accounts: { ...base.accounts, ...(saved.accounts ?? {}) } }
     if (!saved.acpAgents) this.settings.acpAgents = [...base.acpAgents, ...(customAcpAgents ?? [])]
     // The new UI is the only layout now.
@@ -175,8 +180,9 @@ class Store {
   }
 
   saveSettings(patch: Partial<Settings>): Settings {
-    this.settings = { ...this.settings, ...patch }
-    if (patch.acpAgents) this.applyAcpAgents()
+    const cleaned = stripRetiredSettings(patch as Partial<Settings> & Record<string, unknown>)
+    this.settings = stripRetiredSettings({ ...this.settings, ...cleaned } as Partial<Settings> & Record<string, unknown>) as Settings
+    if (cleaned.acpAgents) this.applyAcpAgents()
     void writeJsonAtomic(this.file('settings.json'), this.settings)
     return this.settings
   }

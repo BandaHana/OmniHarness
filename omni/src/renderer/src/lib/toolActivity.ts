@@ -91,8 +91,8 @@ export function attemptedTitle(item: ToolItem): string | null {
   if (item.status !== 'error') return null
   // A command that ran and exited non-zero keeps its title and shows its exit code; only a call that could not run is "attempted".
   if (item.tool === 'bash' && typeof item.meta?.exitCode === 'number') return null
-  // Browser and Computer calls keep their title even when a step fails; the reason stays in the details.
-  if (item.tool === 'browser' || item.tool === 'computer') return null
+  // Browser calls keep their title even when a step fails; the reason stays in the details.
+  if (item.tool === 'browser') return null
   const first = item.title.match(/^([A-Za-z]+)(?=\s|$)/)?.[1]
   const verb = ATTEMPTED[item.tool] ?? (first ? FORMS.get(first)?.[0] : undefined) ?? item.name ?? 'Call'
   return `${verb} attempted`
@@ -116,7 +116,7 @@ export function toolActivityTitle(item: ToolItem): string {
   if (isToolOutputRead(item)) return isToolInProgress(item) ? 'Reading tool output' : 'Read tool output'
   // These titles are names, questions or labels the model wrote, which need not start with one verb.
   if (item.tool === 'agent' || item.tool === 'ask' || item.tool === 'mcp') return item.title
-  if ((item.tool === 'present' || item.tool === 'browser' || item.tool === 'computer') && (item.input as { title?: unknown } | null)?.title) return item.title
+  if ((item.tool === 'present' || item.tool === 'browser') && (item.input as { title?: unknown } | null)?.title) return item.title
   const first = item.title.match(/^([A-Za-z]+)(?=\s|$)/)?.[1]
   const forms = first ? FORMS.get(first) : undefined
   if (!forms) return item.title

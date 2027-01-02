@@ -14,7 +14,7 @@ import { ACCENTS, SettingsPage } from './components/Settings'
 import { AttachmentPreview } from './components/AttachmentPreview'
 import { Resizer, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './components/Resizer'
 import { CHAT_COLUMN_WIDTH, OverviewCard, OVERVIEW_WIDTH } from './components/SessionCard'
-import { ComputerPip } from './components/ComputerPip'
+import { BrowserPip } from './components/BrowserPip'
 import { ChatMenu } from './components/ChatMenu'
 import { Sidebar } from './components/Sidebar'
 import { SidePanel } from './components/SidePanel'
@@ -367,7 +367,7 @@ export function App(): ReactNode {
       {appError && <ErrorDialog title={t('Error', '错误')} message={appError} onClose={() => useStore.setState({ appError: null })} onFix={() => fixWithAgent(appError, () => useStore.setState({ appError: null }))} />}
       {attachmentPreview && <AttachmentPreview key={attachmentPreview.id} file={attachmentPreview} />}
       {chat && overviewOpen && !settingsOpen && <OverviewCard chat={chat} right={panelSpace + 14} docked={overviewDocked} />}
-      {chat && !settingsOpen && <ComputerPip right={panelSpace + 14} overview={overviewOpen} />}
+      {chat && !settingsOpen && <BrowserPip right={panelSpace + 14} overview={overviewOpen} />}
       {toast && (
         <div
           key={toast.id}

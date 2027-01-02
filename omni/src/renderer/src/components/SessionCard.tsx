@@ -1,4 +1,4 @@
-import { Activity, AppWindow, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen, GitCompare, Globe, Layers, MessagesSquare, SquareTerminal } from 'lucide-react'
+import { Activity, Bot, ChevronsLeft, ChevronsRight, File, FolderOpen, GitCompare, Globe, Layers, MessagesSquare, SquareTerminal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Chat } from '@shared/types'
 import { useStore, type PanelTab } from '../store'
@@ -55,7 +55,6 @@ function tabIcon(tab: PanelTab, favicon?: string): ReactNode {
   if (tab.type === 'files') return <FolderOpen size={14} />
   if (tab.type === 'review') return <GitCompare size={14} />
   if (tab.type === 'terminal') return <SquareTerminal size={14} />
-  if (tab.type === 'desktop') return tab.icon ? <img src={tab.icon} alt="" className="h-3.5 w-3.5" /> : <AppWindow size={14} />
   if (tab.type === 'side') return <MessagesSquare size={14} />
   if (tab.type === 'agent') return <Bot size={14} />
   if (tab.type === 'artifacts') return <Layers size={14} />
@@ -84,7 +83,6 @@ export function SessionOverview({ chat, collapsed = false, onCollapse }: { chat:
       {root && <CardRow rail={rail} icon={<FolderOpen size={14} />} label={t('Files', '文件')} onClick={() => openTool('file')} />}
       <CardRow rail={rail} icon={<GitCompare size={14} />} label={t('Changes', '变更差异')} onClick={() => openTool('review')} />
       <CardRow rail={rail} icon={<SquareTerminal size={14} />} label={t('Terminal', '终端')} onClick={() => openTool('terminal')} />
-      <CardRow rail={rail} icon={<AppWindow size={14} />} label={t('Desktop Apps', '桌面应用')} onClick={() => useStore.getState().addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })} />
       <CardRow rail={rail} icon={<Globe size={14} />} label={t('Browser', '内置浏览器')} onClick={() => openTool('browser')} />
       <CardRow rail={rail} icon={<MessagesSquare size={14} />} label={t('Side chat', '侧边对话')} onClick={() => void useStore.getState().openSideChat()} />
       <CardRow rail={rail} icon={<Layers size={14} />} label={t('Artifacts', '产物')} onClick={openArtifactsTab} />

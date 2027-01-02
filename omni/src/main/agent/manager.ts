@@ -34,7 +34,6 @@ import { changedFiles, removeCheckpoints, restoreFiles, snapshot } from '../serv
 import { createRestrictedWorktree, createWorktree, gitInfo, mergeWorktree, removeWorktree, retainRestrictedWorktree, updateWorktree, verifyRestrictedWorktree, worktreeStatus } from '../services/git'
 import { browser } from '../services/browser'
 import { chromeBrowser } from '../services/chromeBrowser'
-import { computer } from '../services/computer'
 import { terminals } from '../services/terminal'
 import { stopRevertedBackgroundProcesses } from '../tools/shell'
 import { generateTitle, MissingKeyError } from '../services/openrouter'
@@ -182,7 +181,7 @@ class ChatManager {
       restrictedPolicy: RESTRICTED_OPENCODE_CONFIG,
       mcp: settings.mcpServers, tools: runtimeId === 'galaxy-native' ? [...ALL_TOOLS, ...mcpTools()].map(({ name, kind }) => [name, kind]) :
         restrictedBridgeTools(ALL_TOOLS).map(({ name, kind }) => [name, kind]),
-      computer: settings.computerUse, browser: settings.browserAgentControl, chrome: settings.browserChromeControl,
+      browser: settings.browserAgentControl, chrome: settings.browserChromeControl,
       autoApproval: settings.autoApprovalModelId, disabledProviders: settings.disabledProviders, autoRouter: settings.autoRouter
     })
   }
@@ -974,7 +973,6 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
     session.cancelPending()
     await Promise.all(queued.flatMap((entry) => entry.taskId ? [this.cancelQueued(entry.taskId, 'Cancelled by user.')] : []))
     // Managed runtime turns publish their final state after cancellation has settled.
-    computer.finishRun(chatId)
     if (!stoppingManagedRuntime) session.patchChat({ status: 'idle' })
   }
 
@@ -1574,7 +1572,6 @@ Use only the target workspace and the permitted host tools. Do not use shell or 
       const background = !!team && team.hasRunning() && (protectedBuild || controller.signal.aborted || events.some((event) => event.keepsTeam))
       if (!background) await team?.wait()
       browser.finishRun(session.id)
-      computer.finishRun(session.id)
       // Subagents left running keep Chrome's cursor and glow until they finish.
       if (!background) chromeBrowser.finishRun(session.id)
       if (background) {

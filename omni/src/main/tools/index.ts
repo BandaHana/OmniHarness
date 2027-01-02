@@ -12,7 +12,6 @@ import { errorMessage, isAbortError, oneLine } from '../util'
 /** Longer tool results are saved to a temporary file, and the agent gets only their beginning. */
 const MAX_RESULT = 30_000
 const RESULT_PREVIEW = 2_000
-import { computerTool } from './computer'
 import { deleteTool, editTool, artifactEditTool, globTool, grepTool, listTool, notebookTool, readTool } from './fs'
 import {
   askTool,
@@ -111,7 +110,6 @@ export const ALL_TOOLS: ToolDef[] = [
   eventTool,
   editTool,
   browserTool,
-  computerTool,
   agentTool,
   listTabsTool,
   userControlTool,
@@ -131,7 +129,7 @@ export const ALL_TOOLS: ToolDef[] = [
 ]
 
 /** Tools Galaxy Code lends to account CLIs. */
-export const BRIDGE_TOOLS: ToolDef[] = [agentTool, messageTool, editTool, lintTool, waitTool, eventTool, browserTool, computerTool, listTabsTool, userControlTool, askTool, todoTool, presentTool, openTool, imageGenerationTool, searchChatsTool, renameChatTool]
+export const BRIDGE_TOOLS: ToolDef[] = [agentTool, messageTool, editTool, lintTool, waitTool, eventTool, browserTool, listTabsTool, userControlTool, askTool, todoTool, presentTool, openTool, imageGenerationTool, searchChatsTool, renameChatTool]
 
 /** Ask answers from what it can read. Ask and Plan write only artifacts. Multitask only coordinates: it starts and hears from subagents, and asks the user. */
 export function toolsForMode(mode: AgentMode): ToolDef[] {
@@ -367,7 +365,7 @@ export async function runTool(
 
     if (!await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')
     execution?.assertActive()
-    if (['Bash', 'Lint', 'CreateRepo', 'Computer', 'Browser', 'AwaitShell'].includes(tool.name) || tool.kind === 'mcp') env.noteDelegatedEffect?.()
+    if (['Bash', 'Lint', 'CreateRepo', 'Browser', 'AwaitShell'].includes(tool.name) || tool.kind === 'mcp') env.noteDelegatedEffect?.()
     invoked = true
     const result = await prepared.execute()
     invoked = false

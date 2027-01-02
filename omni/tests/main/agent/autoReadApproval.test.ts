@@ -17,11 +17,7 @@ vi.mock('electron', () => ({
   nativeImage: {},
   session: {},
   WebContentsView: {},
-  net: {},
-  desktopCapturer: {},
-  globalShortcut: {},
-  screen: {},
-  systemPreferences: { isTrustedAccessibilityClient: () => false, getMediaAccessStatus: () => 'denied' }
+  net: {}
 }))
 
 import { extractReadPaths, gate, isPathInsideWorkspace, outsideReadApproval } from '../../../src/main/agent/approval'

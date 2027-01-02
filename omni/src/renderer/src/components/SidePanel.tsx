@@ -1,6 +1,5 @@
 import { artifactTitle, isDocumentArtifact, isScreenshotArtifact, isTasksArtifact, isVisualArtifact, parseFrontMatter, parseTaskMarkdown, userEditable, visualViewName } from '@shared/artifacts'
 import { TaskMark } from './TaskMark'
-import { DesktopPane } from './DesktopPane'
 import { BrowserDesign } from './BrowserDesign'
 import type { NewTabTool } from './NewTabPage'
 import { StartPage } from './StartPage'
@@ -52,7 +51,6 @@ import {
   SquareCheck,
   SquareDashed,
   SquareTerminal,
-  AppWindow,
   RotateCw,
   Scaling,
   Search,
@@ -1381,7 +1379,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
     const titles = Object.fromEntries(browserTabs.filter((entry) => entry.customTitle).map((entry) => [entry.id, entry.customTitle!]))
     void window.galaxy.browser.setTabOrder(browserTabs.map((entry) => entry.id), titles).catch(() => {})
   }, [tabs])
-  const icons = { desktop: AppWindow, browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
+  const icons = { browser: Globe, file: FileText, files: FolderOpen, terminal: SquareTerminal, review: GitCompare, agent: PanelRight, side: MessagesSquare, artifacts: Layers, execution: Activity }
   const contextTab = tabs.find((entry) => entry.id === context?.id)
   const localizeTabTitle = (title: string): string => {
     switch (title) {
@@ -1395,7 +1393,6 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
       case 'Browser': return t('Browser', '浏览器')
       case 'New tab': return t('New tab', '新标签')
       case 'Side chat': return t('Side chat', '侧边对话')
-      case 'Desktop Apps': return t('Desktop Apps', '桌面应用')
       default: return title
     }
   }
@@ -1529,7 +1526,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
               style={{ flex: '0 1 auto', width: 140, minWidth: 72, ...tabShift(entry.id) }}
             >
               {renaming === entry.id ? <input autoFocus value={renameValue} aria-label="Tab name" onChange={(event) => setRenameValue(event.target.value)} onBlur={commitRename} onKeyDown={(event) => { if (event.key === 'Enter') commitRename(); if (event.key === 'Escape') setRenaming(null) }} className="min-w-0 flex-1 rounded border border-line-strong bg-elev px-1 text-[12px] text-fg" /> : <button type="button" onClick={() => setPanel(true, entry.id)} className="flex h-full min-w-0 flex-1 items-center gap-2" title={title}>
-                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'desktop' && entry.icon ? <img src={entry.icon} alt="" className="h-[14px] w-[14px] shrink-0" /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className={cn('shrink-0', active && 'text-accent')} />}
+                {entry.type === 'browser' ? <TabFavicon src={browserStates[entry.id]?.favicon} /> : entry.type === 'files' && entry.path ? <ProjectFileIcon name={entry.path.split('/').pop() ?? ''} /> : <Icon size={14} className={cn('shrink-0', active && 'text-accent')} />}
                 <span className="min-w-0 truncate">{title}</span>
               </button>}
               <button
@@ -1598,7 +1595,7 @@ export function SidePanel({ root, covered }: { root: string | null; covered: boo
           if (entry.type === 'files') return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}><ProjectFilesPane tab={entry} available={!!root} renderFile={(file) => <FilePane file={file} visible={activeTab === entry.id} root={entry.root} />} /></div>
           if (entry.type === 'file') { const file = openFiles.find((file) => file.path === entry.path); return file ? <FilePane key={entry.id} file={file} visible={activeTab === entry.id} root={root} /> : null }
           return <div key={entry.id} className={cn('h-full', activeTab !== entry.id && 'hidden')}>
-            {entry.type === 'desktop' ? <DesktopPane tabId={entry.id} visible={activeTab === entry.id} /> : entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
+            {entry.type === 'side' ? <SideChatPane tab={entry} /> : entry.type === 'artifacts' ? <ArtifactsPane chatId={entry.chatId} /> : entry.type === 'execution' ? <ExecutionMonitorPane visible={activeTab === entry.id} /> : entry.type === 'terminal' ? <TerminalPane tab={entry} visible={activeTab === entry.id} /> : entry.type === 'review' ? <ReviewPane tab={entry} visible={activeTab === entry.id} /> : <AgentTimeline chatId={entry.chatId} agentId={entry.agentId} root={entry.root} panel shown={activeTab === entry.id} />}
           </div>
         })}
         {!activeTab && <Placeholder icon={<Plus size={22} />} title={t('Open a tab', '打开工作区面板')} detail={t('Select a tab above, or use + to open a new tab.', '请选择上方标签，或点击 + 新建面板。')} />}
@@ -1614,7 +1611,6 @@ const NEW_TAB_MENU = [
   { type: 'review', label: 'Changes', Icon: GitCompare },
   { type: 'terminal', label: 'Terminal', Icon: SquareTerminal },
   { type: 'browser', label: 'Browser', Icon: Globe },
-  { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
   { type: 'artifacts', label: 'Artifacts', Icon: Layers },
   { type: 'execution', label: 'Execution Monitor', Icon: Activity }
@@ -1635,7 +1631,6 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
       case 'review': return t('Changes', '变更差异')
       case 'terminal': return t('Terminal', '终端')
       case 'browser': return t('Browser', '内置浏览器')
-      case 'desktop': return t('Desktop Apps', '桌面应用')
       case 'side': return t('Side chat', '侧边对话')
       case 'artifacts': return t('Artifacts', '产物')
       case 'execution': return t('Execution Monitor', '智能体监控')
@@ -1649,7 +1644,6 @@ function NewTabMenu({ root }: { root: string | null }): ReactNode {
     if (type === 'artifacts') openArtifactsTab()
     else if (type === 'execution') openExecutionMonitorTab()
     else if (type === 'side') void store.openSideChat()
-    else if (type === 'desktop') store.addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' })
     else { if (type === 'browser') openBrowserNext(); void store.createPanelTab(type, root) }
   }
   const submit = async (): Promise<void> => {
@@ -1727,7 +1721,6 @@ const NEW_TAB_TOOLS = [
   { type: 'review', label: 'Changes', Icon: GitCompare },
   { type: 'terminal', label: 'Terminal', Icon: SquareTerminal },
   { type: 'browser', label: 'Browser', Icon: Globe },
-  { type: 'desktop', label: 'Desktop Apps', Icon: AppWindow },
   { type: 'side', label: 'Side chat', Icon: MessagesSquare },
   { type: 'artifacts', label: 'Artifacts', Icon: Layers },
   { type: 'execution', label: 'Execution Monitor', Icon: Activity }
@@ -1736,7 +1729,6 @@ const NEW_TAB_TOOLS = [
 function openNewTabTool(type: NewTabTool, tabId: string, root: string | null): void {
   const store = useStore.getState()
   if (type === 'side') { store.closePanelTab(tabId); void store.openSideChat() }
-  else if (type === 'desktop') { store.closePanelTab(tabId); store.addPanelTab({ id: `desktop:${crypto.randomUUID()}`, type: 'desktop', title: 'Desktop Apps' }) }
   else void store.createPanelTab(type, root, tabId)
 }
 

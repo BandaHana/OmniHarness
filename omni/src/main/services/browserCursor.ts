@@ -2,15 +2,14 @@ export interface CursorUpdate {
   action: 'center' | 'move' | 'click' | 'press' | 'release' | 'show' | 'hide' | 'remove'
   x?: number
   y?: number
-  /** Also frame the page in a blue glow, for the browser view. Computer use leaves it off. */
+  /** Also frame the page in a blue glow while the browser view is active. */
   glow?: boolean
   /** Remove the overlay when Chrome puts the document in its back/forward cache. */
   removeOnPageHide?: boolean
 }
 
-// Runs in an isolated world inside the browser, above page content.
+// Runs in an isolated world inside the browser or Chrome, above page content.
 // A renderer overlay would sit behind WebContentsView and would not be visible.
-// Computer use runs the same script in a transparent window of its own above the desktop.
 export function agentCursorScript(update: CursorUpdate): string {
   return `(() => {
     const update = ${JSON.stringify(update)};

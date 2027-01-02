@@ -1,0 +1,67 @@
+{
+  "status": "passed",
+  "mode": "live-electron-isolated-profile",
+  "electron": "41.10.7",
+  "node": "24.18.0",
+  "platform": "darwin",
+  "arch": "arm64",
+  "renderer": {
+    "title": "OmniHarness",
+    "preloadHasComputer": false,
+    "preloadComputerType": "undefined",
+    "preloadHasBrowser": true,
+    "preloadBrowserMethods": [
+      "back",
+      "cancelPick",
+      "chromeTabs",
+      "clearChromeData",
+      "clearData",
+      "close",
+      "create",
+      "diagnose",
+      "focusChromeTab",
+      "forward",
+      "frame",
+      "navigate",
+      "openChrome",
+      "pick",
+      "reload",
+      "resize",
+      "setBounds",
+      "setPins",
+      "setTabOrder",
+      "state",
+      "stop"
+    ],
+    "retiredSettingsPresent": [],
+    "retiredAfterUpdate": [],
+    "newTabPinned": [
+      "terminal",
+      "review"
+    ],
+    "newTabPinnedAfterUpdate": [
+      "terminal",
+      "review"
+    ],
+    "chromeTabsCount": 0,
+    "browserStateKeys": [
+      "agentActive",
+      "canGoBack",
+      "canGoForward",
+      "favicon",
+      "loading",
+      "pageSize",
+      "title",
+      "url",
+      "usingPage"
+    ]
+  },
+  "consoleErrors": [],
+  "computerHelperExists": false,
+  "savedSettingsHasRetiredKeys": [],
+  "invokeCheck": {
+    "hasIpcInvokeHandler": true
+  },
+  "exitCode": 0,
+  "signal": null
+}
