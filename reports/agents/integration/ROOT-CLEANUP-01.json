@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "agent_id": "integration",
+  "task_id": "ROOT-CLEANUP-01",
+  "report_type": "maintenance",
+  "status": "completed",
+  "progress": "Layout and verification complete",
+  "summary": "Retired root probes, snapshots and redundant dev script. Moved the optional Python project and launcher tests under omni. Owner authorized current model for migration and tests.",
+  "deliverables": [
+    "omni/python/",
+    "omni/tests/open-omniharness.test.mjs",
+    "reports/handoffs/HANDOFF.md"
+  ],
+  "changed_files": [
+    "M\tAGENTS.md",
+    "M\tREADME.md",
+    "M\tREADME.zh.md",
+    "D\taudit/galaxy-runtime.audit.test.ts",
+    "D\taudit/launch-audit.cjs",
+    "D\taudit/probe-opencode.py",
+    "R100\t.python-version\tomni/python/.python-version",
+    "R094\tpyproject.toml\tomni/python/pyproject.toml",
+    "R100\tsrc/omniharness/__init__.py\tomni/python/src/omniharness/__init__.py",
+    "R100\tsrc/omniharness/__main__.py\tomni/python/src/omniharness/__main__.py",
+    "R100\tsrc/omniharness/infrastructure/__init__.py\tomni/python/src/omniharness/infrastructure/__init__.py",
+    "R100\tsrc/omniharness/infrastructure/logging.py\tomni/python/src/omniharness/infrastructure/logging.py",
+    "R100\tsrc/omniharness/interfaces/__init__.py\tomni/python/src/omniharness/interfaces/__init__.py",
+    "R100\tsrc/omniharness/interfaces/errors.py\tomni/python/src/omniharness/interfaces/errors.py",
+    "R100\tsrc/omniharness/interfaces/jsonrpc.py\tomni/python/src/omniharness/interfaces/jsonrpc.py",
+    "R100\tsrc/omniharness/interfaces/schemas.py\tomni/python/src/omniharness/interfaces/schemas.py",
+    "R100\tsrc/omniharness/server.py\tomni/python/src/omniharness/server.py",
+    "R100\ttests/test_jsonrpc.py\tomni/python/tests/test_jsonrpc.py",
+    "R100\ttests/test_protocol.py\tomni/python/tests/test_protocol.py",
+    "R100\ttests/test_server.py\tomni/python/tests/test_server.py",
+    "M\tomni/src/main/omniharness/sidecar/launch.ts",
+    "M\tomni/tests/main/omniharness/sidecar/lifecycle.test.ts",
+    "R098\ttests/open-omniharness.test.mjs\tomni/tests/open-omniharness.test.mjs",
+    "D\tscripts/dev.sh",
+    "D\tsnapshots/custom-api-setup.patch",
+    "D\tsnapshots/ui-03-redesign.patch",
+    "reports/handoffs/HANDOFF.md",
+    "reports/agents/integration/ROOT-CLEANUP-01.json",
+    "reports/agents/integration/OMNI-LAYOUT-01.json (archived in Git)"
+  ],
+  "tests": [
+    {
+      "command": "cd omni && node --test tests/open-omniharness.test.mjs",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 7
+    },
+    {
+      "command": "cd omni/python && PYTHONPATH=src python3 -m unittest discover -s tests",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 12
+    },
+    {
+      "command": "cd omni && npm run typecheck",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "cd omni && npm test",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 405,
+      "skipped": 2,
+      "notes": "Live OpenCode opt-in and non-macOS fallback skipped"
+    },
+    {
+      "command": "cd omni && npm run build",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "cd omni/python && uv build --offline --out-dir <temp>",
+      "status": "passed",
+      "exit_code": 0
+    },
+    {
+      "command": "node_modules/.bin/electron <temporary isolated startup harness> (built app, renderer text and Core status via preload, real ping when enabled)",
+      "status": "passed",
+      "exit_code": 0,
+      "passed": 2
+    },
+    {
+      "command": "git diff --cached --check",
+      "status": "passed",
+      "exit_code": 0
+    }
+  ],
+  "git": {
+    "branch": "dev",
+    "commit": "39728eb1e75c4dcb58aaeb9338778548ff36e3e2",
+    "snapshot": "Implementation commit before handoff",
+    "working_tree_clean": true,
+    "uncommitted_changes": []
+  },
+  "blockers": [],
+  "risks": [
+    "External callers must update paths. Existing CSS ::highlight warning. No installer, GUI click-through or live model tests."
+  ],
+  "next_action": "Publish main and sync dev. Do not start B8."
+}

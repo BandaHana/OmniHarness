@@ -18,6 +18,10 @@ afterEach(async () => {
 })
 
 describe('Python Core lifecycle through real stdio', () => {
+  it('loads the optional Core from the desktop application directory', () => {
+    expect(launch.cwd).toBe(join(process.cwd(), 'python', 'src'))
+  })
+
   it('starts the real Core, verifies version, matches concurrent pings and exits gracefully', async () => {
     const factory = vi.fn(async () => launch)
     manager = new SidecarLifecycle(factory)

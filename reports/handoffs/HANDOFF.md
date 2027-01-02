@@ -1,7 +1,7 @@
-# OMNI-LAYOUT-01
+# ROOT-CLEANUP-01
 
-Implementation `26eed93` moved the desktop app to `omni/`. All 294 tracked files kept identical contents. Update external paths, not runtime IDs. The launcher still accepts legacy checkouts. [English](../../README.md) · [中文](../../README.zh.md)
+Implementation `39728eb` replaces the root Python layout with `omni/python/`. The optional Core remains disabled by default. Its interpreter override and repository-level virtual environment remain supported. Use `Open OmniHarness.command` instead of the retired `scripts/dev.sh`. Run the launcher tests from `omni/`. See [AGENTS.md](../../AGENTS.md).
 
-[Checks](../agents/integration/OMNI-LAYOUT-01.json) passed for the launcher (7), typecheck, Vitest (404 passed, 2 skipped) and build with the existing CSS warning. Used existing dependencies. No GUI or live model validation.
+[Verification](../agents/integration/ROOT-CLEANUP-01.json) includes real Electron startup in two isolated profiles and an IPC ping with the Core enabled, 405 Vitest passes (2 skipped), 12 Python and 7 launcher passes, typecheck, desktop build and offline Python packaging. No installer or live provider testing. The CSS warning persists.
 
-[Archived reports and evidence](https://github.com/BandaHana/OmniHarness/tree/8f264bf194d143a1ecb342067123f08007a17eec/reports) remain in Git. The local archive matched all 73 files. Verify publication against remote main. Keep Claude unverified and wait for explicit B8 approval.
+[Previous layout](https://github.com/BandaHana/OmniHarness/tree/7de995507bec27b97bccebaf94ab454dd48b1ef7) retains old probes, snapshots and reports. Check remote main for publication. External automation must adopt the new paths. Keep Claude unverified. Await explicit approval for B8.

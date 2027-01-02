@@ -10,7 +10,7 @@ Use Galaxy Native, OpenCode or Codex in the same workspace. Switching runtimes r
 
 ## Run from source
 
-Requires Git, Node.js 22.12+ with npm, and Python 3.10+.
+Requires Git and Node.js 22.12+ with npm. The optional Python Core and its tests require Python 3.10+.
 
 ```sh
 git clone https://github.com/BandaHana/OmniHarness.git &&

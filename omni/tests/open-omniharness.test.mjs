@@ -14,7 +14,7 @@ function fixture(t) {
   mkdirSync(root)
   mkdirSync(bin)
   const launcher = join(root, 'Open OmniHarness.command')
-  copyFileSync(new URL('../Open OmniHarness.command', import.meta.url), launcher)
+  copyFileSync(new URL('../../Open OmniHarness.command', import.meta.url), launcher)
   writeFileSync(join(bin, 'node'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
   writeFileSync(join(bin, 'npm'), '#!/bin/sh\nprintf "npm: %s %s in %s\\n" "$1" "$2" "$PWD"\n', { mode: 0o755 })
 

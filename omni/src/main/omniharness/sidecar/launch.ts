@@ -22,16 +22,19 @@ async function usable(command: string): Promise<boolean> {
 
 /** Only the trusted app checkout supplies the Python module and cwd. */
 export async function resolveCoreLaunch(appPath: string, env: NodeJS.ProcessEnv = process.env): Promise<CoreLaunch> {
-  const root = resolve(appPath, '..')
-  const source = join(root, 'src')
+  const core = resolve(appPath, 'python')
+  const source = join(core, 'src')
   await access(join(source, 'omniharness', '__main__.py')).catch(() => {
     throw new Error('OmniHarness Python Core source is missing. Run the desktop app from the project checkout.')
   })
   const override = env.OMNIHARNESS_PYTHON
   if (override && !isAbsolute(override)) throw new Error('OMNIHARNESS_PYTHON must be an absolute Python executable path.')
-  const venv = process.platform === 'win32' ? join(root, '.venv', 'Scripts', 'python.exe') : join(root, '.venv', 'bin', 'python')
+  // Keep existing repository-level virtual environments working after the move.
+  const venvs = [core, resolve(appPath, '..')].map((dir) => process.platform === 'win32'
+    ? join(dir, '.venv', 'Scripts', 'python.exe')
+    : join(dir, '.venv', 'bin', 'python'))
   const names = process.platform === 'win32' ? ['python.exe', 'python3.exe'] : ['python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11', 'python3.10']
-  const candidates = override ? [override] : [venv, ...names.flatMap((name) =>
+  const candidates = override ? [override] : [...venvs, ...names.flatMap((name) =>
     (env.PATH ?? '').split(delimiter).filter(isAbsolute).map((dir) => join(dir, name)))]
   for (const command of new Set(candidates)) {
     if (await usable(command)) return { command, args: ['-E', '-s', '-u', '-m', 'omniharness'], cwd: source }

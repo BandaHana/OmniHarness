@@ -10,7 +10,7 @@ OmniHarness 是面向编程智能体的 macOS 桌面工作区。你可以在智�
 
 ## 从源码启动
 
-请先安装 Git、Node.js 22.12+（含 npm）和 Python 3.10+。
+请先安装 Git 和 Node.js 22.12+（含 npm）。可选的 Python Core 及其测试需要 Python 3.10+。
 
 ```sh
 git clone https://github.com/BandaHana/OmniHarness.git &&
