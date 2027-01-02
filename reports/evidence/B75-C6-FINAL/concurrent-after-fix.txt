@@ -1,9 +1,0 @@
-
- RUN  v3.2.7 <REPO_ROOT>/galaxy-code
-
- ✓ tests/main/omniharness/runtimeSwitchRevocation.test.ts (17 tests) 234ms
-
- Test Files  1 passed (1)
-      Tests  17 passed (17)
-   Start at  12:45:08
-   Duration  873ms (transform 295ms, setup 0ms, collect 493ms, tests 234ms, environment 0ms, prepare 33ms)

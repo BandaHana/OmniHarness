@@ -43,9 +43,10 @@ function fixture(t) {
   return { root, addApp, launch }
 }
 
-test('a bare launch prefers the unified galaxy-code app even when candidates exist', (t) => {
+test('a bare launch prefers the omni app even when candidates exist', (t) => {
   const { root, addApp, launch } = fixture(t)
-  const unified = addApp(join(root, 'galaxy-code'))
+  const unified = addApp(join(root, 'omni'))
+  addApp(join(root, 'galaxy-code'))
   addApp(join(root, 'candidates/ui-03-redesign/galaxy-code'))
   addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
   const result = launch()
@@ -53,7 +54,18 @@ test('a bare launch prefers the unified galaxy-code app even when candidates exi
   assert.ok(result.stdout.includes(`npm: run dev in ${unified}\n`))
 })
 
-test('when root galaxy-code is absent, falls back to custom-api-setup first', (t) => {
+test('explicit checkouts and app paths work with omni and the legacy layout', (t) => {
+  const { root, addApp, launch } = fixture(t)
+  const app = addApp(join(root, 'another checkout/omni'))
+  const legacy = addApp(join(root, 'galaxy-code'))
+  for (const [arg, expected] of [['another checkout', app], [app, app], ['.', legacy]]) {
+    const result = launch(arg)
+    assert.equal(result.status, 0, result.stderr)
+    assert.ok(result.stdout.includes(`npm: run dev in ${expected}\n`))
+  }
+})
+
+test('when the root app is absent, falls back to custom-api-setup first', (t) => {
   const { root, addApp, launch } = fixture(t)
   addApp(join(root, 'candidates/ui-02-polish/galaxy-code'))
   addApp(join(root, 'candidates/host-runtime-project-memory/galaxy-code'))
@@ -85,7 +97,7 @@ test('Claude Build, Codex Build, Codex read-only, and UI-02 remain launch fallba
 
 test('an explicit directory can launch original candidates or custom worktrees', (t) => {
   const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'galaxy-code'))
+  addApp(join(root, 'omni'))
   const customApi = addApp(join(root, 'candidates/custom-api-setup/galaxy-code'))
   const ui03 = addApp(join(root, 'candidates/ui-03-redesign/galaxy-code'))
   const branchApp = addApp(join(root, 'worktrees/development branch/galaxy-code'))
@@ -103,7 +115,7 @@ test('an explicit directory can launch original candidates or custom worktrees',
 
 test('invalid paths and missing dependencies are reported before npm runs', (t) => {
   const { root, addApp, launch } = fixture(t)
-  addApp(join(root, 'galaxy-code'), false)
+  addApp(join(root, 'omni'), false)
   const missingDependencies = launch()
   assert.equal(missingDependencies.status, 1)
   assert.match(missingDependencies.stderr, /npm ci/)
