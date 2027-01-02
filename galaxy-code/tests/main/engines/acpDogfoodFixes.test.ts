@@ -226,6 +226,42 @@ describe('C6-06 Safe ACP dogfood fixes', () => {
     ).toBe(false)
   })
 
+  it('restricts title-only bridge matching to timeline deduplication and never permission bypass', () => {
+    const fullCatalog = new Set(['Read', 'Grep', 'Glob', 'List', 'Edit', 'Bash'])
+    for (const title of [
+      'galaxy:Read',
+      'galaxy/Read',
+      'mcp__galaxy__Read',
+      'mcp_galaxy_Read',
+      'MCP Tool: galaxy/Read',
+      'MCP Tool: galaxy:Read',
+      'galaxy:Edit'
+    ]) {
+      // Timeline display deduplication remains active.
+      expect(isBridgeCall({ title }, fullCatalog), `default ${title}`).toBe(true)
+      expect(isBridgeCall({ title }, fullCatalog, { allowTitleFallback: true }), `dedupe ${title}`).toBe(true)
+      // Permission bypass MUST reject title-only matches.
+      expect(isBridgeCall({ title }, fullCatalog, { allowTitleFallback: false }), `auth ${title}`).toBe(false)
+      expect(isBridgePermissionCall({ title }, fullCatalog, new Set()), `perm ${title}`).toBe(false)
+    }
+
+    // Structured bridge identities MUST still pass both strict check and permission check.
+    for (const call of [
+      { name: 'call_mcp_tool', title: 'MCP Tool Read', rawInput: { ServerName: 'galaxy', ToolName: 'Read' } },
+      { title: 'Tool', _meta: { serverName: 'galaxy', toolName: 'Read' } },
+      { title: 'Tool', _meta: { toolName: 'mcp__galaxy__Grep' } },
+      { name: 'mcp__galaxy__Read', title: 'Read' }
+    ]) {
+      expect(isBridgeCall(call, fullCatalog, { allowTitleFallback: false })).toBe(true)
+      expect(isBridgePermissionCall(call, fullCatalog, new Set())).toBe(true)
+    }
+
+    const acp = readFileSync(resolve(srcRoot, 'main/engines/acp.ts'), 'utf8')
+    expect(acp).toContain('if (structuredBridge) bridgeCallIds.add(callId)')
+    expect(acp).toContain('if (callId) skipped.delete(callId)')
+    expect(acp).toContain("applyToolCall({ ...call, status: 'pending' }, false)")
+  })
+
   it('never passes verifiedReadOnly for non-bridge ACP calls and keeps restricted ahead of bridge checks', () => {
     const acp = readFileSync(resolve(srcRoot, 'main/engines/acp.ts'), 'utf8')
     const reqPermIdx = acp.indexOf("case 'session/request_permission':")

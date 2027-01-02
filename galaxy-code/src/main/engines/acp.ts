@@ -542,9 +542,15 @@ function parseMetaIdentity(meta: unknown): {
 /**
  * True for calls to Galaxy Code's own bridge tools, which draw their own
  * timeline items. Structured identity fields are evaluated before `title`, and
- * any conflict or malformed identity fails closed.
+ * any conflict or malformed identity fails closed. Pass
+ * `{ allowTitleFallback: false }` for authorization decisions so title-only
+ * matches are restricted to timeline display deduplication.
  */
-export function isBridgeCall(update: Json, allowedTools?: ReadonlySet<string>): boolean {
+export function isBridgeCall(
+  update: Json,
+  allowedTools?: ReadonlySet<string>,
+  options?: { allowTitleFallback?: boolean }
+): boolean {
   const hasRegisteredTool = (name: string, exactOnly = false): boolean => {
     if (allowedTools) {
       if (exactOnly) return allowedTools.has(name)
@@ -631,7 +637,9 @@ export function isBridgeCall(update: Json, allowedTools?: ReadonlySet<string>): 
     return true
   }
 
-  // 5. Title-only fallback when no structured identity fields are present.
+  // 5. Title-only fallback is restricted to timeline display deduplication,
+  // never permission approval bypass.
+  if (options?.allowTitleFallback === false) return false
   return Boolean(titleTool && hasRegisteredTool(titleTool))
 }
 
@@ -645,7 +653,7 @@ export function isBridgePermissionCall(
   bridgeToolNames: ReadonlySet<string>,
   bridgeCallIds: ReadonlySet<string>
 ): boolean {
-  if (isBridgeCall(call, bridgeToolNames)) return true
+  if (isBridgeCall(call, bridgeToolNames, { allowTitleFallback: false })) return true
   const callId = String(call.toolCallId ?? '')
   if (!callId || !bridgeCallIds.has(callId)) return false
   return (
@@ -909,12 +917,15 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
     }
   })
 
-  const applyToolCall = (update: Json): void => {
+  const applyToolCall = (update: Json, allowTitleDedupe = true): void => {
     const callId = String(update.toolCallId ?? '')
     if (!callId || skipped.has(callId)) return
     const existing = items.get(callId)
-    if (isBridgeCall(update, bridgeToolNames) || (update.rawInput !== undefined && fromBridge(update.rawInput))) {
-      bridgeCallIds.add(callId)
+    const structuredBridge =
+      isBridgeCall(update, bridgeToolNames, { allowTitleFallback: false }) ||
+      (update.rawInput !== undefined && fromBridge(update.rawInput))
+    if (structuredBridge || (allowTitleDedupe && isBridgeCall(update, bridgeToolNames, { allowTitleFallback: true }))) {
+      if (structuredBridge) bridgeCallIds.add(callId)
       if (existing) dropAgentItem(callId)
       else skipped.add(callId)
       return
@@ -1091,7 +1102,8 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
         const fingerprint = acpPermissionFingerprint(call, turn.permissionMode, cwd)
         const dedupeKey = callId ? `${callId}\0${fingerprint}` : ''
         const allowed = await inFlightPermissions.run(dedupeKey, async () => {
-          applyToolCall({ ...call, status: 'pending' })
+          if (callId) skipped.delete(callId)
+          applyToolCall({ ...call, status: 'pending' }, false)
           const itemId = items.get(callId)
           if (!itemId) return turn.permissionMode === 'full'
           const item = session.item<ToolItem>(itemId)
