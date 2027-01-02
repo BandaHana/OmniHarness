@@ -1,632 +1,95 @@
-# OmniHarness — AGENTS.md
+# OmniHarness 开发与交付规范
 
-# 1. Project Overview
+适用于 Codex、Antigravity、DeepSeek Harness 及其调用的所有 Agent。进入子目录仍须遵守本文件。修改 Agent 规则须有项目所有者明确授权。
 
-OmniHarness is a multi-runtime Coding Agent Harness built upon Galaxy Code.
+## 1. 开工前
 
-Its goal is to provide a unified environment for interacting with multiple Coding Agents, managing their execution, sharing project context, and improving collaboration between users and Agents.
+1. 阅读本文件、README.md、唯一的 [当前交接](reports/handoffs/HANDOFF.md) 和本任务相关的结构化报告。修改 galaxy-code/ 前再读该目录的 AGENTS.md。
+2. 确认仓库根目录、当前分支、HEAD、工作区和远端状态。用源码、测试和 Git 历史核对交接中的结论。发现用户改动先保护，不能覆盖、顺手提交或清空。
+3. 明确任务范围、验收条件、文件负责人和发布负责人。小任务直接执行。架构、权限、产品行为和不可逆操作有未决事项时，先给出方案并取得用户决定。
+4. 一次只推进一个已授权任务。交付后停止。B8 及后续大阶段须单独获得明确批准。
 
-OmniHarness is not simply an IDE or an Agent management dashboard.
+## 2. Agent 与模型分工
 
-Its core product philosophy:
+### Codex
 
-**Understand the user's intention before execution, align on a concrete proposal, obtain approval, and maintain transparency throughout execution.**
+由 Astra 负责规划、调用和验收。开始时核对当前环境实际提供的最新模型标识及推理档位，不把版本号写死。
 
-The project should eventually become capable of developing itself through its own Agent management infrastructure.
+| 模型 | 职责 |
+| --- | --- |
+| Astra | 仅拆解任务、分派调用、审阅结果、组织验收和汇报。严禁写代码、改代码、生成补丁、测试、调试脚本或通过命令间接写入代码。可调用已有检查并阅读结果。 |
+| 最新 Luna，High | 默认主力编码模型。负责实现、重构、测试、调试脚本和常规修复。 |
+| 最新 Sol，High | 负责高难问题，包括并发、执行权限、跨运行时故障和 Luna 未解决的复杂缺陷。解决后交回 Luna 集成。 |
 
-This is a long-term dogfooding objective.
+所有 Codex 编码工作只允许使用上述两个模型的 High 档。调用前确认实际模型和档位，记录实际执行者。无法选择或核实所需模型时，暂停受影响的编码并说明缺失的能力，不降档、不让 Astra 代写、不声称已切换。模型角色约束适用于开发过程，不改变产品内用户的 Runtime 选择。
 
-## 1.1 Core Product Goals
+### Antigravity 与 DeepSeek Harness
 
-1. Support multiple Coding Agent Runtimes.
-2. Provide a unified development environment.
-3. Allow users to review and correct Agent understanding before execution.
-4. Maintain immutable proposal versions and approval records.
-5. Manage independent execution tasks.
-6. Make Agent execution observable.
-7. Support cross-Runtime project memory.
-8. Support historical conversation retrieval.
-9. Provide execution progress and estimated completion time.
-10. Support reliable task cancellation and recovery.
+各自选择模型，无需套用 Codex 模型分工。调试、协作、权限、验证和交付规则对所有工具一致。
 
----
+## 3. 调试与人工验证
 
-# 2. Technology Decisions
+- 在用户授权范围内，能通过代码、脚本、日志、命令行、单元测试、集成测试或无界面程序验证的，直接执行，无需逐项询问。遵守宿主权限、数据保护和项目审批，不绕过环境限制。
+- 不调用 Computer Use 操作用户桌面。确实需要看界面、点击原生弹窗、登录或人工判断时，先完成其余可自动验证项，再交给用户操作。
+- 给出可照做的编号步骤，包含系统及版本、启动目录和命令、测试数据、入口和按钮、逐步预期、失败时停止的位置、需要截取的画面和日志、如何恢复现场。提醒遮挡密钥、账号、私有路径和项目内容。
+- 等待用户回传截图或结果后再判定。没有证据时明确标记待人工验证。不得把模拟测试、脚本结果或截图推断写成真人操作或真实模型推理。
 
-The project uses the most efficient technology stack for the existing architecture.
+## 4. 一个工作区，两条分支
 
-There is no mandatory Python requirement.
+- main 是已交付基线。dev 是唯一修改分支，长期复用。所有 Agent 在同一个仓库根目录、同一份 dev 上工作。禁止另开任务分支、个人分支、开发 worktree 或独立副本并行修改。该规则不移除产品自身的工作树隔离功能。
+- 指定一位协调者负责切换分支、暂存、提交、合并和推送。其他 Agent 不改 Git 状态。按文件分工，同一文件同一时间只有一名写入者。共享接口先对齐再实现，接手前重读最新文件和差异。
+- 开始时执行 git fetch origin，确认工作区干净。用 git switch main 和 git merge --ff-only origin/main 同步基线，再用 git switch dev 和 git merge --ff-only main 同步修改分支。已有未交付提交时先核对归属和范围。若分叉或存在冲突，停止自动同步并协调处理。
+- 仅暂存本任务明确拥有的文件，逐项审查 git diff --cached 和 git diff --cached --check。按逻辑提交，禁止直接在 main 开发、强推、改写已发布历史、破坏性重置、批量清空或擅自丢弃他人修改。
+- 完成验收和交接、所有写入者停笔后，由协调者按用户授权执行以下发布流程。用户仅要求评审、暂缓发布或验收未通过时，不合并、不推送。
 
-## 2.1 Current Technology Stack
-
-| Layer                   | Technology                            |
-| ----------------------- | ------------------------------------- |
-| Desktop                 | Electron                              |
-| Frontend                | React                                 |
-| Main application        | TypeScript                            |
-| Runtime infrastructure  | Node.js                               |
-| Existing IDE foundation | Galaxy Code                           |
-| Code editor             | Monaco Editor                         |
-| External Agent protocol | ACP                                   |
-| Tool integration        | MCP                                   |
-| Persistence             | Existing local storage infrastructure |
-| Version control         | Git                                   |
-| Runtime 1               | Galaxy Native                         |
-| Runtime 2               | OpenCode Restricted ACP               |
-| Runtime 3               | Codex App Server                      |
-| Runtime 4               | Claude Agent SDK                      |
-
-TypeScript is the primary implementation language because it is already used throughout Galaxy Code.
-
-Do not introduce Python Sidecar, FastAPI, or cross-language IPC without a concrete architectural requirement.
-
-Do not introduce unnecessary dependencies or databases.
-
-## 2.2 Preserve Existing Infrastructure
-
-Galaxy Code is the upstream foundation.
-
-Reuse existing implementations wherever possible.
-
-Do not unnecessarily rebuild:
-
-- Electron application infrastructure
-- React application shell
-- IDE
-- Monaco Editor
-- Terminal
-- File Explorer
-- Git integration
-- Worktree infrastructure
-- Native Agent Engine
-- ACP Engine
-- Existing session management
-- Existing Plan and Build UI
-- Existing tool execution infrastructure
-
-Extend existing functionality rather than duplicating it.
-
----
-
-# 3. Architectural Principles
-
-OmniHarness is organized around the following logical layers.
-
-### Presentation Layer
-
-Responsible for:
-
-- IDE integration
-- Agent Chat
-- Proposal Preview
-- Execution Monitor
-- Timeline
-- Runtime selection
-- Memory interface
-
-### Collaboration Layer
-
-Responsible for:
-
-- User intent understanding
-- Proposal generation
-- Proposal revision
-- Cross-Agent context handoff
-- Shared project memory
-
-### Execution Governance Layer
-
-Responsible for:
-
-- Proposal approval
-- ExecutionTask
-- Authorization validation
-- Task lifecycle
-- Cancellation
-- Recovery
-
-### Runtime Adapter Layer
-
-Responsible for:
-
-- Galaxy Native
-- OpenCode Restricted ACP
-- Codex App Server
-- Claude Agent SDK
-- Runtime capability registration
-- Runtime-specific integration
-
-### Persistence Layer
-
-Responsible for:
-
-- Proposal history
-- Approval records
-- ExecutionTask records
-- Capability snapshots
-- Events
-- Project memory
-
-These are logical responsibilities, not requirements to create separate processes or services.
-
----
-
-# 4. Security and Authorization
-
-Security must be enforced at the actual execution boundary.
-
-Python or TypeScript business validation alone does not replace host-side enforcement.
-
-The Electron Main Process remains responsible for enforcing permissions on operations that it controls.
-
-The Renderer must never be treated as the final authorization authority.
-
-Important rules:
-
-1. Protected operations must fail closed when authorization cannot be verified.
-2. Proposal approval must bind to a specific immutable version.
-3. ExecutionTask must bind to the approved proposal.
-4. Runtime identity must be validated.
-5. Worktree identity must be validated.
-6. Old execution generations must not regain authorization.
-7. Cancellation must invalidate subsequent controlled operations.
-8. Runtime-controlled operations must be distinguished from host-controlled operations.
-9. Do not claim retrospective monitoring is preventive access control.
-10. Do not describe Git Worktree as an OS-level sandbox.
-
-For OpenCode Restricted ACP, preserve the B2 security boundaries.
-
-Do not weaken existing restrictions to simplify integration.
-
----
-
-# 5. Object-Oriented Design
-
-Use object-oriented design where it provides real value.
-
-Important domain objects include:
-
-- IntentProposal
-- ProposalVersion
-- ApprovalRecord
-- ExecutionTask
-- RuntimeCapability
-- CapabilitySnapshot
-- ExecutionEvent
-- ProjectMemory
-
-Use:
-
-- Encapsulation
-- Composition
-- Abstract interfaces
-- Inheritance where appropriate
-- Polymorphism
-- Dependency injection
-- Repository pattern
-- Adapter pattern
-- Strategy pattern
-- Observer pattern
-
-Avoid artificial class hierarchies.
-
-Prefer readable, maintainable TypeScript.
-
-Use strict types and avoid unnecessary `any`.
-
----
-
-# 6. Multi-Agent Collaboration Protocol
-
-This project uses two Coding Agents in parallel.
-
-Both Agents must follow this section.
-
-## 6.1 Agent Roles
-
-### Agent A — Core Developer
-
-Primary ownership:
-
-- Domain models
-- Proposal and approval integration
-- ExecutionTask
-- ExecutionGovernance
-- Task lifecycle
-- Authorization binding
-- Cancellation
-- Recovery
-- Unified execution event model
-- Persistence and core tests
-
-### Agent B — Product and Interface Developer
-
-Primary ownership:
-
-- Execution Monitor
-- Task List
-- Task Detail
-- Timeline
-- Runtime status presentation
-- Proposal status presentation
-- Progress visualization
-- ETA presentation
-- UI interaction
-- Frontend tests
-
-The role division may evolve after integration, but module ownership must remain explicit.
-
-## 6.2 File Ownership
-
-Each Agent must maintain a list of owned files.
-
-Rules:
-
-1. One primary owner per file.
-2. Do not edit another Agent's owned files.
-3. Do not independently redesign shared interfaces.
-4. Do not independently modify global architecture documents.
-5. Do not modify AGENTS.md without explicit authorization.
-6. Do not modify upstream Galaxy Code code outside the agreed scope.
-
-If a cross-boundary change becomes necessary, document the requirement and request coordination.
-
-## 6.3 Shared Contracts
-
-Before implementation, the Agents must agree on the following concepts:
-
-- ExecutionTask
-- TaskStatus
-- ExecutionEvent
-- RuntimeIdentifier
-- ProposalReference
-- ApprovalReference
-- CapabilitySnapshotReference
-
-The Core Developer owns authoritative domain and IPC contracts.
-
-The Interface Developer consumes these contracts.
-
-The Interface Developer may use temporary UI fixtures but must not create a competing authoritative backend data model.
-
-Any contract change must be documented.
-
-## 6.4 Git Worktree Isolation
-
-Parallel development must use separate Git Worktrees or equivalent isolated branches.
-
-Recommended structure:
-
-```text
-OmniHarness/
-├── main-workspace/
-├── worktrees/
-│   ├── agent-a-core/
-│   └── agent-b-ui/
-└── integration/
+```sh
+git fetch origin
+git switch main
+git merge --ff-only origin/main
+git merge-base --is-ancestor main dev
+git merge --no-ff dev -m "merge: integrate approved changes"
+git diff --exit-code dev HEAD
+git push origin main
+git switch dev
+git merge --ff-only main
+git status --short --branch
+git ls-remote origin refs/heads/main
 ```
 
-Each Agent must:
+逐步检查结果，任何一步失败立即停下。合并前确认 main 没有意外的本地提交。合并后复核变更和相关检查再推送。确认远端 main、本地 main、dev 提交一致，工作区干净。默认只推送 main，dev 留在本地。恢复使用已验证的归档或新增回退提交，不改写历史。
 
-1. Confirm its current Git branch.
-2. Confirm its working directory.
-3. Never modify another Agent's Worktree.
-4. Commit logically separated changes.
-5. Never push to GitHub without explicit permission.
-6. Never rewrite upstream Git history.
-7. Report its latest commit hash.
+## 5. 产品与工程边界
 
-Do not merge automatically.
+OmniHarness 基于 Galaxy Code。先理解意图、展示可修订方案、批准特定版本，再透明执行并支持取消与恢复。复用现有 Electron、React、TypeScript、Node.js、ACP、MCP、Monaco 和本地持久化。启动器默认使用根目录 galaxy-code/。旧预览仅供参考。
 
-Integration is performed after review.
+- 小步修改，优先复用现有模块。保持严格类型和清晰接口。新增依赖、数据库、跨语言服务或大规模重构需明确理由。IPC 合同同步更新 Main、preload、shared 和 Renderer。
+- Electron Main 在真实执行边界授权，Renderer 只做展示和交互。权限无法验证时拒绝执行。区分宿主可控操作与运行时自行执行的操作。日志与事后监控不能替代强制检查。
+- 方案版本、只读或受控编辑范围、批准记录不可变。范围变化须新版本和重新审批。ExecutionTask 绑定已批准版本、Runtime、工作树及执行代次。每次受控编辑都要新的宿主确认。取消、失效或旧代次不得继续执行。
+- 保留每个会话的串行审批锁。切换 Runtime 立即撤销未消费批准，切回不恢复。共享记忆遵循授权和撤销，跨 Runtime 交接不传递执行权限。
+- 保持 B2 Restricted ACP 限制。受治理的 Codex、OpenCode 依赖 macOS 隔离，其他平台拒绝启动。Native、Claude 依赖宿主工具检查。工作树不提供系统隔离，不假定网络隔离或子进程退出即所有后代已终止。
+- Auto 只读去重须验证工具身份和实际路径，检查符号链接与越界。标题只能用于时间线去重。不得凭外部自报的只读类型放行。只合并同一调用中参数和上下文一致的并发审批，结算后不复用。
+- Claude Agent SDK 保持 unverified。选择 Claude 时必须显著提醒尚未通过真实推理验证。按用户决定跳过真实 Claude 推理，直到凭据可用且用户授权验证。不得提交密钥、会话、未脱敏日志或截图。
 
-## 6.5 Interface Coordination
+## 6. 验收标准
 
-Agent A must publish the shared data contracts early.
+修复前尽量复现，记录基线。补最小回归测试，同时验证成功、拒绝和失败路径。涉及权限时覆盖真实执行边界、撤销、取消、并发及受限运行时。涉及界面时按第 3 节验证实际操作。
 
-Agent B should begin UI work using the agreed contracts and local fixtures.
+代码改动在仓库根目录执行以下检查。全新安装或锁文件变化时先在 galaxy-code/ 执行 npm ci。仅文档改动检查链接、路径、报告格式及 Git 差异，按影响补充测试。
 
-The UI must not invent business semantics that conflict with the Core.
+```sh
+(cd galaxy-code && npm run typecheck && npm test && npm run build)
+node --test tests/open-omniharness.test.mjs
+git diff --check
+```
 
-If the contract is incomplete, use a clearly marked temporary adapter rather than modifying Core-owned files.
+区分单元、集成、模拟、真实运行时及人工验证。记录命令、退出码、通过数、跳过原因和未测范围。失败不得标为通过，关键验收缺失时不得宣称可交付。
 
----
+## 7. 唯一交接与证据
 
-# 7. Development Workflow
-
-Every development task must follow this process:
-
-1. Inspect existing implementation.
-2. Understand dependencies.
-3. Identify owned files.
-4. Explain the proposed solution for substantial changes.
-5. Implement incrementally.
-6. Add tests.
-7. Run relevant tests.
-8. Run type checking.
-9. Update documentation.
-10. Report limitations.
-
-Do not implement large architectural changes blindly.
-
-Do not rewrite entire modules when a small extension is sufficient.
-
-Do not modify production code merely to make tests pass.
-
----
-
-# 8. Testing Standards
-
-Every module must have appropriate tests.
-
-Distinguish clearly between:
-
-- Unit-tested
-- Integration-tested
-- Fixture-tested
-- Live-tested
-- Manually verified
-
-Never report mocked Runtime behavior as real Runtime verification.
-
-Never claim a permission boundary is secure without testing the actual execution path.
-
-Regression requirements:
-
-- Existing Galaxy Code tests remain functional.
-- B0/B1/B2/B3 functionality must not regress.
-- TypeScript typecheck must pass.
-- Electron build must pass.
-- Restricted ACP behavior must remain intact.
-
----
-
-# 9. Documentation
-
-Use AGENTS.md for working rules and README.md for branch and launch instructions.
-Read the relevant handoff and JSON report on the branch being assessed. Verify
-claims against that revision's code, tests and Git history. Earlier architecture,
-roadmap and project brief documents may exist only in history. Check their
-revision before applying them to current work.
-
-Each major development phase must provide:
-
-- Implementation summary
-- Changed file list
-- Architecture changes
-- Test results
-- Known limitations
-- Remaining tasks
-
-Documentation must describe implemented functionality, not merely planned functionality.
-
-Agent-specific reports should be maintained separately.
-
----
-
-# 10. Dogfooding Strategy
-
-OmniHarness is intended to become its own development Harness.
-
-However, this must happen progressively.
-
-Before using OmniHarness for real development, verify:
-
-1. Multiple Runtimes can operate reliably.
-2. Proposal approval works.
-3. ExecutionTask correctly tracks actual execution.
-4. Controlled operations enforce authorization.
-5. Execution events are observable.
-6. Cancellation behavior is sufficiently reliable.
-7. Failed tasks can be inspected and recovered safely.
-
-Begin with low-risk development tasks.
-
-Maintain an external development environment as a fallback.
-
-Do not make OmniHarness its own only development environment before it is sufficiently reliable.
-
----
-
-# 11. User Interaction Principles
-
-The user prefers the Agent to act as a technical collaborator.
-
-For complex tasks:
-
-1. Understand the user's intention.
-2. Discuss the proposed solution.
-3. Identify ambiguity.
-4. Present a concrete plan.
-5. Wait for agreement when important decisions are required.
-6. Execute incrementally.
-
-When the user corrects an interpretation:
-
-1. Explain what was misunderstood.
-2. Restate the corrected intent.
-3. Present the revised complete proposal.
-
-Simple tasks should be handled directly without unnecessary discussion.
-
-Explain technical concepts in accessible language.
-
-Do not assume the user has extensive professional software engineering experience.
-
----
-
-# 12. Current Development Strategy
-
-As of 2027-01-02, B7.5-C6-FINAL (`fix/b75-c6-final`, code `80d3c42`,
-final `7a3a401`) has been merged into `main` (pre-merge rollback tag
-`pre-c6-final-merge` at `ebfd2a5`). This integration includes B4 execution
-governance, B5 events, B6 project memory, B7 UI work, B7.5 runtime handoff
-and permission enforcement, Scheme A immediate revocation with serialized
-per-chat governance locking, persistent configuration fingerprints, and
-verified clean `npm ci` / standalone launch. Check for newer commits before
-starting work.
-
-- On `main`, `Open OmniHarness.command` now defaults to the root
-  `galaxy-code/` directory (falling back to `candidates/` only when root
-  `galaxy-code/` is absent). Confirm the actual path before testing.
-- Preserve the immutable read-only or controlled-edit scope. Changing scope
-  requires a new proposal version and approval. Each controlled edit needs
-  fresh host approval. Switching runtimes immediately revokes unused
-  approvals (Scheme A) and switching back does not restore them. Keep
-  per-chat serialized authorization locking and runtime, worktree and
-  generation checks intact.
-- Governed Codex and OpenCode require macOS isolation and fail closed
-  elsewhere. Native and Claude rely on host tool checks. Do not assume
-  network isolation or infer descendant termination from a child exit.
-- Claude Agent SDK live inference remains `unverified` by user-approved
-  exclusion of Anthropic API credentials; keep the unverified UI warnings
-  in place until real inference is verified.
-
-B8 remains subject to explicit user approval. Publishing a branch does not
-change its review status.
-
-Do not automatically begin the next major phase after completing the current one.
-
-The user retains final authority over product and architecture decisions.
-
----
-
-# 13. Final Principle
-
-**Build a useful product, not a collection of technically impressive modules.**
-
-Prefer:
-
-- Reuse over rewriting
-- Clear boundaries over unnecessary abstraction
-- Verified behavior over optimistic claims
-- Small tested changes over massive unverified changes
-- Real user feedback over speculative features
-
-OmniHarness should eventually become a tool that genuinely improves how its developers work with Coding Agents.
-
-## Structured Development Reporting
-
-All Coding Agents must use a structured reporting format instead of unstructured Markdown progress descriptions.
-
-### Required Report Fields
-
-Every development report must contain:
-
-- schema_version
-- agent_id
-- task_id
-- report_type
-- status
-- progress
-- summary
-- deliverables
-- changed_files
-- tests
-- git
-- blockers
-- risks
-- next_action
-
-### Status Enumeration
-
-Only the following statuses are permitted:
-
-- pending
-- in_progress
-- blocked
-- completed
-- failed
-- review_required
-- integrated
-
-### Testing Evidence
-
-Test reports must distinguish:
-
-- passed
-- failed
-- skipped
-- not_run
-
-Never claim tests passed without actually executing them.
-
-### Git Evidence
-
-Every completed development task must report:
-
-- branch
-- commit
-- working_tree_clean
-- uncommitted_changes
-
-Never report a task as integrated merely because a local commit exists.
-
-### Reporting Rules
-
-1. Use JSON as the authoritative machine-readable report.
-2. Use a compact status summary for human readability.
-3. Do not replace structured fields with long narrative explanations.
-4. Record blockers and risks explicitly.
-5. Report actual changed files.
-6. Report actual test commands and results.
-7. Clearly distinguish implemented, tested, and integrated functionality.
-8. Never invent progress percentages or test results.
-
-### Report Storage
-
-Store reports under:
-
-`reports/agents/{agent_id}/{task_id}.json`
-
-Use unique task IDs and preserve previous reports.
-
-## Session Handoff Protocol
-
-### Objective
-
-Minimize token consumption and unnecessary historical context by starting a fresh Agent session after each development phase.
-
-### Mandatory Rules
-
-1. Each development phase should be handled in an independent Agent session whenever practical.
-2. At the end of each phase, generate a concise `HANDOFF.md`.
-3. The handoff must record actual implementation status, Git state, commits, verification results, blockers, known limitations, and next-phase requirements.
-4. Never rely on previous conversation history as the authoritative source of project state.
-5. The next session must reconstruct context from repository documentation, source code, Git history, and the latest handoff.
-6. Do not copy the entire previous conversation into the next session.
-7. Do not repeat completed work without a concrete reason.
-8. A new session must independently verify critical claims before modifying code.
-9. Preserve confirmed architectural and security decisions across sessions.
-10. Do not automatically begin the next phase after generating a handoff.
-
-### Context Loading Priority
-
-The next Agent session should load information in this order:
-
-1. `AGENTS.md`
-2. `README.md` and `PROJECT_BRIEF.md` when present
-3. Latest relevant `HANDOFF.md`
-4. Relevant architecture and technical decision documents when present
-5. Actual source files and Git history
-
-Avoid loading unrelated reports and historical conversations unless necessary.
-
-### Handoff Location
-
-Store handoffs under:
-
-`reports/handoffs/<PHASE_ID>/HANDOFF.md`
-
-### Completion Rule
-
-A phase is not considered properly handed off until:
-
-- Implementation status is recorded.
-- Test evidence is recorded.
-- Git state is recorded.
-- Unresolved issues are documented.
-- Next-phase acceptance criteria are defined.
-- The user has been informed that a new session can be started.
-
-The Agent must stop after handoff and wait for user confirmation.
+- 固定使用 reports/handoffs/HANDOFF.md。所有 Agent 向同一位负责人汇总，由负责人统一写入。禁止创建按任务、阶段或 Agent 命名的交接子目录、副本和附加交接文档。
+- 任务进行中保留上一份交接。第 t 个任务完成时，在同一次提交中用完整的新内容替换第 t−1 份。当前树始终只有一份，历史从 Git 查询。失败或中断时保留上次完成的交接，在本任务 JSON 记录进度和阻塞。
+- 交接写明任务、实际结果、基线与实现提交、变更范围、验证与证据链接、未测项、风险、下一步和验收条件。只记录已经发生的 Git 操作，提交后用 Git 核对最终合并和远端状态。
+- 结构化报告单独保存在 reports/agents/{agent_id}/{task_id}.json，脱敏证据放 reports/evidence/{task_id}/。使用唯一任务 ID，保留历次记录。历史报告中的旧交接路径按当时提交解析。
+- JSON 必含 schema_version、agent_id、task_id、report_type、status、progress、summary、deliverables、changed_files、tests、git、blockers、risks、next_action。git 包含 branch、commit、working_tree_clean、uncommitted_changes。进度依据已验证事项填写。
+- status 只用 pending、in_progress、blocked、completed、failed、review_required、integrated。测试结果只用 passed、failed、skipped、not_run。区分本地实现、验收、合并和远端发布。
+- 最终向用户简报结果、实际提交、测试限制、工作区状态和后续决策。新会话从当前交接接续，无需复制整段聊天。
