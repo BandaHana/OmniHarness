@@ -324,6 +324,7 @@ function mcpServerList(bridgeUrl: string, capabilities: Json, restricted = false
   if (restricted) return servers
   for (const config of store.settings.mcpServers) {
     if (!config.enabled) continue
+    if (config.name.trim().toLowerCase() === BRIDGE_SERVER_NAME) continue
     if (config.transport === 'stdio' && config.command) {
       servers.push({
         name: config.name,
@@ -469,27 +470,82 @@ function titleFor(kindName: string, rawTitle: string, path: string): string {
 }
 
 const BRIDGE_TOOL_NAMES = ACP_TOOLS.map((t) => t.name).join('|')
+const BRIDGE_EXACT_TOOL_NAMES = new Set(ACP_TOOLS.map((t) => t.name))
 const BRIDGE_TOOL_NAME_SET = new Set(ACP_TOOLS.map((t) => t.name.toLowerCase()))
 const BRIDGE_TITLE = new RegExp(
-  `^(?:mcp\\s+tool\\s*[:/-]?\\s*)?(?:mcp[_-]{1,2})?${BRIDGE_SERVER_NAME}(?:\\s*(?:__|[_.:/-])\\s*|\\s+)(?:${BRIDGE_TOOL_NAMES})$`,
+  `^(?:mcp\\s+tool\\s*[:/-]?\\s*)?(?:mcp[_-]{1,2})?${BRIDGE_SERVER_NAME}(?:\\s*(?:__|[_.:/-])\\s*|\\s+)(${BRIDGE_TOOL_NAMES})$`,
   'i'
 )
 
+function parseSingleField(record: Json, keys: readonly string[]): string | null {
+  let found: string | null = null
+  for (const key of keys) {
+    if (!(key in record) || record[key] === undefined) continue
+    if (typeof record[key] !== 'string') return null
+    const trimmed = (record[key] as string).trim()
+    if (!trimmed) return null
+    if (found !== null && found !== trimmed) return null
+    found = trimmed
+  }
+  return found
+}
+
+function parseWrappedMcpIdentity(value: unknown): { server: string; tool: string } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Json
+  const server = parseSingleField(record, ['ServerName', 'serverName', 'server_name'])
+  const tool = parseSingleField(record, ['ToolName', 'toolName', 'tool_name'])
+  if (!server || !tool) return null
+  return { server, tool }
+}
+
 /**
  * True for calls to Galaxy Code's own bridge tools, which draw their own
- * timeline items. Matches the server and tool name strictly: titles are often
- * file paths, and a loose match would wave real edits through without approval.
+ * timeline items. Matches the server and tool name strictly against the
+ * active bridge catalog: titles are often file paths or generic labels such as
+ * "MCP Tool Read", and a loose match would wave unrelated calls through.
  */
-export function isBridgeCall(update: Json): boolean {
-  if (BRIDGE_TITLE.test(String(update.title ?? '').trim())) return true
+export function isBridgeCall(update: Json, allowedTools?: ReadonlySet<string>): boolean {
+  const hasRegisteredTool = (name: string, exactOnly = false): boolean => {
+    if (allowedTools) {
+      if (exactOnly) return allowedTools.has(name)
+      if (allowedTools.has(name)) return true
+      const lower = name.toLowerCase()
+      for (const candidate of allowedTools) {
+        if (candidate.toLowerCase() === lower) return true
+      }
+      return false
+    }
+    return exactOnly ? BRIDGE_EXACT_TOOL_NAMES.has(name) : BRIDGE_TOOL_NAME_SET.has(name.toLowerCase())
+  }
+
+  const titleMatch = BRIDGE_TITLE.exec(String(update.title ?? '').trim())
+  if (titleMatch && hasRegisteredTool(titleMatch[1])) return true
+
   const meta = update._meta
   if (meta && typeof meta === 'object' && !Array.isArray(meta)) {
     const m = meta as Json
     const toolName = String(m.toolName ?? m.tool ?? m.name ?? '').trim()
-    if (toolName && BRIDGE_TITLE.test(toolName)) return true
+    const metaMatch = toolName ? BRIDGE_TITLE.exec(toolName) : null
+    if (metaMatch && hasRegisteredTool(metaMatch[1])) return true
     const server = String(m.serverName ?? m.mcpServer ?? m.server ?? '').trim().toLowerCase()
-    if (server === BRIDGE_SERVER_NAME && toolName && BRIDGE_TOOL_NAME_SET.has(toolName.toLowerCase())) return true
+    if (server === BRIDGE_SERVER_NAME && toolName && hasRegisteredTool(toolName)) return true
   }
+
+  if (String(update.name ?? '').trim() === 'call_mcp_tool') {
+    const hasRaw = update.rawInput !== undefined
+    const hasArgs = update.args !== undefined
+    if (!hasRaw && !hasArgs) return false
+    const raw = hasRaw ? parseWrappedMcpIdentity(update.rawInput) : null
+    const args = hasArgs ? parseWrappedMcpIdentity(update.args) : null
+    if (hasRaw && !raw) return false
+    if (hasArgs && !args) return false
+    if (raw && args && (raw.server.toLowerCase() !== args.server.toLowerCase() || raw.tool !== args.tool)) return false
+    const identity = raw ?? args
+    if (!identity) return false
+    return identity.server.toLowerCase() === BRIDGE_SERVER_NAME && hasRegisteredTool(identity.tool, true)
+  }
+
   return false
 }
 
@@ -661,6 +717,9 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
   const writer = new TurnWriter(session)
   const items = new Map<string, string>()
   const skipped = new Set<string>()
+  const bridgeToolNames = new Set(connection.handle.toolCatalog.map((tool) => tool.name))
+  const bridgeCallIds = new Set<string>()
+  const permissionDecisions = new Map<string, Promise<boolean>>()
 
   // Agents also report their calls to Galaxy Code's bridge tools, often titled only by the tool name. The bridge draws
   // its own item, so the agent's item with the same input is dropped, whichever of the two arrives first.
@@ -693,7 +752,8 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
     const callId = String(update.toolCallId ?? '')
     if (!callId || skipped.has(callId)) return
     const existing = items.get(callId)
-    if ((!existing && isBridgeCall(update)) || (update.rawInput !== undefined && fromBridge(update.rawInput))) {
+    if (isBridgeCall(update, bridgeToolNames) || (update.rawInput !== undefined && fromBridge(update.rawInput))) {
+      bridgeCallIds.add(callId)
       if (existing) dropAgentItem(callId)
       else skipped.add(callId)
       return
@@ -862,23 +922,41 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
           return select(decision.allowed ? once : denied)
         }
 
+        const callId = String(call.toolCallId ?? '')
         // Bridge tools are approved inside Galaxy Code when they run.
-        if (isBridgeCall(call) || skipped.has(String(call.toolCallId ?? ''))) return select(allow)
+        if (isBridgeCall(call, bridgeToolNames) || (callId && bridgeCallIds.has(callId))) return select(allow)
+
+        const locations = Array.isArray(call.locations) ? (call.locations as Json[]) : undefined
+        const fingerprint = JSON.stringify([
+          String(call.name ?? ''),
+          String(call.kind ?? ''),
+          String(call.title ?? ''),
+          inputKey(call.rawInput),
+          locations ?? null
+        ])
+        const dedupeKey = callId ? `${callId}\0${fingerprint}` : ''
+        if (dedupeKey && permissionDecisions.has(dedupeKey)) {
+          const allowed = await permissionDecisions.get(dedupeKey)!
+          return select(allowed ? allow : reject)
+        }
 
         applyToolCall({ ...call, status: 'pending' })
-        const itemId = items.get(String(call.toolCallId ?? ''))
+        const itemId = items.get(callId)
         if (!itemId) return select(turn.permissionMode === 'full' ? allow : reject)
         const item = session.item<ToolItem>(itemId)
         const command = item?.meta?.command ?? ''
         const kind = item?.tool ?? 'other'
         const prefix = kind === 'bash' ? commandPrefix(command) : ''
-        const verdict = await gate(session, turn.permissionMode, {
+        const verifiedReadOnly = (call.kind === 'read' || call.kind === 'search') && String(call.name ?? '').trim() !== 'call_mcp_tool'
+        const decisionPromise = gate(session, turn.permissionMode, {
           itemId,
           kind,
+          verifiedReadOnly,
           action: {
             tool: String(call.kind ?? 'other'),
             title: String(call.title ?? item?.title ?? ''),
             working_directory: cwd,
+            ...(locations ? { locations } : {}),
             ...(command ? { command } : {}),
             ...(item?.meta?.diffs ? { files: item.meta.diffs.map((d) => ({ path: d.path, patch: d.patch.slice(0, 1500) })) } : {}),
             input: call.rawInput ?? null
@@ -892,9 +970,17 @@ async function promptAcpTurn(account: AccountId, session: Session, turn: Turn, c
               : kind === 'edit' || kind === 'create'
                 ? 'Allow all edits in this chat'
                 : 'Always allow this kind of action in this chat'
+        }).then((verdict) => {
+          if (verdict.allowed) session.update<ToolItem>(itemId, { status: 'running' })
+          return verdict.allowed
         })
-        if (verdict.allowed) session.update<ToolItem>(itemId, { status: 'running' })
-        return select(verdict.allowed ? allow : reject)
+        if (dedupeKey) {
+          permissionDecisions.set(dedupeKey, decisionPromise)
+          decisionPromise.catch(() => {
+            if (permissionDecisions.get(dedupeKey) === decisionPromise) permissionDecisions.delete(dedupeKey)
+          })
+        }
+        return select((await decisionPromise) ? allow : reject)
       }
       case 'fs/read_text_file': {
         let text: string

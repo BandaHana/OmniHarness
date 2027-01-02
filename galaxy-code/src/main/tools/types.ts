@@ -68,7 +68,7 @@ type ToolApproval = Omit<GateRequest, 'itemId' | 'kind'>
 
 export interface DirectToolDef extends ToolSpec {
   prepare?: undefined
-  approval?(input: Record<string, unknown>, ctx: Pick<ToolContext, 'cwd'>): ToolApproval | null
+  approval?(input: Record<string, unknown>, ctx: Pick<ToolContext, 'cwd'>): ToolApproval | null | Promise<ToolApproval | null>
   execute(input: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult>
 }
 

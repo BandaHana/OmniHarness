@@ -61,7 +61,7 @@ export const readTool: ToolDef = {
     required: ['path']
   },
   approval(input, ctx) {
-    return outsideReadApproval(ctx.cwd, input.path, 'Read', input)
+    return outsideReadApproval(ctx.cwd, input.path, 'Read', input, { requirePath: true })
   },
   present(input, ctx) {
     const path = String(input.path ?? '')
