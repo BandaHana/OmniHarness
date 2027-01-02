@@ -1,0 +1,52 @@
+{
+  "startedAt": "2027-01-02T03:46:12.155Z",
+  "c5_02_v1_initial": {
+    "proposalId": "08aaad0b-a514-43d5-9c9f-9b122c6253a0",
+    "version": 1,
+    "permission": "read-only",
+    "status": "awaiting-approval",
+    "canBuild": false,
+    "scope": {
+      "permission": "read-only",
+      "runtimeId": "codex-app-server",
+      "chatId": "c_pUteOhtb6Gte",
+      "projectId": "p_5__cMmfLkdVn",
+      "workspace": "local",
+      "worktreeId": null,
+      "configurationFingerprint": "2242a7341459574603b50945e4e7865642010deba33c7a73f4b77cc6f9e92af1"
+    }
+  },
+  "c5_02_v1_approved": {
+    "approvalId": "49437dcc-4a7f-4d6d-bcf9-01260907ffba",
+    "status": "approved",
+    "permission": "read-only"
+  },
+  "c5_02_permission_revision": {
+    "v1Permission": "read-only",
+    "v1ContentHash": "bd151bc4a74e240f5f6136c56b066408c3e5973ac2f51dc14d3264e0df32f5cb",
+    "v2Version": 2,
+    "v2Permission": "controlled-edit",
+    "v2Status": "awaiting-approval",
+    "v2CanBuildBeforeApproval": false,
+    "v1ApprovalStatusAfterRevision": "superseded",
+    "v2ApprovalCount": 0,
+    "v2Created": false
+  },
+  "c5_05_runtime_switch": {
+    "chatId": "c_CQxXqtJ50qRo",
+    "initialApprovedId": "0f592111-f132-4ff0-bbe8-378b4d4fa0d0",
+    "initialCanBuild": false,
+    "runtimeB_scopeRuntimeId": "opencode-acp",
+    "runtimeB_canBuild": false,
+    "runtimeB_sendError": "Error: JS exception: {\"exceptionId\":3,\"text\":\"Uncaught (in promise) Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime.\",\"lineNumber\":0,\"columnNumber\":0,\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime.\",\"objectId\":\"2786544675416884179.3.1\"}}",
+    "backToIdenticalA_canBuild": true,
+    "backToIdenticalA_approvalStatus": "approved",
+    "changedPermissionModeToAuto_canBuild": true,
+    "changedModelWithinCodex_canBuild": false,
+    "changedWorkspace_canBuild": true,
+    "explicitRevoke_status": "revoked",
+    "afterRevokeRoundTrip_canBuild": false,
+    "afterRevokeRoundTrip_status": "revoked",
+    "afterRevokeRoundTrip_sendError": "Error: JS exception: {\"exceptionId\":4,\"text\":\"Uncaught (in promise) Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime.\",\"lineNumber\":0,\"columnNumber\":0,\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime.\",\"objectId\":\"2786544675416884179.3.2\"}}"
+  }
+}

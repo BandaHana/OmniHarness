@@ -1,0 +1,109 @@
+{
+  "startedAt": "2027-01-02T03:42:30.898Z",
+  "project": {
+    "id": "p_5__cMmfLkdVn",
+    "name": "C5-Live-Project",
+    "path": "/private/tmp/omniharness-c5-live/project",
+    "isGit": true
+  },
+  "settingsClaudeCheck": {
+    "tagCount": 2,
+    "tags": [
+      "",
+      "实验性 · 未经真实验证"
+    ],
+    "hasClaudeAgentSdk": true,
+    "hasApiKeyNote": true
+  },
+  "monitorRuntimeStatus": "Claude Agent SDK\n实验性 · 未经真实验证\n0 个活跃任务\n\n尚无完整的能力验证结果。\n\nID: claude-agent-sdk\n快照： 无\n检查时间： —\n已接入 Claude Agent SDK，但当前未完成真实 API 推理及完整执行流程验收（validation_state: unverified）。接入、配置与真实验收为独立状态，请勿将本状态视为可生产使用。\n暂无能力快照。任务完成仅代表该次执行结果，不能据此确认全部能力。",
+  "accounts": [
+    {
+      "id": "claude",
+      "installed": true,
+      "authenticated": false,
+      "version": null,
+      "detail": "Anthropic API key required"
+    },
+    {
+      "id": "codex",
+      "installed": true,
+      "authenticated": true,
+      "version": "0.180.0",
+      "detail": "Signed in using ChatGPT"
+    },
+    {
+      "id": "opencode",
+      "installed": true,
+      "authenticated": true,
+      "version": "2.6.7",
+      "detail": null
+    },
+    {
+      "id": "cursor",
+      "installed": false,
+      "authenticated": null,
+      "version": null,
+      "detail": null
+    },
+    {
+      "id": "grok",
+      "installed": true,
+      "authenticated": false,
+      "version": null,
+      "detail": "Runs with npx"
+    },
+    {
+      "id": "antigravity",
+      "installed": true,
+      "authenticated": true,
+      "version": "1.6.7",
+      "detail": null
+    }
+  ],
+  "defaultModelKey": "Claude:claude-opus-5-5",
+  "opencodeOptions": {
+    "optionCount": 2,
+    "models": [
+      {
+        "value": "opencode/big-pickle",
+        "name": "OpenCode / Big Pickle"
+      },
+      {
+        "value": "opencode/deepseek-v4.1-flash-free",
+        "name": "OpenCode / DeepSeek V4.1 Flash 1214 Free"
+      },
+      {
+        "value": "opencode/flint-v1.1-free",
+        "name": "OpenCode / Flint 1.1 Free"
+      },
+      {
+        "value": "opencode/hy4-flash-free",
+        "name": "OpenCode / Hy4 flash Free"
+      },
+      {
+        "value": "opencode/iceman-free",
+        "name": "OpenCode / Iceman Free"
+      },
+      {
+        "value": "opencode/mimo-v2.6-flash-free",
+        "name": "OpenCode / MiMo-V2.6-Flash Free"
+      },
+      {
+        "value": "opencode/muse-ember-1.1-free",
+        "name": "OpenCode / Muse Ember 1.1 Free"
+      },
+      {
+        "value": "opencode/nemotron-3.5-lightning-free",
+        "name": "OpenCode / Nemotron 3.5 Lightning Free"
+      },
+      {
+        "value": "opencode/nemotron-3.5-super-vl-free",
+        "name": "OpenCode / Nemotron 3.5 Super VL Free"
+      },
+      {
+        "value": "opencode/subq-savant-1.4-free",
+        "name": "OpenCode / SubQ Savant 1.4 Free"
+      }
+    ]
+  }
+}
