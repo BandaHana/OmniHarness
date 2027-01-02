@@ -22,9 +22,14 @@ export function fingerprint(value: unknown): string {
   return createHash('sha256').update(json).digest('hex')
 }
 
+/** HMAC-SHA256 equality token for canonicalized allowlisted data using the caller-provided key. */
+export function keyedFingerprint(value: unknown, key: Buffer): string {
+  return createHmac('sha256', key).update(fingerprint(value)).digest('hex')
+}
+
 /** Process-local equality token for workspace, session and catalog data that must not be stored verbatim. */
 export function opaqueFingerprint(value: unknown): string {
-  return createHmac('sha256', observationKey).update(fingerprint(value)).digest('hex')
+  return keyedFingerprint(value, observationKey)
 }
 
 function record(value: unknown): Record<string, unknown> {

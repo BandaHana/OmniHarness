@@ -68,7 +68,7 @@ import { createExecutionApi } from '../omniharness/governance/executionApi'
 import { ExecutionTaskRepository, isTerminalTask } from '../omniharness/governance/taskRepository'
 import { projectMemory } from '../omniharness/memory'
 import type { MemoryRecipient } from '@shared/projectMemory'
-import { opaqueFingerprint } from '../omniharness/runtime/capabilityModel'
+import { persistentFingerprint } from '../omniharness/runtime/persistentFingerprint'
 import { ALL_TOOLS, mcpTools } from '../tools'
 import { editTool } from '../tools/fs'
 import { restrictedBridgeTools, RESTRICTED_OPENCODE_CONFIG } from '../omniharness/runtime/restrictedPolicy'
@@ -160,7 +160,7 @@ class ChatManager {
 
   private configurationFingerprint(session: Session, runtimeId: RuntimeId): string {
     const settings = store.settings
-    return opaqueFingerprint({
+    return persistentFingerprint({
       runtimeId, model: session.chat.modelKey, project: session.projectPath,
       permission: session.chat.permissionMode, sessionAllow: session.doc.engine.sessionAllow ?? [],
       accounts: settings.accounts, acpEnabled: settings.acpEnabled, acpConfig: session.chat.acpConfig ?? {},
@@ -276,7 +276,7 @@ class ChatManager {
         const path = realpathSync(chat.worktree?.path ?? project)
         const identity = statSync(path, { bigint: true })
         if (!identity.isDirectory()) throw new Error('The project workspace is unavailable.')
-        hostEditFingerprint = opaqueFingerprint({ runtimeId, model: chat.modelKey, path,
+        hostEditFingerprint = persistentFingerprint({ runtimeId, model: chat.modelKey, path,
           device: String(identity.dev), inode: String(identity.ino), worktree: chat.worktree?.branch,
           account: store.settings.accounts[runtimeId === 'codex-app-server' ? 'codex' : 'claude'],
           policy: runtimeId === 'codex-app-server' ? 'read-only-with-host-edit-v1' : 'sdk-host-tools-v1' })
@@ -322,7 +322,7 @@ class ChatManager {
     const needsWorkspacePreparation = scope.runtimeId === 'opencode-acp' && !session.chat.worktree
     return { chatId, runtimeId: scope.runtimeId, needsWorkspacePreparation, workspace: scope.workspace + ' · ' + path +
       (needsWorkspacePreparation ? '（附带记忆时需先准备独立工作树，否则在 Build 时准备）' : ''),
-      label: session.chat.title, configuration: opaqueFingerprint([scope, path, String(identity.dev), String(identity.ino)]) }
+      label: session.chat.title, configuration: persistentFingerprint([scope, path, String(identity.dev), String(identity.ino)]) }
   }
 
   async handoffTargets(chatId: string): Promise<HandoffTarget[]> {
@@ -486,7 +486,7 @@ ${brief.proposalContent}` + '\n\n## 交接来源与待核对事项\n' +
     const identity = await stat(path, { bigint: true })
     if (!identity.isDirectory()) throw new Error('Memory workspace is unavailable.')
     return { projectId: project.id, chatId, runtimeId: scope.runtimeId,
-      workspaceKey: opaqueFingerprint([path, String(identity.dev), String(identity.ino), scope.worktreeId, scope.configurationFingerprint]) }
+      workspaceKey: persistentFingerprint([path, String(identity.dev), String(identity.ino), scope.worktreeId, scope.configurationFingerprint]) }
   }
 
   async memoryGrantRecipient(chatId: string): Promise<MemoryRecipient> {

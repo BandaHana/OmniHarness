@@ -5,7 +5,7 @@ import { sameScope } from '../collaboration/proposalModel'
 import type { ProposalBuildBinding } from '@shared/proposals'
 import type { Session } from '../../agent/session'
 import { run } from '../../util'
-import { opaqueFingerprint } from '../runtime/capabilityModel'
+import { persistentFingerprint } from '../runtime/persistentFingerprint'
 import type { CapabilityRegistry } from '../runtime/capabilityRegistry'
 import { ExecutionTaskRepository, isTerminalTask, TaskConflictError, type NewExecutionEvent } from './taskRepository'
 
@@ -28,7 +28,7 @@ export async function captureWorkspace(session: Session): Promise<TaskWorkspace>
   const worktree = session.chat.worktree
   const head = await run('git', ['rev-parse', 'HEAD'], { cwd: path, timeout: 5000 }).catch(() => null)
   return {
-    workspaceId: worktree?.restricted?.workspaceId ?? worktree?.branch ?? opaqueFingerprint([session.chat.projectId, path]),
+    workspaceId: worktree?.restricted?.workspaceId ?? worktree?.branch ?? persistentFingerprint([session.chat.projectId, path]),
     worktreePath: path, baseCommit: worktree?.restricted?.baseCommit ?? (head?.code === 0 ? head.stdout.trim() : null),
     device: String(identity.dev), inode: String(identity.ino)
   }
