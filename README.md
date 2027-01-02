@@ -89,6 +89,8 @@ cd ..
 node --test tests/open-omniharness.test.mjs
 ```
 
+在 `galaxy-code/` 下运行 `node scripts/golden-path/release-check.mjs` 可做离线发布检查。它只覆盖静态检查和模拟测试。全量 ACP 测试需要本机回环连接。macOS 构建后，可用 `node scripts/golden-path/electron-probe.mjs /tmp/omni-probe.json` 检查隔离配置下的 Electron IPC、编辑、取消和重启持久化。用 `node scripts/golden-path/runtime-init.mjs` 检查运行时协议启动。上述检查均不能证明真实模型推理已通过。
+
 如需运行旧版预览，请将上述目录切换到 `candidates/custom-api-setup/galaxy-code`。
 
 [源码快照](snapshots/) 中的 `custom-api-setup.patch` 对应默认开发版，`ui-03-redesign.patch` 是基于较早功能版本的中文界面预览。两份补丁独立使用，不能叠加。安装包仍待验证。
