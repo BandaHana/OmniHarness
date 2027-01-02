@@ -12,7 +12,7 @@ Read the [README](README.md), [handoff](reports/handoffs/HANDOFF.md) and relevan
 
 - Share one checkout and one local `dev` branch. No extra branches or worktrees. One writer per file. Only the coordinator changes Git state.
 - Fetch origin and fast-forward `main`, then `dev`. Stop on divergence. Stage only task files and review the staged diff. Never force-push, rewrite history or discard user work.
-- For code changes, add regression tests. Run `npm run typecheck && npm test && npm run build` in `omni/` and `node --test tests/open-omniharness.test.mjs` at the root. Check links for docs and run `git diff --cached --check` for every change.
+- In `omni/`, run `npm run typecheck && npm test && npm run build` and `node --test tests/open-omniharness.test.mjs`. Add regression tests for code changes. For Python Core, run `PYTHONPATH=src python3 -m unittest discover -s tests` in `omni/python/`. Check links and run `git diff --cached --check`.
 - After acceptance and authorization, merge `dev` into `main` with `--no-ff`, verify the result, push only `main`, then fast-forward `dev`. Verify all three tips match and the checkout is clean.
 
 ## Execution safeguards
