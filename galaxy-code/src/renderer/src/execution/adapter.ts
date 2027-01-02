@@ -134,8 +134,10 @@ export class IpcExecutionDataAdapter implements ExecutionDataAdapter {
       runtimeId: runtime.runtimeId,
       displayName: runtime.runtimeId === 'claude-agent-sdk' ? 'Claude Agent SDK' : runtime.runtimeId === 'codex-app-server' ? 'Codex App Server' : runtime.runtimeId === 'galaxy-native' ? 'Galaxy Native' : 'OpenCode ACP',
       status: runtime.policy === 'restricted' ? 'restricted' : 'unverified',
-      policySummary: runtime.policy === 'restricted' ? 'Host operations use the Restricted ACP policy.'
-        : 'Live capability verification is unavailable.',
+      policySummary: runtime.runtimeId === 'claude-agent-sdk'
+        ? 'Experimental · Unverified. Live API inference has not been verified yet.'
+        : runtime.policy === 'restricted' ? 'Host operations use the Restricted ACP policy.'
+          : 'Live capability verification is unavailable.',
       capabilitySnapshot: null,
       lastCheckedAt: runtime.observedAt,
       activeTaskCount: runtime.activeTaskCount,

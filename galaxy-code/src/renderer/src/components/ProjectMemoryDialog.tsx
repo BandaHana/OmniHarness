@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { BookOpen, X } from 'lucide-react'
+import { AlertTriangle, BookOpen, X } from 'lucide-react'
+import { isUnverifiedExperimentalRuntime } from '@shared/omniharness'
 import type { MemoryEdit, MemoryRef, MemoryView } from '@shared/projectMemory'
-import { useT } from '../lib/i18n'
+import { useLocale, useT } from '../lib/i18n'
+import { getClaudeUnverifiedCopy } from '../lib/runtimeValidation'
 import { useRequestLifetime } from '../lib/requestLifetime'
 import type { MemoryRuntimeId } from '@shared/projectMemory'
 import { useStore } from '../store'
@@ -39,6 +41,8 @@ function memorySourceLabel(kind: string, t: (en: string, zh: string) => string):
 
 export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: string; projectName?: string | null; close(): void }) {
   const t = useT()
+  const locale = useLocale()
+  const claudeCopy = getClaudeUnverifiedCopy(locale)
   const lifetime = useRequestLifetime(chatId)
   const storeProjectName = useStore((s) => {
     const owner = s.chats[chatId]
@@ -386,8 +390,14 @@ export function ProjectMemoryDialog({ chatId, projectName, close }: { chatId: st
                   <option value="galaxy-native">Galaxy Native</option>
                   <option value="opencode-acp">OpenCode ACP</option>
                   <option value="codex-app-server">Codex App Server</option>
-                  <option value="claude-agent-sdk">Claude Agent SDK</option>
+                  <option value="claude-agent-sdk">Claude Agent SDK · {claudeCopy.tagFull}</option>
                 </select>
+                {isUnverifiedExperimentalRuntime(runtime) && (
+                  <div className="flex items-start gap-2 rounded-md border border-warn/35 bg-warn/10 px-2.5 py-2 text-[11.5px] leading-snug text-warn">
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span className="text-fg">{claudeCopy.memoryNotice}</span>
+                  </div>
+                )}
                 <p className="text-[11px] leading-snug text-muted">
                   {t(
                     "Allowlist is project-wide. Sharing applies to selected revisions in this chat's next turn, for its current runtime and workspace.",

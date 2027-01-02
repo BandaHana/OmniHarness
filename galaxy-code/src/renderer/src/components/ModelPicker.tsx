@@ -4,7 +4,9 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, ty
 import { AcpLibrary } from '@shared/acp-registry'
 import { EFFORT_LABELS, type AcpConfigOption, type Effort, type ResolvedModel, type Subscription } from '@shared/types'
 import { cn } from '../lib/utils'
+import { isClaudeRuntimeModel } from '../lib/runtimeValidation'
 import { AgentScope, rememberedRunOptions, useChatId, useRunConfig, useStore } from '../store'
+import { ClaudeUnverifiedTag } from './ClaudeUnverifiedNotice'
 import { Popover, Switch } from './ui'
 
 export function FastIcon({ size = 12 }: { size?: number }): ReactNode {
@@ -370,6 +372,7 @@ function ListPicker({ noUltra }: { noUltra: boolean }): ReactNode {
                 <div key={entry.key} className="group/model flex h-[30px] w-full items-center rounded-lg transition-colors hover:bg-hover">
                   <button type="button" onClick={() => { config.pick(entry.key); setEditing(null) }} className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2 text-left text-[13px] text-fg">
                     <span className="min-w-0 flex-1 truncate">{entry.name}{summary && <span className="text-subtle"> {summary}</span>}</span>
+                    {isClaudeRuntimeModel(entry) && <ClaudeUnverifiedTag short />}
                   </button>
                   {/* The far right shows a check on the picked model; hovering swaps it for Edit, which opens the model's options. */}
                   <span className="mx-1 flex h-6 min-w-5 shrink-0 items-center justify-end gap-0.5">

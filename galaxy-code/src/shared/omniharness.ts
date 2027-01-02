@@ -13,6 +13,51 @@ export const RUNTIME_IDS = Object.keys(RUNTIME_TYPES) as RuntimeId[]
 export function isHostEditRuntime(id: RuntimeId | null | undefined): id is 'codex-app-server' | 'claude-agent-sdk' {
   return id === 'codex-app-server' || id === 'claude-agent-sdk'
 }
+
+export type RuntimeValidationState = 'verified' | 'partially-verified' | 'unverified'
+
+export interface RuntimeUiMeta {
+  readonly runtimeId: RuntimeId
+  readonly displayName: string
+  readonly validationState: RuntimeValidationState
+  readonly experimental: boolean
+  readonly requiresRiskConfirmation: boolean
+}
+
+export const RUNTIME_UI_META: Record<RuntimeId, RuntimeUiMeta> = {
+  'galaxy-native': {
+    runtimeId: 'galaxy-native',
+    displayName: 'Galaxy Native',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'opencode-acp': {
+    runtimeId: 'opencode-acp',
+    displayName: 'OpenCode Restricted ACP',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'codex-app-server': {
+    runtimeId: 'codex-app-server',
+    displayName: 'Codex App Server',
+    validationState: 'partially-verified',
+    experimental: false,
+    requiresRiskConfirmation: false
+  },
+  'claude-agent-sdk': {
+    runtimeId: 'claude-agent-sdk',
+    displayName: 'Claude Agent SDK',
+    validationState: 'unverified',
+    experimental: true,
+    requiresRiskConfirmation: true
+  }
+}
+
+export function isUnverifiedExperimentalRuntime(id: RuntimeId | null | undefined): id is 'claude-agent-sdk' {
+  return !!id && RUNTIME_UI_META[id]?.requiresRiskConfirmation === true
+}
 export type CapabilityClass = 'host-controlled' | 'runtime-controlled' | 'restricted' | 'unsupported'
 export type Verification = 'source-reviewed' | 'fixture-tested' | 'live-tested' | 'unverified'
 export type OperationOrigin = 'user' | 'native-agent' | 'external-runtime' | 'system'

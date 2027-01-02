@@ -63,6 +63,9 @@ import { AcpAgents, AcpLibrary } from '@shared/acp-registry'
 import { AutoApprovalModel, AutoTiers, CommitMessageModel, CompletionModel, InlineModel, resolveAutoApprovalModel, usableUtilityModels, utilityModelLabel } from '@shared/models'
 import { cn, tildify } from '../lib/utils'
 import { useStore, type SettingsSection } from '../store'
+import { isUnverifiedExperimentalRuntime } from '@shared/omniharness'
+import { getClaudeUnverifiedCopy, runtimeIdForAccount } from '../lib/runtimeValidation'
+import { ClaudeUnverifiedTag } from './ClaudeUnverifiedNotice'
 import { setLocale, useLocale, useT, type Locale } from '../lib/i18n'
 import { LiveMarkdown } from './LiveMarkdown'
 import { Markdown } from './Markdown'
@@ -1265,8 +1268,8 @@ function ProvidersSection(): ReactNode {
 
 // Accounts
 
-function accountNote(id: AccountId): string {
-  if (id === 'claude') return 'Uses the Anthropic API key from Settings → Providers.'
+function accountNote(id: AccountId, locale: Locale): string {
+  if (id === 'claude') return getClaudeUnverifiedCopy(locale).settingsNote
   if (id === 'codex') return 'Your ChatGPT login.'
   const agent = AcpAgents.find((entry) => entry.ID === id)
   return agent?.Custom && !agent.Registry ? [...agent.Binaries, ...agent.Args].join(' ') : (agent?.Description ?? '')
@@ -1286,6 +1289,7 @@ interface AcpRowActions {
 
 /** `off` dims every row while AI subscriptions are turned off. */
 function AccountList({ ids, off: acpOff = false, acp }: { ids: AccountId[]; off?: boolean; acp?: AcpRowActions }): ReactNode {
+  const locale = useLocale()
   const settings = useStore((s) => s.settings)
   const update = useStore((s) => s.updateSettings)
   const models = useStore((s) => s.models)
@@ -1347,14 +1351,15 @@ function AccountList({ ids, off: acpOff = false, acp }: { ids: AccountId[]; off?
           <div key={id} className={cn('px-3.5 py-3', off && 'opacity-50')}>
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <AccountIcon id={id} />
-                  <span className="text-[12.5px] font-medium text-fg">{ACCOUNT_LABELS[id]}</span>
+                  <span className="text-[12.5px] font-medium text-fg">{id === 'claude' ? 'Claude Agent SDK' : ACCOUNT_LABELS[id]}</span>
+                  {isUnverifiedExperimentalRuntime(runtimeIdForAccount(id)) && <ClaudeUnverifiedTag />}
                   <span className={cn('text-[11.5px]', state.tone)}>{state.text}</span>
                   {status?.version && <span className="font-mono text-[11px] text-subtle">v{status.version}</span>}
                 </div>
                 <div className={cn('mt-0.5 text-[11.5px] leading-snug text-muted', custom && !spec?.Registry && 'truncate font-mono text-[11px] text-subtle')}>
-                  {accountNote(id)} {count > 0 ? `${count} model${count === 1 ? '' : 's'} in the picker.` : ''}
+                  {accountNote(id, locale)} {count > 0 ? `${count} model${count === 1 ? '' : 's'} in the picker.` : ''}
                 </div>
               </div>
               {status?.installed && status.authenticated !== true && canSignIn(id) && (

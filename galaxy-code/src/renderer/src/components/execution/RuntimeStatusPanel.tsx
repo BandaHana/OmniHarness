@@ -1,7 +1,9 @@
 import { AlertTriangle, CheckCircle2, HelpCircle, Lock, ShieldAlert, Square } from 'lucide-react'
+import { isUnverifiedExperimentalRuntime } from '@shared/omniharness'
 import type { ReactNode } from 'react'
 import type { RuntimeStatusView } from '../../execution/viewModels'
-import { useT } from '../../lib/i18n'
+import { useLocale, useT } from '../../lib/i18n'
+import { getClaudeUnverifiedCopy } from '../../lib/runtimeValidation'
 import { cn } from '../../lib/utils'
 import { Spinner } from '../ui'
 import { formatUtcShort, toneBadgeClass, toneDotClass, toneTextClass } from './statusStyles'
@@ -14,6 +16,7 @@ function RuntimeIcon({ runtime }: { runtime: RuntimeStatusView }): ReactNode {
   if (runtime.status === 'starting' || runtime.status === 'running' || runtime.status === 'stopping') {
     return <Spinner size={12} className={toneTextClass(runtime.statusTone)} />
   }
+  if (isUnverifiedExperimentalRuntime(runtime.runtimeId)) return <AlertTriangle size={12.5} className="shrink-0 text-warn" />
   if (runtime.isRestricted) return <Lock size={12.5} className="shrink-0 text-warn" />
   if (runtime.isFailed) return <ShieldAlert size={12.5} className="shrink-0 text-danger" />
   if (runtime.isAvailable) return <CheckCircle2 size={12.5} className="shrink-0 text-ok" />
@@ -37,8 +40,11 @@ function runtimeStatusZh(status: string, fallback: string): string {
 
 function RuntimeLabel({ runtime, completed }: { runtime: RuntimeStatusView; completed?: boolean }): ReactNode {
   const t = useT()
-  const label = runtime.isUnverified ? t('Unverified capabilities', '能力未验证')
-    : t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))
+  const locale = useLocale()
+  const label = isUnverifiedExperimentalRuntime(runtime.runtimeId)
+    ? getClaudeUnverifiedCopy(locale).tagFull
+    : runtime.isUnverified ? t('Unverified capabilities', '能力未验证')
+      : t(runtime.statusLabel, runtimeStatusZh(runtime.status, runtime.statusLabel))
   return completed ? t('Completed task · ', '有已完成任务 · ') + label : label
 }
 
@@ -86,6 +92,8 @@ export function RuntimeStatusPanel({
   canToggleFixtureStates?: boolean
 }): ReactNode {
   const t = useT()
+  const locale = useLocale()
+  const claudeCopy = getClaudeUnverifiedCopy(locale)
   return (
     <div className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,6 +160,13 @@ export function RuntimeStatusPanel({
                   </div>
                 </div>
               </div>
+
+              {isUnverifiedExperimentalRuntime(runtime.runtimeId) && (
+                <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-warn/35 bg-warn/10 px-2.5 py-2 text-[11.5px] text-fg">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0 text-warn" />
+                  <span>{claudeCopy.runtimeStatusNotice}</span>
+                </div>
+              )}
 
               {runtime.isRestricted && (
                 <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-warn/25 bg-warn/6 px-2.5 py-2 text-[11.5px] text-muted">

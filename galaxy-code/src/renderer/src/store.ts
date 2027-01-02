@@ -31,6 +31,7 @@ import {
   type AgentRunPatch
 } from '@shared/types'
 import type { ComposerComment } from './lib/comments'
+import { claudeScopeKey, isClaudeRuntimeModel, isClaudeRuntimeSubscription, type ClaudeConfirmationReason } from './lib/runtimeValidation'
 import { pageHost } from './lib/utils'
 
 export type SettingsSection = 'general' | 'models' | 'providers' | 'subscriptions' | 'usage' | 'customize' | 'browser' | 'computer' | 'appContext' | 'ai'
@@ -268,8 +269,20 @@ interface State {
   /** An Instant commit failure, shown in a dialog. */
   gitError: string | null
   appError: string | null
+  claudeRiskConfirmedScopes: Record<string, true>
+  claudeConfirmModal: {
+    scopeKey: string
+    reason: ClaudeConfirmationReason
+    onConfirm: () => void
+    onCancel?: () => void
+  } | null
 
   init(): Promise<void>
+  requestClaudeConfirmation(scopeKey: string, reason: ClaudeConfirmationReason, onConfirm: () => void, onCancel?: () => void): void
+  ensureClaudeConfirmed(scopeKey: string, reason: ClaudeConfirmationReason): Promise<boolean>
+  confirmClaudeModal(): void
+  cancelClaudeModal(): void
+  clearClaudeConfirmation(scopeKey: string): void
   selectChat(chatId: string | null): void
   newChat(projectId?: string | null): void
   setDraft(patch: Partial<Draft>): void
@@ -282,7 +295,7 @@ interface State {
   setAcpOption(optionId: string, value: string, chatId?: string | null): void
   setRunOptions(patch: { effort?: Effort | null; ultra?: boolean; fast?: boolean; ultrafast?: boolean; context?: number | null }, chatId?: string | null): void
   setPermissionMode(mode: PermissionMode, chatId?: string | null): void
-  send(text: string, attachments: Attachment[], mentions?: PromptMentions, steer?: boolean, mode?: AgentMode, plan?: string, chatId?: string | null): Promise<void>
+  send(text: string, attachments: Attachment[], mentions?: PromptMentions, steer?: boolean, mode?: AgentMode, plan?: string, chatId?: string | null): Promise<boolean>
   updateSettings(patch: Partial<Settings>): Promise<void>
   openFile(path: string, line?: number): void
   openAttachment(file: Attachment): void
@@ -615,6 +628,57 @@ export const useStore = create<State>((set, get) => {
     toast: null,
     gitError: null,
     appError: null,
+    claudeRiskConfirmedScopes: {},
+    claudeConfirmModal: null,
+
+    requestClaudeConfirmation(scopeKey, reason, onConfirm, onCancel) {
+      if (get().claudeRiskConfirmedScopes[scopeKey]) {
+        onConfirm()
+        return
+      }
+      const existing = get().claudeConfirmModal
+      if (existing && existing.scopeKey === scopeKey && existing.reason === reason) return
+      if (existing?.onCancel) existing.onCancel()
+      set({ claudeConfirmModal: { scopeKey, reason, onConfirm, onCancel } })
+    },
+
+    ensureClaudeConfirmed(scopeKey, reason) {
+      if (get().claudeRiskConfirmedScopes[scopeKey]) return Promise.resolve(true)
+      return new Promise<boolean>((resolve) => {
+        get().requestClaudeConfirmation(
+          scopeKey,
+          reason,
+          () => resolve(true),
+          () => resolve(false)
+        )
+      })
+    },
+
+    confirmClaudeModal() {
+      const modal = get().claudeConfirmModal
+      if (!modal) return
+      set((s) => ({
+        claudeConfirmModal: null,
+        claudeRiskConfirmedScopes: { ...s.claudeRiskConfirmedScopes, [modal.scopeKey]: true }
+      }))
+      modal.onConfirm()
+    },
+
+    cancelClaudeModal() {
+      const modal = get().claudeConfirmModal
+      if (!modal) return
+      set({ claudeConfirmModal: null })
+      modal.onCancel?.()
+    },
+
+    clearClaudeConfirmation(scopeKey) {
+      set((s) => {
+        if (!s.claudeRiskConfirmedScopes[scopeKey]) return s
+        const next = { ...s.claudeRiskConfirmedScopes }
+        delete next[scopeKey]
+        return { claudeRiskConfirmedScopes: next }
+      })
+    },
 
     setActivityCollapsed(key, collapsed) {
       set((s) => ({ activityCollapsed: { ...s.activityCollapsed, [key]: collapsed } }))
@@ -702,25 +766,44 @@ export const useStore = create<State>((set, get) => {
       const id = chatId === undefined ? s.activeChatId : chatId
       const model = findModel(s.models, modelKey)
       if (!model?.enabled || !availableSubscriptions(s.settings, s.accountStatuses).includes(model.subscription)) return
-      prefs.models[model.subscription] = modelKey
-      savePrefs(prefs)
-      const next = {
-        modelKey,
-        effort: normalizeEffort(model, prefs.efforts[modelKey] ?? null),
-        ultra: prefs.ultra[ULTRA_KEY] === true,
-        fast: speedPref(model, modelKey).fast,
-        ultrafast: speedPref(model, modelKey).ultrafast,
-        context: contextPref(model, modelKey),
-        acpConfig: acpPrefs(model.subscription)
+      const current = findModel(s.models, id ? s.chats[id]?.modelKey : s.draft.modelKey)
+      const scopeKey = claudeScopeKey(id)
+      const applyPick = (): void => {
+        const latest = get()
+        const latestId = chatId === undefined ? latest.activeChatId : chatId
+        const latestModel = findModel(latest.models, modelKey)
+        if (!latestModel?.enabled || !availableSubscriptions(latest.settings, latest.accountStatuses).includes(latestModel.subscription)) return
+        prefs.models[latestModel.subscription] = modelKey
+        savePrefs(prefs)
+        const next = {
+          modelKey,
+          effort: normalizeEffort(latestModel, prefs.efforts[modelKey] ?? null),
+          ultra: prefs.ultra[ULTRA_KEY] === true,
+          fast: speedPref(latestModel, modelKey).fast,
+          ultrafast: speedPref(latestModel, modelKey).ultrafast,
+          context: contextPref(latestModel, modelKey),
+          acpConfig: acpPrefs(latestModel.subscription)
+        }
+        if (latestId) {
+          const { acpConfig, ...rest } = next
+          // Keep the chat's own picks when the model is unchanged.
+          const sameModel = latest.chats[latestId]?.modelKey === modelKey
+          void window.galaxy.chats.update(latestId, sameModel || !acpConfig ? rest : next)
+        } else {
+          set({ draft: { ...latest.draft, ...next } })
+        }
+        void latest.updateSettings({ defaultModelKey: modelKey })
       }
-      if (id) {
-        const { acpConfig, ...rest } = next
-        // Keep the chat's own picks when the model is unchanged.
-        const sameModel = s.chats[id]?.modelKey === modelKey
-        void window.galaxy.chats.update(id, sameModel || !acpConfig ? rest : next)
+      if (isClaudeRuntimeSubscription(current?.subscription) && !isClaudeRuntimeSubscription(model.subscription)) {
+        s.clearClaudeConfirmation(scopeKey)
+        applyPick()
+        return
       }
-      else set({ draft: { ...s.draft, ...next } })
-      void s.updateSettings({ defaultModelKey: modelKey })
+      if (isClaudeRuntimeSubscription(model.subscription) && (!isClaudeRuntimeSubscription(current?.subscription) || !s.claudeRiskConfirmedScopes[scopeKey])) {
+        s.requestClaudeConfirmation(scopeKey, 'switch', applyPick)
+        return
+      }
+      applyPick()
     },
 
     pickSubscription(subscription, chatId) {
@@ -732,7 +815,18 @@ export const useStore = create<State>((set, get) => {
       const remembered = models.find((model) => model.key === prefs.models[subscription])
       const matching = models.find((model) => model.name === current?.name)
       const model = current?.enabled && current.subscription === subscription ? current : remembered ?? matching ?? models[0]
-      if (model) s.pickModel(model.key, id)
+      if (!model) return
+      const scopeKey = claudeScopeKey(id)
+      if (isClaudeRuntimeSubscription(current?.subscription) && !isClaudeRuntimeSubscription(subscription)) {
+        s.clearClaudeConfirmation(scopeKey)
+        s.pickModel(model.key, id)
+        return
+      }
+      if (isClaudeRuntimeSubscription(subscription) && (!isClaudeRuntimeSubscription(current?.subscription) || !s.claudeRiskConfirmedScopes[scopeKey])) {
+        s.requestClaudeConfirmation(scopeKey, 'switch', () => get().pickModel(model.key, id))
+        return
+      }
+      s.pickModel(model.key, id)
     },
 
     pickAgentSubscription(chatId, agentId, subscription) {
@@ -742,7 +836,18 @@ export const useStore = create<State>((set, get) => {
       const source = s.chats[chatId]
       const current = findModel(s.models, s.agentRuns[agentId]?.modelKey ?? source?.modelKey)
       const model = current?.enabled && current.subscription === subscription ? current : models.find((entry) => entry.key === prefs.models[subscription]) ?? models.find((entry) => entry.name === current?.name) ?? models[0]
-      if (model) get().setAgentRun(chatId, agentId, { modelKey: model.key, effort: null })
+      if (!model) return
+      const scopeKey = `agent:${chatId}:${agentId}`
+      if (isClaudeRuntimeSubscription(current?.subscription) && !isClaudeRuntimeSubscription(subscription)) {
+        s.clearClaudeConfirmation(scopeKey)
+        get().setAgentRun(chatId, agentId, { modelKey: model.key, effort: null })
+        return
+      }
+      if (isClaudeRuntimeSubscription(subscription) && (!isClaudeRuntimeSubscription(current?.subscription) || !s.claudeRiskConfirmedScopes[scopeKey])) {
+        s.requestClaudeConfirmation(scopeKey, 'switch', () => get().setAgentRun(chatId, agentId, { modelKey: model.key, effort: null }))
+        return
+      }
+      get().setAgentRun(chatId, agentId, { modelKey: model.key, effort: null })
     },
 
     refreshAccounts() {
@@ -851,13 +956,19 @@ export const useStore = create<State>((set, get) => {
       const model = findModel(s.models, source?.modelKey)
       if (!model || !availableSubscriptions(s.settings, s.accountStatuses).includes(model.subscription)) {
         s.notify('Choose a model from Galaxy or a signed-in subscription first', 'error')
-        return
+        return false
+      }
+      const isClaude = isClaudeRuntimeModel(model)
+      if (isClaude) {
+        const scopeKey = claudeScopeKey(target)
+        const confirmed = await get().ensureClaudeConfirmed(scopeKey, 'session-resume')
+        if (!confirmed) return false
       }
       let chatId = target
       if (!chatId) {
         if (!s.draft.modelKey) {
           s.notify('Choose a model first', 'error')
-          return
+          return false
         }
         const chat = await window.galaxy.chats.create(s.draft)
         chatId = chat.id
@@ -869,11 +980,15 @@ export const useStore = create<State>((set, get) => {
           composerAttachments: { ...state.composerAttachments, new: [] },
           composerComments: { ...state.composerComments, new: [] },
           // The mode chip stays on for the chat the draft became.
-          composerMode: { ...state.composerMode, new: undefined, [chat.id]: state.composerMode.new }
+          composerMode: { ...state.composerMode, new: undefined, [chat.id]: state.composerMode.new },
+          ...(isClaude && state.claudeRiskConfirmedScopes.draft
+            ? { claudeRiskConfirmedScopes: { ...state.claudeRiskConfirmedScopes, [claudeScopeKey(chat.id)]: true as const } }
+            : {})
         }))
         saveModes(get().composerMode)
       }
       await window.galaxy.chats.send({ chatId, text, attachments, mentions, steer, ...(mode ? { mode } : {}), ...(plan ? { plan } : {}) })
+      return true
     },
 
     async updateSettings(patch) {

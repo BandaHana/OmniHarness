@@ -59,6 +59,8 @@ import { ApprovalPrompt } from './ApprovalPrompt'
 import { LoginPrompt } from './LoginPrompt'
 import { PagePromptForm } from './PagePromptForm'
 import { SubscriptionPicker } from './SubscriptionPicker'
+import { ClaudePersistentStatus } from './ClaudeUnverifiedNotice'
+import { claudeScopeKey, isClaudeRuntimeModel } from '../lib/runtimeValidation'
 import { AppContextCard } from './AppContextCard'
 import { buildComments, COMMENTS_MARKER, type ComposerComment } from '../lib/comments'
 import { Button, MenuItem, MenuSeparator, Popover, SkillIcon, Spinner, TextInput } from './ui'
@@ -1248,6 +1250,10 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         return
       }
     }
+    if (!agent && isClaudeRuntimeModel(model)) {
+      const confirmed = await useStore.getState().ensureClaudeConfirmed(claudeScopeKey(chat?.id ?? null), 'session-resume')
+      if (!confirmed) return
+    }
     setText(key, '')
     setAttachments(key, [])
     setSelectedMentions([])
@@ -1573,8 +1579,9 @@ export function Composer({ centered, edit, footer, agent }: { centered?: boolean
         </div>
         </div>
         {!edit && (
-          <div className="flex min-h-8 items-center gap-1.5 rounded-b-2xl border-t border-line/70 bg-inset/45 px-2.5 py-1">
+          <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-b-2xl border-t border-line/70 bg-inset/45 px-2.5 py-1">
             {footer ?? <SubscriptionPicker plain={followUp} placement={centered ? 'top-start' : 'bottom-start'} />}
+            {isClaudeRuntimeModel(model) && <ClaudePersistentStatus />}
             {chat && !chat.side && <WorkspaceToggle chat={chat} />}
             {chat && model && <span className="ml-auto flex"><ContextRing used={chat.usage.contextTokens} breakdown={chat.usage.contextBreakdown} size={runConfig.context ?? 200_000} subscription={model.subscription} /></span>}
           </div>
@@ -1750,6 +1757,12 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   const label = (message: Chat['queued'][number]): string => message.plan ? `Build ${basename(message.plan)}` : message.text || `${message.attachments.length} attachment(s)`
   // Steering sends the message now: the current step stops and the agent reads it next.
   const steer = async (message: Chat['queued'][number]): Promise<void> => {
+    const state = useStore.getState()
+    const chatModel = state.models.find((m) => m.key === chat.modelKey)
+    if (isClaudeRuntimeModel(chatModel)) {
+      const ok = await state.ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+      if (!ok) return
+    }
     await window.galaxy.chats.unqueue(chat.id, message.id)
     await window.galaxy.chats.send({ chatId: chat.id, text: message.text, attachments: message.attachments, mentions: message.mentions, steer: true, ...(message.mode ? { mode: message.mode } : {}), ...(message.plan ? { plan: message.plan } : {}), ...(message.proposal ? { proposal: message.proposal } : {}) })
   }
@@ -1761,6 +1774,12 @@ function QueuedCard({ chat, onCollapse }: { chat: Chat; onCollapse(): void }): R
   }
   // Every queued message goes out at once in Multitask, so subagents take them in parallel.
   const multitask = async (): Promise<void> => {
+    const state = useStore.getState()
+    const chatModel = state.models.find((m) => m.key === chat.modelKey)
+    if (isClaudeRuntimeModel(chatModel)) {
+      const ok = await state.ensureClaudeConfirmed(claudeScopeKey(chat.id), 'session-resume')
+      if (!ok) return
+    }
     const messages = chat.queued
     // The message box switches to Multitask too, and the agent is told, out of sight, to hand its work over.
     setComposerMode(chat.id, 'multitask')

@@ -1,15 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight, ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ChevronDown, ChevronRight, ShieldAlert } from 'lucide-react'
+import { isUnverifiedExperimentalRuntime } from '@shared/omniharness'
 import type { HandoffTarget, HandoffBrief } from '@shared/runtimeHandoff'
 import type { TaskPermission } from '@shared/proposals'
 import type { MemoryRef } from '@shared/projectMemory'
-import { useT, useZhFirstT } from '../../lib/i18n'
+import { useLocale, useT, useZhFirstT } from '../../lib/i18n'
+import { getClaudeUnverifiedCopy } from '../../lib/runtimeValidation'
 import { formatRelativeDisplayPath, stripYamlFrontmatter } from '../../lib/textFormat'
 import { useStore } from '../../store'
 import { settleCurrent, useRequestLifetime } from '../../lib/requestLifetime'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui'
 import { TaskPermissionInfo } from '../TaskPermissionControl'
+import { ClaudeUnverifiedTag } from '../ClaudeUnverifiedNotice'
 
 function formatRuntimeName(runtimeId: string): string {
   if (runtimeId === 'galaxy-native') return 'Galaxy Native'
@@ -248,6 +251,8 @@ export function HandoffBriefPreview({ brief }: { brief: HandoffBrief }): ReactNo
 export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: string; taskId: string; runtimeId: string }) {
   const t = useT()
   const tz = useZhFirstT()
+  const locale = useLocale()
+  const claudeCopy = getClaudeUnverifiedCopy(locale)
   const lifetime = useRequestLifetime(chatId + ':' + taskId)
   const [targets, setTargets] = useState<HandoffTarget[]>([])
   const [target, setTarget] = useState('')
@@ -278,7 +283,9 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
     change()
   }
   const request = { taskId, targetChatId: target, memory: selected, permission, targetTask: targetTask.trim(), expectedResult: expectedResult.trim() }
-  const needsWorkspace = !!selected.length && targets.find((item) => item.chatId === target)?.needsWorkspacePreparation
+  const selectedTarget = targets.find((item) => item.chatId === target)
+  const targetIsClaude = isUnverifiedExperimentalRuntime(selectedTarget?.runtimeId)
+  const needsWorkspace = !!selected.length && selectedTarget?.needsWorkspacePreparation
   const prepareWorkspace = async () => {
     const current = lifetime.capture()
     setBusy(true); clear()
@@ -356,13 +363,22 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
                 aria-label={tz('目标会话', 'Target session')}
                 value={target}
                 disabled={busy}
-                onChange={(e) => changeInput(() => { setTarget(e.target.value); setSelected([]); setPermission('read-only') })}
+                onChange={(e) => {
+                  const nextId = e.target.value
+                  const nextTarget = targets.find((item) => item.chatId === nextId)
+                  const apply = () => changeInput(() => { setTarget(nextId); setSelected([]); setPermission('read-only') })
+                  if (nextTarget && isUnverifiedExperimentalRuntime(nextTarget.runtimeId)) {
+                    useStore.getState().requestClaudeConfirmation(`handoff:${nextId}`, 'handoff', apply)
+                    return
+                  }
+                  apply()
+                }}
                 className="mt-1 h-7.5 w-full rounded-md border border-line-strong bg-elev px-2 text-[12px] text-fg"
               >
                 <option value="">{tz('选择目标会话', 'Select target session')}</option>
                 {targets.map((item) => (
                   <option key={item.chatId} value={item.chatId}>
-                    {item.label} · {item.runtimeId} · {item.workspace}
+                    {item.label} · {item.runtimeId}{isUnverifiedExperimentalRuntime(item.runtimeId) ? ` · ${claudeCopy.tagFull}` : ''} · {item.workspace}
                   </option>
                 ))}
               </select>
@@ -373,6 +389,16 @@ export function RuntimeHandoffPanel({ chatId, taskId, runtimeId }: { chatId: str
             <p className="rounded-md border border-dashed border-line px-3 py-2 text-[11.5px] text-muted">
               {tz('请先创建不同 Runtime 的空白项目会话。', 'Create a blank session in this project using a different Runtime first.')}
             </p>
+          )}
+
+          {targetIsClaude && (
+            <div className="flex items-start gap-2 rounded-lg border border-warn/35 bg-warn/10 px-3 py-2 text-[11.5px] leading-relaxed text-warn">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="space-y-1">
+                <ClaudeUnverifiedTag />
+                <p className="text-fg">{claudeCopy.handoffNotice}</p>
+              </div>
+            </div>
           )}
 
           {target && <div className="space-y-2 rounded-lg border border-line bg-bg p-3">
