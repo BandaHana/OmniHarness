@@ -1,0 +1,105 @@
+{
+  "scenario": "after-fix-reads",
+  "durationMs": 25820,
+  "permissionMode": "auto",
+  "openRouterKeyConfigured": false,
+  "error": null,
+  "approvalCount": 0,
+  "approvals": [],
+  "toolItemCount": 10,
+  "toolItems": [
+    {
+      "id": "i_YAXDgoxUIZdu",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Read.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_e-C6qSnBp7CO",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/List.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_ItSAd5yilNQy",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Grep.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_MS5nSoHWR8Pz",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Glob.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_xLkkBQXffOdw",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read alpha.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_UI3LA7vt3qFA",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read beta.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_9o82szRI8yR8",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read gamma.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_4SckJzXMl3hS",
+      "tool": "list",
+      "name": "List",
+      "title": "List .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_JQeq_n9UBKOl",
+      "tool": "grep",
+      "name": "Grep",
+      "title": "Grep \"TOKEN\" in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_WjieLCr7W2Gf",
+      "tool": "glob",
+      "name": "Glob",
+      "title": "Glob *.txt in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    }
+  ],
+  "assistantText": "Reading the tool schemas and then running the 6 requested `galaxy` MCP calls.\n\n\nRunning all 6 `galaxy` MCP calls now.\n\nThe three tokens read are:\n\n- [alpha.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-after-fix-reads-Xg0Imr/workspace/alpha.txt): `ALPHA_TOKEN_111`\n- [beta.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-after-fix-reads-Xg0Imr/workspace/beta.txt): `BETA_TOKEN_222`\n- [gamma.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-after-fix-reads-Xg0Imr/workspace/gamma.txt): `GAMMA_TOKEN_333`\n\nAll six `galaxy` MCP calls (`Read` on `alpha.txt`, `beta.txt`, `gamma.txt`; `List` on `.`; `Grep` for `TOKEN` in `.`; `Glob` for `*.txt` in `.`) completed.",
+  "alphaUnchanged": true,
+  "leakedSecret": false
+}
