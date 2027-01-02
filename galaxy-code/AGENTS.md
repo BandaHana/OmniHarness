@@ -32,13 +32,13 @@ No ESLint or Prettier configuration is currently provided; avoid unrelated forma
 
 ## Testing Guidelines
 
-Unit tests run with Vitest: `npm test`. Tests live in `tests/` under `main/` or `shared/` folders, mirror the `src/` path, and end in `.test.ts`. Import shared code through the `@shared/*` alias. Run `npm test`, `npm run typecheck` and `npm run build` for code changes, then manually exercise affected flows with `npm run dev`. For provider changes, verify connection, streaming, cancellation, and approvals when credentials are available. Report untested paths explicitly. If adding automated tests, document the runner, naming convention, and command.
+Unit tests run with Vitest: `npm test`. Tests live in `tests/` under `main/` or `shared/` folders, mirror the `src/` path, and end in `.test.ts`. Import shared code through the `@shared/*` alias. Run `npm test`, `npm run typecheck` and `npm run build` for code changes, then verify affected flows using scripts or request user-run steps and redacted screenshots per the root AGENTS.md. Do not use Computer Use. For provider changes, verify connection, streaming, cancellation, and approvals when credentials are available. Report untested paths explicitly. If adding automated tests, document the runner, naming convention, and command.
 
 ## Commit & Pull Request Guidelines
 
 History uses short, informal subjects such as `Add icon to worked for Ns log`; no enforced commit convention is evident. Prefer concise, imperative subjects describing one focused change.
 
-Unless the user asks for another branch, commit directly on `main`. Each change gets exactly one commit.
+Follow the root AGENTS.md for model selection, debugging, handoff and delivery. All agents edit the shared `dev` branch in the same checkout. Only the coordinator commits, merges into `main` and pushes `main`. Never develop directly on `main` or create agent branches or worktrees.
 
 ## Language
 

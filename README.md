@@ -69,11 +69,13 @@ git apply --directory=candidates/custom-api-setup/galaxy-code snapshots/custom-a
 
 ## 验收进度与限制
 
-[B7.5-C6-FINAL 交接记录](reports/handoffs/B75-C6-FINAL/HANDOFF.md) 与 [结构化报告](reports/agents/integration/B75-C6-FINAL.json) 记录了合并前的最终验收结果：全量 Vitest **394 passed、2 skipped、0 failed**，启动器测试 **6/6**，并发重复验证 **20/20**，全新 `npm ci` 与独立启动验收通过。审批与 Runtime 切换并发一致性、重启后配置指纹稳定性及共享记忆原生弹窗场景已完成验证。B8 尚未启动。
+[B7.5-C6-FINAL 交接记录](https://github.com/BandaHana/OmniHarness/blob/c225660d352915fc7c4ced0a36ecf239c5d1626d/reports/handoffs/B75-C6-FINAL/HANDOFF.md) 与 [结构化报告](reports/agents/integration/B75-C6-FINAL.json) 记录了合并前的最终验收结果：全量 Vitest **394 passed、2 skipped、0 failed**，启动器测试 **6/6**，并发重复验证 **20/20**，全新 `npm ci` 与独立启动验收通过。审批与 Runtime 切换并发一致性、重启后配置指纹稳定性及共享记忆原生弹窗场景已完成验证。B8 尚未启动。
 
 Claude Agent SDK 仍为实验性、未经真实推理验证（`validation_state: unverified`）。受治理的 Codex 和 OpenCode 任务依赖 macOS 文件访问限制，其他平台会拒绝启动。OpenCode 网络未隔离。Native 和 Claude 依赖宿主工具检查。Git 工作树只分开文件，无法提供系统级隔离。取消后若任务显示需要恢复，请检查文件和外部进程。
 
 ## 开发与验证
+
+开始前阅读 [开发规范](AGENTS.md) 和 [最新交接](reports/handoffs/HANDOFF.md)。所有 Agent 在同一工作区的 `dev` 分支修改，验收后由协调者合并至 `main`，仅推送 `main`。首次克隆后在仓库根目录从最新 `main` 执行一次 `git switch -c dev`。已有 `dev` 时直接复用。
 
 在仓库根目录执行以下检查：
 
