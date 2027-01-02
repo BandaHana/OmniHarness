@@ -384,7 +384,11 @@ export async function runClaude(session: Session, turn: Turn): Promise<void> {
       return { behavior: 'allow', updatedInput: { ...input, answers } }
     }
 
-    const outside = OUTSIDE_READ.has(toolName) ? outsideReadApproval(cwd, input.file_path ?? input.path ?? input.notebook_path, toolName, input) : null
+    const outside = OUTSIDE_READ.has(toolName)
+      ? await outsideReadApproval(cwd, input.file_path ?? input.path ?? input.notebook_path, toolName, input, {
+          requirePath: toolName === 'Read' || toolName === 'NotebookRead'
+        })
+      : null
     if (outside) {
       const verdict = await gate(session, turn.permissionMode, { itemId, kind: session.item<ToolItem>(itemId)?.tool ?? 'read', ...outside })
       if (!verdict.allowed) return { behavior: 'deny', message: verdict.message }

@@ -354,7 +354,7 @@ export async function runTool(
     }
     const prepared = tool.prepare
       ? await tool.prepare(input, context)
-      : { approval: tool.approval?.(input, env), execute: () => tool.execute(input, context) }
+      : { approval: await tool.approval?.(input, env), execute: () => tool.execute(input, context) }
     const { approval } = prepared
     if (approval) {
       if (execution && !await authorize()) return fail('Execution authorization ended or no longer validates.', 'denied')

@@ -1,0 +1,270 @@
+{
+  "scenario": "before-fix",
+  "durationMs": 23753,
+  "permissionMode": "auto",
+  "openRouterKeyConfigured": false,
+  "error": null,
+  "approvalCount": 6,
+  "approvals": [
+    {
+      "index": 1,
+      "itemId": "i_AF3ApHE_B7zN",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": "alpha.txt"
+        },
+        "ServerName": "galaxy",
+        "ToolName": "Read"
+      },
+      "decision": "allow"
+    },
+    {
+      "index": 2,
+      "itemId": "i_i4WTrINSQM1J",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": "beta.txt"
+        },
+        "ServerName": "galaxy",
+        "ToolName": "Read"
+      },
+      "decision": "allow"
+    },
+    {
+      "index": 3,
+      "itemId": "i_le7nCbNYP3S2",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": "gamma.txt"
+        },
+        "ServerName": "galaxy",
+        "ToolName": "Read"
+      },
+      "decision": "allow"
+    },
+    {
+      "index": 4,
+      "itemId": "i_T7HRpC7H9_X9",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool List",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": "."
+        },
+        "ServerName": "galaxy",
+        "ToolName": "List"
+      },
+      "decision": "allow"
+    },
+    {
+      "index": 5,
+      "itemId": "i_kE_7DyZaW5EY",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Grep",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": ".",
+          "pattern": "TOKEN"
+        },
+        "ServerName": "galaxy",
+        "ToolName": "Grep"
+      },
+      "decision": "allow"
+    },
+    {
+      "index": 6,
+      "itemId": "i_21lhFY1USAW-",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Glob",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "Arguments": {
+          "path": ".",
+          "pattern": "*.txt"
+        },
+        "ServerName": "galaxy",
+        "ToolName": "Glob"
+      },
+      "decision": "allow"
+    }
+  ],
+  "toolItemCount": 16,
+  "toolItems": [
+    {
+      "id": "i_3ePr4AsG6sbN",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Read.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_GRGAUfsEwKKJ",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/List.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_ONKHpycs1yjm",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Grep.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_QIj4FoxdTIwe",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Glob.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_AF3ApHE_B7zN",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_dI38iVUatyGt",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read alpha.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_i4WTrINSQM1J",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_7zJyfsbrWMdd",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read beta.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_le7nCbNYP3S2",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Read",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_kz1OLlDuv27G",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read gamma.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_T7HRpC7H9_X9",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool List",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_4MKOQ-0At5ng",
+      "tool": "list",
+      "name": "List",
+      "title": "List .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_kE_7DyZaW5EY",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Grep",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_gCQyH0r8hbvl",
+      "tool": "grep",
+      "name": "Grep",
+      "title": "Grep \"TOKEN\" in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_21lhFY1USAW-",
+      "tool": "bash",
+      "name": "execute",
+      "title": "MCP Tool Glob",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_6rTrBDkHf152",
+      "tool": "glob",
+      "name": "Glob",
+      "title": "Glob *.txt in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    }
+  ],
+  "assistantText": "Checking the `galaxy` MCP tool schemas before running the requested read, list, grep, and glob calls.\n\n\nRunning the six `galaxy` MCP calls (`Read`, `List`, `Grep`, and `Glob`) on the workspace files.\n\n\nThe three tokens are:\n\n- [alpha.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-before-fix-5IfzIC/workspace/alpha.txt): `ALPHA_TOKEN_111`\n- [beta.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-before-fix-5IfzIC/workspace/beta.txt): `BETA_TOKEN_222`\n- [gamma.txt](file:///var/folders/3l/njbwhcxj4glbd6s8_m8fr7k80000gn/T/omni-auto-read-live-before-fix-5IfzIC/workspace/gamma.txt): `GAMMA_TOKEN_333`",
+  "alphaUnchanged": true,
+  "leakedSecret": false
+}

@@ -28,6 +28,8 @@ export interface GateRequest {
   filePreviewPrepared?: boolean
   /** A governed operation must receive a fresh user decision. */
   requireUser?: boolean
+  /** Set only by host callers that verified the tool identity as read-only (never inferred from title). */
+  verifiedReadOnly?: boolean
 }
 
 export type GateResult = { allowed: true } | { allowed: false; message: string }
@@ -147,15 +149,124 @@ function specialRead(path: string): boolean {
   ].some((root) => inside(root, path)) || /[/\\]\.claude[/\\]projects[/\\][^/\\]+[/\\]memory([/\\]|$)/.test(path)
 }
 
+const READ_PATH_KEYS = ['path', 'file_path', 'filePath', 'file', 'target_file', 'absolute_path', 'AbsolutePath', 'Path', 'directory', 'dir', 'notebook_path'] as const
+
+/** Collects candidate target paths from a read/search tool action or ACP locations list, flagging invalid values. */
+export function extractReadPaths(
+  action: Record<string, unknown>,
+  locations?: readonly { path?: unknown }[]
+): { paths: string[]; invalid: boolean } {
+  const paths: string[] = []
+  let invalid = false
+  const push = (value: unknown): void => {
+    if (value === undefined) return
+    if (typeof value !== 'string' || !value.trim() || value.includes('\0')) {
+      invalid = true
+      return
+    }
+    paths.push(value.trim())
+  }
+  if (Array.isArray(locations)) {
+    for (const loc of locations) {
+      if (loc && typeof loc === 'object' && 'path' in loc) push(loc.path)
+      else invalid = true
+    }
+  }
+  const collect = (value: Record<string, unknown>): void => {
+    for (const key of READ_PATH_KEYS) {
+      if (key in value) push(value[key])
+    }
+  }
+  collect(action)
+  if (action.input && typeof action.input === 'object' && !Array.isArray(action.input)) {
+    collect(action.input as Record<string, unknown>)
+  }
+  if (action.args && typeof action.args === 'object' && !Array.isArray(action.args)) {
+    collect(action.args as Record<string, unknown>)
+  }
+  return { paths: [...new Set(paths)], invalid }
+}
+
+/** True when `rawPath` resolves strictly inside `cwd` (symlinks checked, fails closed on any error). */
+export async function isPathInsideWorkspace(cwd: string, rawPath: string): Promise<boolean> {
+  if (!rawPath || !rawPath.trim() || rawPath.includes('\0')) return false
+  try {
+    const abs = resolvePath(cwd, rawPath.trim())
+    const root = await realpath(cwd)
+    const phys = await physicalPath(abs)
+    return inside(cwd, abs) && inside(root, phys)
+  } catch {
+    return false
+  }
+}
+
+async function isVerifiedAutoWorkspaceRead(session: Session, request: GateRequest): Promise<boolean> {
+  if (request.requireUser || request.verifiedReadOnly !== true) return false
+  if (request.kind !== 'read' && request.kind !== 'grep' && request.kind !== 'glob' && request.kind !== 'list') return false
+  if (request.action.inside_workspace === false) return false
+  if (session.chat.worktree?.restricted) return false
+  try {
+    const cwd = await session.cwd()
+    const root = await realpath(cwd)
+    if (typeof request.action.working_directory === 'string' && request.action.working_directory.trim()) {
+      if (await realpath(request.action.working_directory) !== root) return false
+    }
+    if (session.chat.worktree?.path) {
+      if (await realpath(session.chat.worktree.path) !== root) return false
+    }
+    const locations = Array.isArray(request.action.locations)
+      ? (request.action.locations as { path?: unknown }[])
+      : undefined
+    const { paths, invalid } = extractReadPaths(request.action, locations)
+    if (invalid || paths.length === 0) return false
+    for (const path of paths) {
+      if (!await isPathInsideWorkspace(cwd, path)) return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Reads, searches and listings outside the working directory go through the gate, except the special places above. */
-export function outsideReadApproval(cwd: string, rawPath: unknown, tool: string, input: Record<string, unknown>): Omit<GateRequest, 'itemId' | 'kind'> | null {
-  if (typeof rawPath !== 'string' || !rawPath.trim()) return null
-  const path = resolvePath(cwd, rawPath)
-  if (inside(cwd, path) || specialRead(path)) return null
-  return {
-    action: { tool, working_directory: cwd, path, inside_workspace: false, ...input },
-    sessionKey: 'read-outside',
-    sessionLabel: 'Allow reads outside the project in this chat'
+export async function outsideReadApproval(
+  cwd: string,
+  rawPath: unknown,
+  tool: string,
+  input: Record<string, unknown>,
+  options?: { requirePath?: boolean }
+): Promise<Omit<GateRequest, 'itemId' | 'kind'> | null> {
+  if (rawPath === undefined) {
+    if (options?.requirePath) {
+      return { action: { tool, working_directory: cwd, path: null, inside_workspace: false, reason: 'missing-path', ...input } }
+    }
+    try {
+      await realpath(cwd)
+      return null
+    } catch {
+      return { action: { tool, working_directory: cwd, path: null, inside_workspace: false, reason: 'invalid-workspace', ...input } }
+    }
+  }
+  if (typeof rawPath !== 'string' || !rawPath.trim() || rawPath.includes('\0')) {
+    return { action: { tool, working_directory: cwd, path: rawPath, inside_workspace: false, reason: 'invalid-path', ...input } }
+  }
+  const abs = resolvePath(cwd, rawPath.trim())
+  try {
+    const root = await realpath(cwd)
+    const phys = await physicalPath(abs)
+    if (inside(cwd, abs) && inside(root, phys)) return null
+    if (specialRead(abs) && specialRead(phys)) return null
+    return {
+      action: { tool, working_directory: cwd, path: abs, ...(phys !== abs ? { physical_path: phys } : {}), inside_workspace: false, ...input },
+      sessionKey: 'read-outside',
+      sessionLabel: 'Allow reads outside the project in this chat'
+    }
+  } catch {
+    return {
+      action: { tool, working_directory: cwd, path: abs, inside_workspace: false, ...input },
+      sessionKey: 'read-outside',
+      sessionLabel: 'Allow reads outside the project in this chat'
+    }
   }
 }
 
@@ -185,8 +296,8 @@ export function commandPrefix(command: string): string {
 export async function gate(session: Session, mode: PermissionMode, request: GateRequest): Promise<GateResult> {
   if (request.requireUser) mode = 'ask'
   if (!request.requireUser && mode === 'full') return { allowed: true }
-  // Looking at files inside the project is never worth a question, whatever the mode.
-  if (request.kind === 'bash' && typeof request.action.command === 'string' && await readsOnlyInProject(request.action.command, await session.cwd()).catch(() => false)) return { allowed: true }
+  // Looking at files inside the project is never worth a question, unless fresh user approval is required.
+  if (!request.requireUser && request.kind === 'bash' && typeof request.action.command === 'string' && await readsOnlyInProject(request.action.command, await session.cwd()).catch(() => false)) return { allowed: true }
   if (mode === 'accept-edits' && await workspaceEdit(session, request)) return { allowed: true }
   if (!request.requireUser && session.isSessionAllowed(request.sessionKey)) return { allowed: true }
 
@@ -194,6 +305,13 @@ export async function gate(session: Session, mode: PermissionMode, request: Gate
   let reason = request.reason
 
   if (mode === 'auto') {
+    if (await isVerifiedAutoWorkspaceRead(session, request)) {
+      const item = session.item<ToolItem>(request.itemId)
+      session.update<ToolItem>(request.itemId, {
+        meta: { ...(item?.meta ?? {}), autoApproved: true, autoReason: 'Verified workspace read-only operation' }
+      })
+      return { allowed: true }
+    }
     source = 'auto'
     try {
       const decision = await decideRisk({

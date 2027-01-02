@@ -1,0 +1,48 @@
+{
+  "scenario": "after-fix-edit",
+  "durationMs": 24743,
+  "permissionMode": "auto",
+  "openRouterKeyConfigured": false,
+  "error": null,
+  "approvalCount": 1,
+  "approvals": [
+    {
+      "index": 1,
+      "itemId": "i_f0rWZ9-lKy6x",
+      "tool": "edit",
+      "name": "Edit",
+      "title": "Edit alpha.txt",
+      "source": "auto",
+      "reason": "Auto approval needs an OpenRouter key to reach Luna Decisions",
+      "sessionKey": null,
+      "input": {
+        "patch": "*** Begin Patch\n*** Update File: alpha.txt\n@@\n-ALPHA_TOKEN_111\n+EDITED_TOKEN_000\n*** End Patch"
+      },
+      "decision": "deny"
+    }
+  ],
+  "toolItemCount": 2,
+  "toolItems": [
+    {
+      "id": "i_n2g_ddiI2W3q",
+      "tool": "read",
+      "name": "read",
+      "title": "File ../../../../../../../..<HOME>/.gemini/antigravity-cli/mcp/galaxy/Edit.js…",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_f0rWZ9-lKy6x",
+      "tool": "edit",
+      "name": "Edit",
+      "title": "Edit alpha.txt",
+      "status": "denied",
+      "autoApproved": false,
+      "autoReason": null
+    }
+  ],
+  "assistantText": "Updating `alpha.txt` with `galaxy.Edit` to replace `ALPHA_TOKEN_111` with `EDITED_TOKEN_000`.\n\nThe `galaxy.Edit` action to replace `ALPHA_TOKEN_111` with `EDITED_TOKEN_000` in `alpha.txt` was denied. No changes were made and the action was not retried.",
+  "alphaUnchanged": true,
+  "leakedSecret": false
+}

@@ -1,0 +1,69 @@
+{
+  "scenario": "after-fix-reads",
+  "durationMs": 17874,
+  "permissionMode": "auto",
+  "openRouterKeyConfigured": false,
+  "error": null,
+  "approvalCount": 0,
+  "approvals": [],
+  "toolItemCount": 6,
+  "toolItems": [
+    {
+      "id": "i_FLqO5FeMGS92",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read alpha.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_OvmitQMoimRc",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read beta.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_foBPCMnK5fJ7",
+      "tool": "read",
+      "name": "Read",
+      "title": "Read gamma.txt",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_euHSqIiGa7uP",
+      "tool": "list",
+      "name": "List",
+      "title": "List .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_YoujNgQ67uY6",
+      "tool": "grep",
+      "name": "Grep",
+      "title": "Grep \"TOKEN\" in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    },
+    {
+      "id": "i_dm9OrI9iCNmP",
+      "tool": "glob",
+      "name": "Glob",
+      "title": "Glob *.txt in .",
+      "status": "done",
+      "autoApproved": false,
+      "autoReason": null
+    }
+  ],
+  "assistantText": "Reading `alpha.txt`, `beta.txt`, `gamma.txt`, and listing/searching the workspace using the `galaxy` MCP tools.\n\nThe three tokens are:\n\n- `alpha.txt`: `ALPHA_TOKEN_111`\n- `beta.txt`: `BETA_TOKEN_222`\n- `gamma.txt`: `GAMMA_TOKEN_333`",
+  "alphaUnchanged": true,
+  "leakedSecret": false
+}
