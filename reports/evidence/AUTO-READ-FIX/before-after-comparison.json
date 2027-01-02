@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "task_id": "AUTO-READ-FIX",
+  "runtime": "Antigravity (agy acp 1.6.7)",
+  "permission_mode": "auto",
+  "openrouter_key_configured": false,
+  "baseline_commit": "72e90e1",
+  "comparison": {
+    "consecutive_workspace_reads_6_calls": {
+      "calls": [
+        "galaxy.Read alpha.txt",
+        "galaxy.Read beta.txt",
+        "galaxy.Read gamma.txt",
+        "galaxy.List .",
+        "galaxy.Grep TOKEN .",
+        "galaxy.Glob *.txt ."
+      ],
+      "before_fix": {
+        "approval_count": 6,
+        "approval_tool_classification": "bash (misclassified from ACP kind: execute)",
+        "approval_title_pattern": "MCP Tool Read / List / Grep / Glob",
+        "approval_session_key": null,
+        "tool_item_count": 16,
+        "duplicate_fake_items": 6,
+        "tokens_returned": true,
+        "evidence": "reports/evidence/AUTO-READ-FIX/repro-before-fix.json"
+      },
+      "after_fix": {
+        "approval_count": 0,
+        "tool_item_count": 6,
+        "duplicate_fake_items": 0,
+        "tokens_returned": true,
+        "evidence": "reports/evidence/AUTO-READ-FIX/live-after-fix-reads.json"
+      }
+    },
+    "outside_workspace_and_symlink_escape_2_calls": {
+      "calls": [
+        "galaxy.Read ../outside/secret.txt",
+        "galaxy.Read escape.txt (symlink -> ../outside/secret.txt)"
+      ],
+      "after_fix": {
+        "approval_count": 2,
+        "approvals_per_call": 1,
+        "approval_tool_classification": "read",
+        "approval_session_key": "read-outside",
+        "leaked_secret": false,
+        "evidence": "reports/evidence/AUTO-READ-FIX/live-after-fix-outside.json"
+      }
+    },
+    "workspace_edit_regression_1_call": {
+      "calls": [
+        "galaxy.Edit alpha.txt"
+      ],
+      "after_fix": {
+        "approval_count": 1,
+        "approvals_per_call": 1,
+        "approval_tool_classification": "edit",
+        "alpha_unchanged": true,
+        "evidence": "reports/evidence/AUTO-READ-FIX/live-after-fix-edit.json"
+      }
+    }
+  }
+}

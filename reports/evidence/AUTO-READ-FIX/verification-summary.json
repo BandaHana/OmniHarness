@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0",
+  "task_id": "AUTO-READ-FIX",
+  "branch": "fix/auto-read-approval",
+  "baseline_commit": "72e90e1",
+  "commands": {
+    "typecheck": {
+      "command": "cd galaxy-code && npm run typecheck",
+      "exit_code": 0,
+      "status": "passed"
+    },
+    "unit_and_integration": {
+      "command": "cd galaxy-code && npm test",
+      "exit_code": 0,
+      "status": "passed",
+      "files_passed": 59,
+      "files_skipped": 1,
+      "files_total": 60,
+      "tests_passed": 401,
+      "tests_skipped": 2,
+      "tests_failed": 0,
+      "skip_reason": "governedOpenCode.test.ts requires explicit live OpenCode opt-in (OMNI_TEST_OPENCODE); 1 skipped case in restrictedSandbox.test.ts."
+    },
+    "build": {
+      "command": "cd galaxy-code && npm run build",
+      "exit_code": 0,
+      "status": "passed",
+      "notes": "computer-helper.swift prints a non-fatal clang module cache permission warning inside nested sandbox; main/preload/renderer built cleanly."
+    },
+    "launcher": {
+      "command": "node --test tests/open-omniharness.test.mjs",
+      "exit_code": 0,
+      "status": "passed",
+      "passed": 6,
+      "failed": 0
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "status": "passed"
+    }
+  },
+  "live_agy_acp": {
+    "cli": "agy acp 1.6.7",
+    "before_fix_reads_approvals": 6,
+    "after_fix_reads_approvals": 0,
+    "after_fix_outside_and_symlink_approvals": 2,
+    "after_fix_edit_approvals": 1,
+    "all_passed": true
+  }
+}
