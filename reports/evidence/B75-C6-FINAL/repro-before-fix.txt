@@ -31,7 +31,7 @@ AssertionError: expected true to be false // Object.is equality
     304|         && later.latestApproval?.status === 'approved'
     305|       ).toBe(false)
        |         ^
-    306| 
+    306|
     307|       expect(later.canBuild).toBe(false)
 
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
@@ -41,4 +41,3 @@ AssertionError: expected true to be false // Object.is equality
       Tests  1 failed | 7 passed (8)
    Start at  12:43:39
    Duration  783ms (transform 298ms, setup 0ms, collect 564ms, tests 50ms, environment 0ms, prepare 37ms)
-
