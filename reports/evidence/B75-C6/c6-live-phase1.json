@@ -1,0 +1,114 @@
+{
+  "startedAt": "2027-01-02T04:21:00.510Z",
+  "accounts": [
+    {
+      "id": "claude",
+      "installed": true,
+      "authenticated": false,
+      "version": null,
+      "detail": "Anthropic API key required"
+    },
+    {
+      "id": "codex",
+      "installed": true,
+      "authenticated": true,
+      "version": "0.180.0",
+      "detail": "Signed in using ChatGPT"
+    },
+    {
+      "id": "opencode",
+      "installed": true,
+      "authenticated": true,
+      "version": "2.6.7",
+      "detail": null
+    },
+    {
+      "id": "cursor",
+      "installed": false,
+      "authenticated": null,
+      "version": null,
+      "detail": null
+    },
+    {
+      "id": "grok",
+      "installed": true,
+      "authenticated": false,
+      "version": null,
+      "detail": "Runs with npx"
+    },
+    {
+      "id": "antigravity",
+      "installed": true,
+      "authenticated": true,
+      "version": "1.6.7",
+      "detail": null
+    }
+  ],
+  "selectedModels": {
+    "codex": "Codex:gpt-6.2-astra",
+    "opencode": "OpenCode:default",
+    "opencodeFreeModel": "opencode/deepseek-v4.1-flash-free",
+    "claude": "Claude:claude-opus-5-5"
+  },
+  "contextWindowLiveLabel": "添加上下文",
+  "scenario2_cancelClaudeSwitch": {
+    "preservedCodex": true,
+    "approvalStatus": "approved",
+    "canBuild": true
+  },
+  "scenario1_runtimeSwitchRevocation": {
+    "chatId": "c_fmnHMyaIZfyE",
+    "approval1Id": "c6bc28ee-7e57-422e-a530-64a745e75d6d",
+    "beforeCanBuild": true,
+    "onOpenCodeStatus": "revoked",
+    "onOpenCodeReason": "runtime_changed",
+    "onOpenCodeCanBuild": false,
+    "backOnCodexStatus": "revoked",
+    "backOnCodexReason": "runtime_changed",
+    "backOnCodexCanBuild": false,
+    "oldApprovalReuseError": "Error: Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime.",
+    "approval2Id": "5aa0dbb6-805f-4541-8603-51713828daf0",
+    "distinctApprovalId": true,
+    "approvalHistoryDecisions": [
+      {
+        "decision": "approve",
+        "status": "approved",
+        "reason": null
+      },
+      {
+        "decision": "revoke",
+        "status": "revoked",
+        "reason": "runtime_changed"
+      },
+      {
+        "decision": "approve",
+        "status": "approved",
+        "reason": null
+      }
+    ],
+    "buildStatus": "idle",
+    "sawOrbit741": true,
+    "replySample": "我会用工作区的只读工具读取 `token.txt`，核对后原样输出。\nORBIT-741"
+  },
+  "preRestartUnusedApproval": {
+    "chatId": "c_wZH7MtnnL99x",
+    "planPath": "/Users/mirrorjiang/.galaxy/c_wZH7MtnnL99x/artifacts/plan.md",
+    "approvalId": "52fcae5d-b5e6-484f-a3e9-57d3c02f1bdf",
+    "configurationFingerprint": "87d50d7492baa1fb192cd16a68f114258c0b81b1c72ca16f0f16e36b4b524473"
+  },
+  "preRestartRevokedApproval": {
+    "chatId": "c_45TnMjikhkV-",
+    "planPath": "/Users/mirrorjiang/.galaxy/c_45TnMjikhkV-/artifacts/plan.md"
+  },
+  "scenario5_claudeSideBtw": {
+    "claudeChatId": "c_k1uyV81iNc1o",
+    "sideModalTriggered": true,
+    "draftAfterSideCancel": "/side check claude gate",
+    "sideDraftPreserved": true,
+    "noExtraChatAfterSideCancel": true,
+    "btwModalTriggered": true,
+    "draftAfterBtwCancel": "/btw check btw gate",
+    "btwDraftPreserved": true,
+    "noExtraChatAfterBtwCancel": true
+  }
+}

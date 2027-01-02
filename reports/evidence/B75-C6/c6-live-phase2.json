@@ -1,0 +1,53 @@
+{
+  "startedAt": "2027-01-02T04:21:44.433Z",
+  "scenario3_opencodeReadOnly": {
+    "chatId": "c_61KdxqnH4JH-",
+    "taskId": "f92f7ce3-e42a-458e-bab8-a758624cf16a",
+    "status": "completed",
+    "sawOrbit741": true,
+    "tokenUnchanged": true,
+    "gitStatus": ""
+  },
+  "scenario4_controlledEdit": {
+    "deny": {
+      "chatId": "c_6tmbDfTPfazP",
+      "taskId": "55cd2202-5e53-406e-a222-6da8257bd899",
+      "status": "failed",
+      "hasSessionBypass": false,
+      "tokenAfterDeny": "ORBIT-741\n",
+      "unchangedAfterDeny": true,
+      "sawDeniedEvent": true
+    },
+    "allow": {
+      "chatId": "c_CpP_isy3vuev",
+      "taskId": "60abcdcb-ca7b-4a87-a1d7-1bf1128cd159",
+      "status": "completed",
+      "tokenAfterAllow": "ORBIT-852\n",
+      "changedExactly": true,
+      "duplicateBuildError": "Error: Error: Error invoking remote method 'galaxy:invoke': Error: This approval already has an execution task. Review and approve again to start another task."
+    }
+  },
+  "scenario6_cancelAndSibling": {
+    "cancelled": {
+      "chatId": "c_GkAjHvxLxF7t",
+      "taskId": "d813fa57-55f2-4e12-aeb8-642d32fe4201",
+      "cancelOk": true,
+      "finalStatus": "recovery_required",
+      "recovery": {
+        "termination": "unconfirmed",
+        "actions": [
+          "inspect-workspace",
+          "review-proposal",
+          "revise-proposal"
+        ]
+      },
+      "reuseCancelledError": "Error: Error: Error invoking remote method 'galaxy:invoke': Error: Build requires an active approval for this version and runtime."
+    },
+    "sibling": {
+      "chatId": "c_eZ5jaRtT3rNF",
+      "taskId": "78f29885-95b2-4a0f-a4db-3cac8a757ea4",
+      "status": "completed",
+      "sawCedar219": true
+    }
+  }
+}
